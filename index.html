@@ -239,6 +239,19 @@ nav button[data-do=career]{color:var(--lime)}
 }
 #offline{position:fixed;left:50%;bottom:max(3.7%,env(safe-area-inset-bottom));transform:translateX(-50%);font:800 .78em B;letter-spacing:.09em;color:var(--lime);background:#080e17cb;padding:.44em .88em;text-transform:uppercase;border-radius:.4em;white-space:nowrap;opacity:1}
 @media(max-aspect-ratio:11/10){#offline{top:16.6%;bottom:auto;left:5%;transform:none}}
+
+#pad{-webkit-touch-callout:none;padding-left:max(2.5%,env(safe-area-inset-left));padding-right:max(2.5%,env(safe-area-inset-right));padding-bottom:max(2.5%,env(safe-area-inset-bottom))}
+#pad .steer{position:relative;width:38vw;height:58vh;pointer-events:auto;touch-action:none}
+#pad .steer .track{position:absolute;left:50%;top:74%;width:24vw;height:6vw;transform:translate(-50%,-50%);border-radius:99em;background:#10141c9e;border:1px solid #fff6;display:flex;align-items:center;justify-content:center;transition:background .15s}
+#pad .steer .track:before,#pad .steer .track:after{content:"\25C0";position:absolute;left:.7em;font-size:1rem;opacity:.55}
+#pad .steer .track:after{content:"\25B6";left:auto;right:.7em}
+#pad .steer .track i{display:block;width:5.2vw;height:5.2vw;border-radius:50%;background:#ffffff8c;box-shadow:0 0 0 1px #0004}
+#pad .steer.on .track{background:#10141cd0}
+#pad .steer.on .track i,#pad .steer.tilt .track i{background:var(--lime)}
+#pad .steer span{position:absolute;left:0;right:0;top:calc(74% + 4.6vw);text-align:center;font:800 .72rem B;letter-spacing:.1em;text-transform:uppercase;opacity:.62}
+#pad .steer.on span{opacity:0}
+#pad [data-key=hand]{right:calc(2.5vw + env(safe-area-inset-right))}
+@media(max-aspect-ratio:11/10){#pad .steer{height:40vh}#pad .steer .track{width:36vw;height:9vw}#pad .steer .track i{width:7.8vw;height:7.8vw}#pad .steer span{top:calc(74% + 6.6vw)}}
 </style></head>
 <body>
 <div id="app" hidden></div>
@@ -272,4 +285,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-8c0e4dfa4d50e1.js"></script></body></html>
+</script><script src="game-7e1b8039fcd05b.js"></script></body></html>
