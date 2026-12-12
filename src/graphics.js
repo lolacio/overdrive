@@ -159,7 +159,7 @@ function expeditionFleet(scene,drive){
       const r=Math.cos(c.h),t=Math.sin(c.h),y=c.y??w.sample(c.x,c.z);
       const slope=(a,b)=>c.y!=null?0:Math.atan((w.sample(c.x+a,c.z+b)-w.sample(c.x-a,c.z-b))*.5);
       anchor.position.set(c.x,y+.021,c.z);
-      anchor.rotation.set(slope(t,-r),-c.h,slope(r,t),'YXZ');anchor.updateMatrix();
+      anchor.rotation.set(c.pitch??slope(t,-r),-c.h,slope(r,t),'YXZ');anchor.updateMatrix();
       mesh.setMatrixAt(slot,anchor.matrix);mesh.setColorAt(slot,paint[c.paint%paint.length]);
       c.spin=((c.spin||0)-(c.hold?0:c.v||0)*dt/je[expeditionModels[id]].z[9])%zn;
       mesh.geometry.attributes.motion.setXY(slot,c.spin,c.hold?1:0);

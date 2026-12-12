@@ -1,0 +1,52 @@
+# Solara Bay | Chapter 12 master plan
+
+## Phase 1 · World foundation · 1.15.0
+
+Play → Open Worlds → Solara Bay. The sixth free-drive world is open to all players. The existing chapters and saves are unchanged. There are 12 named starts. Pick one by number or tap near it on the atlas. Map supports travel and a direct bearing to the selected destination. Gold roads are expressways. Dashed paths are gravel.
+
+The current build covers 12 × 12 km with 311.6 km of roads and trails across 106 connected paths. Each path is counted once, irrespective of lane count. The coastline, two island chains, river, wetlands and port channels leave roughly 26% water by terrain samples. This is more than the early 15% estimate. The shorelines leave room for boats, beaches and long bridge approaches. Revisit shore parcels during Phase 4.
+
+Try S3 heading south from Palm Beach for the twin pylons of Sunbridge. Rockridge Heights starts at 289 m on the pass. Crown Tunnel crosses beneath the ridge. S2 rises over the orbital at both diamond junctions. Early roadside props, palm rows, overhead signs and traffic on four loops provide scale. Most building plots are open ground. No Chapter 12 missions or economy changes yet.
+
+## District register
+
+| Travel ID | District | Reserved work | Phase |
+|---|---|---|---|
+| 1 | Downtown | Glass towers, accessible garages, rooftop routes, tunnels | 3 |
+| 2 | Palm Beach | Beachfront resorts, promenade, detailed shoreline | 4 |
+| 3 | Pearl Islands | Waterfront mansions, yachts, marinas and gardens | 4 |
+| 4 | Neon District | Luxury retail, illuminated entertainment streets | 3 |
+| 5 | Arts Quarter | Mediterranean architecture, plazas and galleries | 5 |
+| 6 | Port Solara | Cranes, shipping terminals, containers, routes through warehouses | 6 |
+| 7 | International Airport | Runways, terminal, private jets and drivable hangars | 6 |
+| 8 | Laurel Park | Gated estates, country club, golf and tennis | 5 |
+| 9 | Cypress Wetlands | Mangroves, trails and low bridges | 7 |
+| 10 | Country Estates | Rural estates and vineyards | 7 |
+| 11 | Coastal Keys | Tropical islands and scenic coast roads | 4 |
+| 12 | Rockridge Heights | Cliff villas, lookouts, mountain route detail | 7 |
+
+## Implementation notes
+
+- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–105 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
+- Use world.ground for land, world.sample(x,z,referenceHeight) for vehicle decks and world.locate(x,z,referenceHeight,margin) for road clearance. Leave shoulders and junctions clear. District numbers in the UI start at 1, district() and stops start at 0.
+- src/solara-scene.js streams high-detail terrain and infrastructure in 600 m sectors over resident lower-resolution geometry. Reuse shared materials, instance repeated assets, provide distant silhouettes and dispose sector geometry on eviction. src/solara-map.js draws the atlas and minimap from the same world. Traffic uses the generated vehicle fleet in src/graphics.js.
+- Build with node build.mjs and run node tests/solara.cjs for connectivity, spawn, tunnel and deck checks. Ship the content-hashed script, index.html and sw.js together. Keep checks focused between phases. The owner tests on an M4 iPad. Sustained 60 FPS is a target and has not been measured here.
+
+## Remaining work · one phase per prompt
+
+2. Build reusable generators for luxury towers, villas, commercial buildings, tropical foliage, streets and infrastructure. Reuse the car generator. Prioritize frequently repeated assets and distant detail.
+3. Finish Downtown and Neon District as the quality benchmark.
+4. Build Palm Beach, Pearl Islands and the Keys.
+5. Build Laurel Park and the Arts Quarter.
+6. Build the airport and port.
+7. Build out the wetlands, countryside and mountain outskirts.
+8. Audit seams, collisions, grades, visual transitions, traffic, memory and sustained iPad performance across the entire map.
+9. Create the exclusive endgame vehicle collection. Each vehicle needs a distinct use.
+10. Balance handling, upgrades, prices and progress against the current campaign.
+11. Design and implement missions 1–15.
+12. Missions 16–30.
+13. Missions 31–45.
+14. Missions 46–50 and the multi-district finale.
+15. Balance and polish the campaign, including earlier chapters.
+
+Keep the luxury character throughout. Include vehicle-accessible interiors, exploration, stunt routes and selected night events. No pedestrians, story or free-roam police. Dynamic weather, dynamic time and destructible objects are deferred. Keep per-mission difficulty and 75% replay rewards. Update this document and publish to GitHub after each completed phase.

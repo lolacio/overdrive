@@ -122,6 +122,9 @@ function frontierHorizon(scene,w,drive){
       diffuseColor.rgb*=mix(vec3(1.),vec3(.06,.07,.159),night);`);
   };
   Xt(scene,g,mat);
+  frontierWater(scene,w,drive);
+}
+function frontierWater(scene,w,drive){
   const water=lt(w.isle?0x079eae:w.ice?0x234865:0x177184,.12,.2);
   water.envMapIntensity=1.24;
   water.onBeforeCompile=shader=>{
@@ -137,7 +140,7 @@ function frontierHorizon(scene,w,drive){
       normal=normalize(normal+mat3(viewMatrix)*vec3(m-.5,0.,n-.5)*ripple);
     `);
   };
-  const ocean=Xt(scene,new mn(17800,17800),water);
+  const ocean=Xt(scene,new mn(w.solara?36000:17800,w.solara?36000:17800),water);
   ocean.rotation.x=-tt/2;
 }
 

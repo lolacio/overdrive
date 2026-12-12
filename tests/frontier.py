@@ -29,7 +29,7 @@ def run(page, url):
     page.wait_for_selector('#loader',state='hidden')
     for i, name, location, tire in [(3,"Black Ice",3,"Winter"),(4,"Paradise Island",7,"Trail"),(2,"Emerald Hills",6,"Trail")]:
         click('worlds')
-        assert page.locator('.worldCard').count()==5
+        assert page.locator('.worldCard').count()==6
         click('world'+str(i))
         assert name in page.locator('.dialog h2').text_content()
         click('outpost'+str(location))

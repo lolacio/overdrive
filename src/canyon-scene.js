@@ -463,10 +463,10 @@ function canyonScene(drive,model){
   sun.shadow.normalBias=.06;sun.shadow.bias=-.00009;
   const fill=new br(0xc8e1ff,region?0xa59684:0xeeb394,1.34);
   scene.add(sun,sun.target,fill);
-  if(region)frontierHorizon(scene,w,drive);
+  if(w.solara)frontierWater(scene,w,drive);else if(region)frontierHorizon(scene,w,drive);
 
   if(!drive.mission&&!region)desertArches(scene,w);
-  const cull=canyonScenery(scene,drive),s=drive.state;
+  const cull=w.solara?solaraScene(scene,drive):canyonScenery(scene,drive),s=drive.state;
   sky.position.set(s.x,s.y,s.z);
   cull(s.x,s.z);
   // Filter the probe here. The renderer never frees the copy it makes itself.
@@ -526,7 +526,7 @@ function canyonScene(drive,model){
     const hood=he.cam===2,tall=Math.max(0,car.z[4]-1.45),dist=hood?-1.04:(he.cam===1?9.3:6.9)+as.lag+tall*1.5+Math.max(0,car.z[1]-2.3);
     const h=hood?s.body:heading,fx=Math.sin(h),fz=-Math.cos(h);
     const x=s.x-fx*dist,z=s.z-fz*dist,up=hood?car.z[3]+.33:(he.cam===1?3.55:2.57)+tall*1.25;
-    const y=Math.max(world.sample(x,z)+(hood?1:1.18),s.y+up-dist*pe(Math.tan(s.pitch),-.31,.31)*.83);
+    const y=Math.max((world.solara?world.sample(x,z,s.y):world.sample(x,z))+(hood?1:1.18),s.y+up-dist*pe(Math.tan(s.pitch),-.31,.31)*.83);
     Wn.position.set(x,y,z);
     const look=hood?21:11;
     Wn.lookAt(s.x+fx*look,s.y+(hood?.87:.75)+pe(Math.tan(s.pitch),-.38,.38)*look*.77,s.z+fz*look);

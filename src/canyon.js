@@ -15,6 +15,7 @@ let canyonCache;
 function canyonWorld(region=null){
   if(canyonCache&&(canyonCache.region||null)===region)return canyonCache;
   canyonCache=null;
+  if(region===solaraRegion)return canyonCache=solaraWorld();
   const land=region?frontierLand(region):null;
   const {routes,paved}=region?frontierLayout(region):{routes:canyonRoutes,paved:id=>id===0};
   const size=region?region.size/5:640,span=region?.size||3072,edge=span/2,step=span/size,stride=size+1;
@@ -162,6 +163,13 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
   const s=state;
   function tilt(){
     const x=s.x,z=s.z,fx=Math.sin(s.h),fz=-Math.cos(s.h);
+    if(world.solara){
+      const ref=s.y,dist=car.z[2],wide=car.z[0];
+      const axis=(a,b,r)=>(sample(x+a*r,z+b*r,ref)-sample(x-a*r,z-b*r,ref))/(2*r);
+      s.floor=sample(x,z,ref);s.terrain=surface(x,z,ref);
+      s.grade=axis(fx,fz,dist);s.cross=axis(-fz,fx,wide);
+      return;
+    }
     const deck=region?world.deck(x,z):0;
     const above=deck>0&&(deck<.25||s.onDeck||s.y>sample(x,z)+deck-.45);
     s.onDeck=above;
@@ -172,7 +180,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
   }
   function warp(point){
     velocity=yawRate=slide=vert=reverseDelay=0;
-    s.trial=null;s.onDeck=false;s.y=-Infinity;
+    s.trial=null;s.onDeck=false;s.y=world.solara?point.y:-Infinity;
     for(const c of traffic.cars)if(Math.hypot(point.x-c.x,point.z-c.z)<6)c.s=Tt(c.s+12*c.dir,c.length);
     traffic.tick(0);
     s.wheelAngle=s.accel=s.edgeTime=0;s.braking=false;
@@ -184,7 +192,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
   // difference in speed counts as a hit against them.
   function strike(c,rival=false){
     const dx=s.x-c.x,dz=s.z-c.z;
-    if(dx*dx+dz*dz>23||s.y-s.floor>2)return false;
+    if(dx*dx+dz*dz>23||s.y-s.floor>2||world.solara&&Math.abs(c.y-s.y)>2.6)return false;
     const along=pe(dx*Math.sin(c.h)-dz*Math.cos(c.h),-1.3,1.3);
     const u=dx-along*Math.sin(c.h),v=dz+along*Math.cos(c.h),r=car.z[0]+1;
     const d=Math.hypot(u,v);
@@ -258,12 +266,16 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
       }
       velocity*=-.13;
     }
-    if(Math.abs(s.x)>boundary||Math.abs(s.z)>boundary||region&&sample(s.x,s.z)<-.35){
+    if(world.solara&&world.constrain(s,car.z[0])){
+      if(!s.rail&&Math.abs(velocity)>4){s.count++;s.smack=.35;velocity*=.78}
+      s.rail=true;
+    }else s.rail=false;
+    if(Math.abs(s.x)>boundary||Math.abs(s.z)>boundary||region&&sample(s.x,s.z,s.y)<-.35){
       warp(world.nearest(s.x,s.z));s.edgeTime=s.clock+2;return;
     }
     s.v=Math.abs(velocity);s.reverse=velocity<-.08;
     s.s+=distance;s.distance+=Math.abs(distance);
-    if(!s.mission){if(region)frontierActivities(world,s);else dustActivities(s)}
+    if(!s.mission&&!world.solara){if(region)frontierActivities(world,s);else dustActivities(s)}
     tilt();
     const groundRate=velocity*s.grade/Math.hypot(1,s.grade);
     vert-=9.81*dt;

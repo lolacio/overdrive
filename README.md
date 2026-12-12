@@ -6,13 +6,17 @@
 
 Take a starter coupe from the coast to Neon City. Build a garage of 18 starter cars, tune each one and race 60 events against four West Coast bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
 
+### Solara Bay · Phase 1 · 1.15.0
+
+Choose **Play → Open Worlds → Solara Bay** to explore the sixth region. Its 12 × 12 km foundation includes 311.6 km of roads and trails, two diamond interchanges, a mountain tunnel, a cable-stayed bridge and 12 district travel points. Use **Map** to set a waypoint or travel. City buildings and final-chapter missions are planned for later phases. See the [Solara Bay master plan](SOLARA-BAY.md).
+
 ### Open world graphics · 1.9
 
 Select **Settings → Graphics → Ultra** before entering a world for the longest scenery range and sharpest shadows. High and Performance shorten the range while keeping the same vehicle designs. Red Canyon, Emerald Hills, Black Ice and Paradise Island share generated traffic models and scanned surface textures. The three frontier regions also use animated water, textured mountains and a distant forest layer generated from the nearby trees. The West Coast renderer is unchanged.
 
 ### Open Worlds · 1.8
 
-Select **Play → Open Worlds**. All five regions are open immediately. The West Coast campaign still has four chapters. The three new regions each have eight travel points, moving traffic, a night sprint and a separate collection of gold postcards.
+Select **Play → Open Worlds**. All six regions are open immediately. The West Coast campaign still has four chapters. The three new regions each have eight travel points, moving traffic, a night sprint and a separate collection of gold postcards.
 
 | Region | Size | Roads and trails | Try first | Postcards |
 |---|---|---|---|---|

@@ -57,7 +57,10 @@ function dustTraffic(w,trails=[]){
   }
   // Clockwise around adjacent blocks so the shared avenue has one flow
   // per direction. Faster through traffic stays on the rim highway.
-  if(w.region){
+  if(w.solara){
+    for(const {id,n,v} of w.trafficLoops)for(const dir of [-1,1])
+      add(w.paths[id],dir,n,v,dir>0?.29:.69,id===w.ring?6.8:3.05);
+  }else if(w.region){
     const {cx,cz}=w;
     add(dustLoop(cx-360,cz-100,cx+360,cz),1,19,11,.29);
     add(dustLoop(cx-240,cz-200,cx+240,cz-100),1,15,9,.63);
@@ -96,6 +99,10 @@ function dustTraffic(w,trails=[]){
       while(path[c.index+1].s<=c.s)c.index++;
       const p=path[c.index],q=path[c.index+1],t=(c.s-p.s)/(q.s-p.s);
       const angle=p.h+Math.atan2(Math.sin(q.h-p.h),Math.cos(q.h-p.h))*t;
+      if(w.solara){
+        c.y=nt(p.y,q.y,t);
+        c.pitch=Math.atan((q.y-p.y)/p.len)*c.dir;
+      }
       c.h=angle+(c.dir===1?0:Math.PI);
       c.x=p.x+(q.x-p.x)*t+Math.cos(c.h)*c.lane;
       c.z=p.z+(q.z-p.z)*t+Math.sin(c.h)*c.lane;

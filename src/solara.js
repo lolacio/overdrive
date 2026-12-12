@@ -1,0 +1,278 @@
+// Metres east and south of the civic plaza. Keep the district and road IDs
+// stable. Future parcels, traffic and event gates all use this coordinate space.
+const solaraRegion={name:'Solara Bay',size:12000,sky:0x218eda,haze:0xb5dcea,
+  tires:'Trail',ground:['Asphalt','Gravel','Sand','Rock','Grass']};
+function solaraWorld(){
+  const {sin,cos,abs,min,max,hypot,exp,atan2,floor}=Math;
+  const edge=6000,span=2*edge,step=10,size=span/step,stride=size+1;
+  const smooth=t=>{t=pe(t);return t*t*(3-2*t)};
+  const height=new Float32Array(stride*stride);
+  const paths=[],roads=[],bins=new Map(),trafficLoops=[];
+  const cell=(i,j)=>i+512*j;
+  function road(name,kind,nodes,loop=false){
+    const id=roads.length,{points:path,marks}=canyonSpline(nodes,loop);
+    const width={motorway:12,avenue:9,street:6.5,ramp:5.7,trail:4.8}[kind];
+    let length=0;
+    for(let i=0;i<path.length;i++){
+      const p=path[i],q=path[i+1];
+      p.s=length;p.road=id;
+      if(q){
+        p.h=atan2(q.x-p.x,p.z-q.z);p.len=hypot(q.x-p.x,q.z-p.z);
+        length+=p.len;
+      }else p.h=path[loop?0:i-1].h;
+    }
+    paths.push(path);roads.push({id,name,kind,width,path,marks,length,loop});
+    return id;
+  }
+  const ring=road('S1 · Orbital','motorway',[
+    [-3600,0],[-3600,-900],[-3470,-1690],[-2820,-2160],[-1800,-2220],[0,-2220],
+    [1800,-2220],[2610,-2160],[3160,-1570],[3240,-860],[3240,0],[3240,1060],
+    [3080,1790],[2470,2160],[1500,2220],[0,2220],[-2150,2220],[-3030,2120],
+    [-3550,1620],[-3600,900]],true);
+  const cross=road('S2 · Meridian','motorway',[[-5400,0],[-4220,0],[-3600,0],[-2990,0],[0,0],[2640,0],[3240,0],[3860,0],[4530,0]]);
+  const coast=road('S3 · Sunbridge','motorway',[[0,-5500],[0,-4050],[0,-2220],[0,0],[0,2220],[0,3120],[0,3540],[0,4380],[0,4630],[0,4870],[380,5150],[1150,5240],[2030,5280],[3120,5140],[4030,5190],[4970,5420]]);
+  // Two diamond junctions. The slips depart before the viaduct and
+  // meet the lower orbital on both sides of the elevated carriageway.
+  for(const x of [-3600,3240])for(const a of [-1,1])for(const b of [-1,1]){
+    road('Meridian slip','ramp',[[x+a*530,0],[x+a*396,b*18],[x+a*272,b*76],[x+a*134,b*159],[x,b*175]]);
+  }
+  const tunnel=road('Crown Tunnel','avenue',[[-5370,-3900],[-4510,-3900],[-3870,-3900],[-3120,-3900],[-2350,-3900],[-1540,-3900],[-750,-3900],[0,-3900]]);
+  const summit=road('Rockridge Pass','street',[[-3470,-1690],[-3950,-1920],[-4650,-2030],[-5080,-2330],[-4750,-2560],[-4040,-2580],[-3480,-2870],[-4260,-3040],[-4710,-3320],[-4510,-3900],[-4160,-4320],[-3570,-4660],[-2980,-4580],[-2670,-4140],[-2710,-3610],[-2140,-3240],[-1750,-2810],[-1800,-2220]]);
+  road('Villa Verde','avenue',[[-3600,900],[-4470,700],[-4870,260],[-5400,0],[-5490,-920],[-5130,-1670],[-5080,-2330],[-5370,-3900],[-5140,-4960],[-4030,-5430],[-2500,-5240],[-1540,-3900],[-1440,-2910],[-1800,-2220]]);
+  road('Vineyard Way','street',[[-2500,-5240],[-1200,-5490],[0,-5500],[1090,-5420],[2180,-5540],[3250,-5210],[4080,-5360],[4890,-4620],[4520,-3560],[4020,-2500],[3160,-1570]]);
+  road('Heron Trail','trail',[[0,-4050],[470,-4270],[870,-4910],[1090,-5420],[1490,-5010],[1350,-4440],[1680,-4040],[2230,-3970],[2580,-4600],[3250,-5210]]);
+  road('Cypress Run','trail',[[2180,-5540],[1970,-4830],[2230,-3970],[1930,-3510],[1160,-3570],[780,-3070],[440,-2780],[0,-2220]]);
+  road('Eagle Drop','trail',[[-5140,-4960],[-4500,-4810],[-4160,-4320],[-3540,-4050],[-3030,-3550],[-3480,-2870],[-2890,-2550],[-2820,-2160]]);
+  road('Oak Hollow','trail',[[-1200,-5490],[-820,-5090],[-1160,-4630],[-750,-3900],[-1070,-3510],[-530,-2990],[0,-2220]]);
+  const airport=road('Aviation Parkway','avenue',[[2610,-2160],[2480,-2970],[2520,-3800],[2920,-4530],[3780,-4620],[4430,-4220],[4520,-3560],[4220,-2950],[4020,-2500],[3160,-1570]],true);
+  for(const z of [-3800,-3300,-2800])road('Terminal Drive','street',[[2490,z],[3140,z],[3800,z],[z===-2800?4150:4460,z]]);
+  road('Jetway','avenue',[[3780,-4620],[3800,-3800],[3800,-2800],[4020,-2500]]);
+  const port=road('Harbour Circuit','avenue',[[3240,-860],[4050,-1030],[4580,-710],[4530,0],[4210,670],[4270,1440],[3890,2030],[3080,1790],[3240,1060],[3240,0]],true);
+  for(const z of [-560,550,1060,1450])road('Pier Road','street',[[3240,z],[3800,z],[z<0?4570:4290,z]]);
+  // A connected boulevard grid whose block spacing changes by district.
+  function blocks(name,xs,zs){
+    xs.forEach((x,i)=>road(name,i%3?'street':'avenue',[[x,zs[0]],[x,zs.at(-1)]]));
+    zs.forEach((z,i)=>road(name,i%3?'street':'avenue',[[xs[0],z],[xs.at(-1),z]]));
+  }
+  blocks('Civic Quarter',[-1280,-960,-640,-320,320,640,960,1280],[-1000,-750,-500,-250,250,500,750,1000]);
+  blocks('Mirage',[-1280,-850,-420,420,850,1280],[1260,1530,1810,2220]);
+  for(const x of [-1280,-640,640,1280])road('River Avenue','avenue',[[x,-2220],[x,-1000]]);
+  for(const x of [-1280,-420,420,1280])road('Promenade','street',[[x,1000],[x,1260]]);
+  blocks('Arts Quarter',[-3020,-2630,-2230,-1810],[-970,-650,-330,330,650,970]);
+  for(const z of [-750,750])road('Gallery Walk','avenue',[[-3600,z],[-1280,z]]);
+  for(const z of [-790,720,1530])road('Marina Way','avenue',[[1280,z],[1930,z],[2550,z],[3240,z]]);
+  road('Canal Walk','street',[[2610,-2160],[2550,-790],[2550,720],[2550,1530],[2470,2160]]);
+  const suburb=road('Laurel Crescent','avenue',[[-3600,900],[-4210,1130],[-4980,830],[-5430,1160],[-5350,2120],[-4920,2770],[-4100,2580],[-3030,2120],[-2630,1520],[-2850,1110]],true);
+  for(const z of [1280,1680,2060])road('Garden Terrace','street',[[-5400,z],[-4670,z+130],[-4010,z-130],[-3550,z]]);
+  road('Country Club Drive','street',[[-4870,260],[-4980,830],[-4670,1410],[-4670,1810],[-4670,2190],[-4920,2770]]);
+  const beach=road('Ocean Drive','avenue',[[-4920,2770],[-4270,3200],[-3200,3300],[-1680,3220],[0,3120],[1500,3110],[2660,3060],[3500,2850],[3890,2030]]);
+  road('Resort Row','street',[[-4920,2770],[-3930,2820],[-2900,2750],[-1400,2680],[0,2650],[1560,2670],[2800,2610],[3500,2850]]);
+  for(const x of [-3200,-2150,-1080,810,1500,2660])road('Beach Access','street',[[x,2100],[x,3320]]);
+  road('Pearl Causeway','avenue',[[-4270,3200],[-3890,3830],[-3370,4270],[-2490,4210],[-1520,4330],[-700,4490],[0,4500],[910,4410],[1780,4240],[2780,4150],[3500,3870],[3500,2850]]);
+  for(const [x,z] of [[-3370,4270],[-1520,4330],[1780,4240],[2780,4150]]){
+    road('Pearl Crescent','street',[[x-230,z],[x-138,z-165],[x+137,z-172],[x+248,z],[x+153,z+154],[x-131,z+180]],true);
+  }
+  road('Pelican Link','avenue',[[2780,4150],[3020,4610],[3120,5140]]);
+  road('Cape Loop','street',[[4030,5190],[4450,4940],[4920,5060],[4970,5420],[4570,5630],[4110,5500]],true);
+  road('West Keys','street',[[-3370,4270],[-3690,4860],[-2990,5310],[-1990,5400],[-1090,5260],[-150,5310],[380,5150]]);
+  road('Estate Parkway','avenue',[[-5140,-4960],[-5430,-3510],[-5290,-2690],[-5410,-1980],[-5490,-920]]);
+  road('Lagoon Crossing','street',[[0,-4050],[840,-3890],[1560,-3770],[2190,-3350],[2480,-2970]]);
+  road('Overlook Road','street',[[-3570,-4660],[-3260,-5020],[-2500,-5240]]);
+  road('Breakwater','avenue',[[0,-2220],[910,-1820],[1500,-1380],[1930,-790],[2270,0],[2550,720]]);
+  road('Banyan Lane','street',[[-4210,1130],[-4120,1680],[-4010,1930],[-4100,2580],[-4270,3200]]);
+  road('Mangrove Trail','trail',[[0,-5500],[320,-5000],[470,-4270],[310,-3760],[780,-3070],[1160,-2740],[1800,-2220]]);
+  for(const [id,n,v] of [[ring,45,28],[suburb,10,14],[port,10,16],[airport,10,18]])trafficLoops.push({id,n,v});
+  const districts=[
+    ['Downtown',-640,-500,'Civic Quarter · Meridian interchange'],
+    ['Palm Beach',-1680,3220,'Ocean Drive · beachfront boulevard'],
+    ['Pearl Islands',1780,4240,'Island crescents · Pearl Causeway'],
+    ['Neon District',850,1530,'Mirage · south promenade'],
+    ['Arts Quarter',-2230,650,'Gallery Walk · canal crossings'],
+    ['Port Solara',4270,1440,'Harbour Circuit · East Pier'],
+    ['International Airport',3800,-3300,'Terminal Drive · Aviation Parkway'],
+    ['Laurel Park',-4980,830,'Garden terraces · Country Club Drive'],
+    ['Cypress Wetlands',870,-4910,'Heron Trail · loose gravel'],
+    ['Country Estates',-1200,-5490,'Vineyard Way · Oak Hollow'],
+    ['Coastal Keys',380,5150,'Sunbridge · island highway'],
+    ['Rockridge Heights',-3570,-4660,'Mountain switchbacks · Crown Tunnel']
+  ];
+  // Geographic bands define district boundaries for parcels and the HUD.
+  function district(x,z){
+    if(z>4840)return 10;
+    if(z>3700)return 2;
+    if(z>2440)return 1;
+    if(z< -2220)return x< -2100?11:x<350?9:x<2350?8:6;
+    if(x< -3220)return 7;
+    if(x< -1510)return 4;
+    if(x>1810)return 5;
+    return z>880?3:0;
+  }
+  // Signed distances in metres. Inlets, tributaries and the two strings of
+  // islands are cut into the terrain itself, independent of road elevations.
+  const river=x=>-1510+185*sin(x/680)+92*cos(x/327);
+  const keys=[[-3690,4860,240],[-2990,5310,356],[-1990,5400,310],[-1090,5260,245],
+    [150,5150,410],[1150,5240,313],[2030,5280,245],[3120,5140,370],[4540,5290,641]];
+  const pearls=[[-3370,4270,440],[-2490,4210,290],[-1520,4330,460],[-690,4490,248],
+    [0,4500,270],[910,4410,280],[1780,4240,438],[2780,4150,437],[3500,3870,268]];
+  function shore(x,z){
+    let d=min(3600+110*cos(x/930)-z-385*smooth((x-2350)/1730),
+      5360+212*sin(z/418)+131*cos(z/263)-x,x+5770+93*sin(z/384),z+5820+64*cos(x/263));
+    if(z>3100){
+      const sx=x+44*sin(z/115+x/146),sz=z+52*cos(x/185+z/245);
+      for(const [a,b,r] of pearls)d=max(d,r*1.09-hypot(sx-a,(sz-b)*1.16));
+      for(const [a,b,r] of keys)d=max(d,r*1.21-hypot(sx-a,(sz-b)*1.14));
+      d+=23*sin(z/39+x/57)+15*cos(x/34-z/83);
+    }
+    if(z<3100&&x>1150){
+      d=min(d,max(abs(x-1930-112*sin(z/510))-137,-1630-z),
+        max(abs(z-535)-104,1930-x,x-3280),max(abs(z-1950)-114,1850-x,x-2770));
+      if(x>3910&&z>0&&z<1890)d=min(d,max(4410-x,abs(z%480-240)-96));
+    }
+    if(x> -3250&&z<0)d=min(d,max(abs(z-river(x))-93,-2880-x));
+    if(x>0&&x<2700&&z< -2540){
+      const r=hypot((x-1330)/990,(z+4070)/1180);
+      d=min(d,580*(r-.64)+84*sin(x/101)+70*cos(z/119)+58*sin((x+z)/232));
+    }
+    return d;
+  }
+  function upland(x,z){
+    const u=(x+3280)/1460,v=(z+4190)/1090;
+    return 326*exp(-u*u-v*v)+134*exp(-((u+1.2)**2+(v+.54)**2)*1.8)
+      +85*exp(-((u-1.21)**2+(v-.4)**2)*2.1);
+  }
+  function base(x,z){
+    const hill=x<250&&z< -700?upland(x,z)*smooth((-z-700)/1250)*smooth((250-x)/650):0;
+    const roll=sin(x/520)*cos(z/411)+.46*cos(x/249+z/190);
+    return max(3.5,6.7+(1.55+smooth((-x-1730)/1840)*smooth((2800-z)/920)*3.25)*roll+hill);
+  }
+  for(let j=0,k=0;j<=size;j++)for(let i=0;i<=size;i++,k++){
+    const x=i*step-edge,z=j*step-edge,d=shore(x,z),h=base(x,z);
+    const folds=sin(x/140+cos(z/67))*cos(z/83)+.32*sin(x/34+z/51)+.16*cos(z/19-x/21);
+    const land=h+folds*(.49+min(23,h*.09));
+    height[k]=d<0?max(-26,d*.16):min(land,d*.143+max(0,d-68)*.55);
+  }
+  // Encode independent grades before cutting road beds. Lowland crossings
+  // use the same datum, so intersecting streets do not form steps.
+  function grade(id,x,z){
+    const y=base(x,z);
+    if(id===cross)return y+13*(1-smooth((min(abs(x+3600),abs(x-3240))-58)/308));
+    if(id===coast)return y+24*(1-smooth((abs(z-4000)-94)/440));
+    if(id===tunnel&&x< -1900){
+      const t=pe((x+3870)/1520);
+      return nt(y,nt(base(-3870,-3900),base(-2350,-3900),t),
+        smooth((x+4060)/270)*smooth((-x-2160)/270));
+    }
+    return y;
+  }
+  const bed=new Float32Array(height.length);bed.fill(Infinity);
+  const closest=new Float32Array(height.length);closest.fill(Infinity);
+  for(const road of roads){
+    const {path,width,id}=road;
+    for(const p of path){
+      p.y=grade(id,p.x,p.z);
+      p.tube=id===tunnel&&p.x> -3840&&p.x< -2400;
+      p.gallery=road.name==='Estate Parkway'&&p.z> -3340&&p.z< -2710;
+      p.high=id===cross&&min(abs(p.x+3600),abs(p.x-3240))<348;
+      p.bridge=!p.tube&&(p.high||shore(p.x,p.z)<44||id===coast&&abs(p.z-4000)<518);
+    }
+    // Limit passes propagate through the tight mountain bends in both directions.
+    for(const dir of [1,-1])for(let i=dir>0?1:path.length-2;i>=0&&i<path.length;i+=dir){
+      const p=path[i],q=path[i-dir],lim=(dir>0?q:p).len*(road.kind==='trail'?.32:.205);
+      p.y=pe(p.y,q.y-lim,q.y+lim);
+    }
+    for(let i=0;i<path.length-1;i++){
+      const a=path[i],b=path[i+1],dx=b.x-a.x,dz=b.z-a.z,inv=1/(a.len*a.len);
+      const seg={a,b,dx,dz,inv,road};
+      const reach=width+14;
+      for(let u=floor((a.x-reach)/64);u<=floor((a.x+reach)/64);u++)
+        for(let v=floor((a.z-reach)/64);v<=floor((a.z+reach)/64);v++){
+          const key=cell(u,v);
+          if(!bins.has(key))bins.set(key,[]);
+          bins.get(key).push(seg);
+        }
+      if(a.high||a.tube&&a.x> -3750&&a.x< -2490)continue;
+      const ix=Math.round((a.x+edge)/step),iz=Math.round((a.z+edge)/step);
+      for(let j=iz-4;j<=iz+4;j++)for(let k=ix-4;k<=ix+4;k++){
+        const x=k*step-edge-a.x,z=j*step-edge-a.z,t=pe((dx*x+dz*z)*inv);
+        const r=(x-t*dx)**2+(z-t*dz)**2;
+        if(r>(width+24)**2)continue;
+        const dist=Math.sqrt(r)-width,index=j*stride+k;
+        if(dist>=closest[index])continue;
+        closest[index]=dist;
+        const y=nt(a.y,b.y,t)-.16;
+        const target=nt(y,height[index],smooth((dist-8)/16));
+        bed[index]=a.bridge?min(height[index],target):target;
+      }
+    }
+  }
+  for(let i=0;i<height.length;i++)if(Number.isFinite(bed[i]))height[i]=bed[i];
+  function ground(x,z){
+    const u=pe((x+edge)/step,0,size-.00001),v=pe((z+edge)/step,0,size-.00001);
+    const i=floor(u),j=floor(v),a=u-i,b=v-j,k=i+j*stride;
+    return a+b<=1?height[k]*(1-a-b)+height[k+1]*a+height[k+stride]*b:
+      height[k+stride+1]*(a+b-1)+height[k+1]*(1-b)+height[k+stride]*(1-a);
+  }
+  // Match a tyre to a continuous deck, taking height into account at flyovers.
+  function locate(x,z,ref,margin=0,exclude=-1){
+    const list=bins.get(cell(floor(x/64),floor(z/64)));
+    let best=Infinity,hit;
+    if(list)for(const seg of list){
+      const {a,b,dx,dz,inv,road}=seg;
+      if(road.id===exclude)continue;
+      const u=x-a.x,v=z-a.z,t=pe((dx*u+dz*v)*inv),r=(u-t*dx)**2+(v-t*dz)**2;
+      if(r>(road.width+margin)**2)continue;
+      const y=nt(a.y,b.y,t),gap=Number.isFinite(ref)?abs(ref-y):0;
+      if(gap>4&&(a.high||a.tube||a.bridge&&ground(x,z)>y+4))continue;
+      const score=r+gap*gap*5;
+      if(score>=best)continue;
+      best=score;hit={a,road,t,y,d:Math.sqrt(r),side:(u*dz-v*dx)/a.len};
+    }
+    return hit;
+  }
+  for(const {path,id} of roads)for(const p of path){
+    const other=locate(p.x,p.z,p.y,5,id);
+    p.junction=other&&abs(other.y-p.y)<2?pe((other.d-other.road.width-1)/4):1;
+  }
+  function sample(x,z,ref){
+    const hit=locate(x,z,ref);
+    return hit?hit.y:ground(x,z);
+  }
+  function surface(x,z,ref){
+    const hit=locate(x,z,ref);
+    if(hit)return hit.road.kind==='trail'?1:0;
+    const y=ground(x,z);
+    return y<3?2:y>146?3:4;
+  }
+  function nearest(x,z,id=-1){
+    let best=Infinity,spot;
+    for(const road of roads){
+      if(id>=0&&road.id!==id)continue;
+      for(const p of road.path){
+        const d=(x-p.x)**2+(z-p.z)**2;
+        if(d<best){best=d;spot=p}
+      }
+    }
+    return spot;
+  }
+  function constrain(s,radius){
+    const hit=locate(s.x,s.z,s.y,4);
+    if(!hit||hit.a.junction<.9||!(hit.a.bridge||hit.a.tube||hit.a.gallery))return false;
+    const over=abs(hit.side)+radius+.28-hit.road.width;
+    if(over<=0)return false;
+    const push=Math.sign(hit.side)*(over+.02);
+    s.x+=cos(hit.a.h)*push;s.z+=sin(hit.a.h)*push;
+    return true;
+  }
+  // The cut beneath each portal stays clear until the terrain is above
+  // the tunnel roof. Keep the hiking trail over the centre of the ridge.
+  function tunnelCut(x,z){
+    if(abs(z+3900)>10||x< -3840||x> -2400)return false;
+    // A cell can straddle the cut even when its centre is above the roof.
+    const low=min(ground(x-5,z-5),ground(x+5,z-5),ground(x-5,z+5),ground(x+5,z+5));
+    return low<grade(tunnel,x,-3900)+13;
+  }
+  const stops=districts.map(([name,x,z,desc])=>({...nearest(x,z),name,desc}));
+  return {region:solaraRegion,solara:true,isle:true,edge,span,step,size,stride,height,roads,paths,stops,
+    ground,sample,locate,surface,nearest,constrain,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,
+    cards:[],service:()=>false,paved:i=>roads[i].kind!=='trail'};
+}

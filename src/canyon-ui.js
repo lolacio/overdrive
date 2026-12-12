@@ -14,13 +14,14 @@ function openWorlds(){
     ['Red Canyon','Dust Junction','Dunes · Canyons · Gravel','Off-road'],
     ['Emerald Hills','Kingsbridge','Lake roads · Forest rally','Trail'],
     ['Black Ice','Frosthaven','Glaciers · Ice circuit','Winter'],
-    ['Paradise Island','Ocean City','Beaches · Volcano · Runway','Trail']
+    ['Paradise Island','Ocean City','Beaches · Volcano · Runway','Trail'],
+    ['Solara Bay','Phase 1','12 districts · 144 km²','Road']
   ];
   ci('Open Worlds','<div class="worldShelf">'+places.map(([name,place,desc,tires],i)=>{
     const book=i===1?he:he.frontier?.[name];
     const count=(book?.dustCards||0).toString(2).split('1').length-1;
     return ke('world'+i,`<span class="worldArt art${i}"><small>0${i+1} &nbsp; / &nbsp; ${place}</small>
-      <strong>${name}</strong></span><span class="worldText">${desc}<small>${tires} tires · ${i?count+' / '+[0,8,30,30,40][i]+' discoveries':'City map'} &nbsp; →</small></span>`,'worldCard');
+      <strong>${name}</strong></span><span class="worldText">${desc}<small>${tires} tires · ${i===5?'Free drive':i?count+' / '+[0,8,30,30,40][i]+' discoveries':'City map'} &nbsp; →</small></span>`,'worldCard');
   }).join('')+'</div>','worlds');
 }
 let canyonLaunch=null,canyonStart=0,canyonKit=true,canyonRelief;
@@ -75,6 +76,7 @@ function canyonAtlas(w){
   return atlas;
 }
 function canyonChart(canvas,w,s,selection,full,race=null){
+  if(w.solara)return solaraChart(canvas,w,s,selection,full);
   const ctx=canvas.getContext('2d'),size=canvas.width;
   ctx.save();ctx.fillStyle='#331f1c';ctx.fillRect(0,0,size,size);
   const scale=size/(full?w.span:540);
@@ -171,17 +173,17 @@ function canyonMenu(){
   const rally=!!je[he.id].terrain;
   const kit=drive?'':rally?'<div class="sub">'+je[he.id].name+' runs its own rally suspension and tires.</div>':`<div class="kit">${ke('kit0','Road','', 'aria-pressed="'+!canyonKit+'"')}${ke('kit1',region?.tires||'Off-road','', 'aria-pressed="'+canyonKit+'"')}</div>
     <div class="sub">${canyonKit?(w.ice?'Studded tires. More grip on ice and snow.':'Raised suspension and all-terrain tires. More grip on loose ground.'):'Standard ride height and tires. Best for paved roads.'}</div>`;
-  const activity=drive?(drive.state.trial?ke('endTrial','End time trial','secondary'):
+  const activity=drive&&!w.solara?(drive.state.trial?ke('endTrial','End time trial','secondary'):
     ke('dustRun',region?region.trial+' · Night sprint →':'Main Street time trial →','secondary')):'';
   const progress=(book.dustCards||0).toString(2).split('1').length-1;
   const actions=drive?ke('navigate','Set waypoint','action')+ke('travel','Travel here','secondary')+
-    (drive.target?ke('clearNav','Clear waypoint','secondary'):''):ke('explore','Enter '+name+' →','action');
-  ci(name,`<div class="expedition"><div class="atlas"><canvas id="canyonChart" width="1024" height="1024"></canvas>
-    <div class="legend"><i></i>Paved<i></i>Trail<span>${region?region.size/1000+' km × '+region.size/1000+' km · G Tires':'Contours · 12 m'}</span></div></div>
-    <section><div class="caption">The Frontier &nbsp; / &nbsp; ${drive?'Waypoints':'Start location'}</div>
+    (drive.target!=null?ke('clearNav','Clear waypoint','secondary'):''):ke('explore','Enter '+name+' →','action');
+  ci(name,`<div class="expedition${w.solara?' solara':''}"><div class="atlas"><canvas id="canyonChart" width="1024" height="1024"></canvas>
+    <div class="legend"><i></i>Paved<i></i>Trail<span>${w.solara?'Gold · Expressway · 12 × 12 km':region?region.size/1000+' km × '+region.size/1000+' km · G Tires':'Contours · 12 m'}</span></div></div>
+    <section><div class="caption">${w.solara?'Solara Bay':'The Frontier'} &nbsp; / &nbsp; ${drive?'Waypoints':'Start location'}</div>
     <div class="outposts">${places}</div><div class="heading">${stop.name}</div>
     <div class="sub">${stop.desc} · ${Math.round(stop.y)} m</div>${kit}${actions}${region?'':ke('desert','Races · 8 events →','secondary')}${activity}
-    <div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div></section></div>`,drive?'map':'canyon');
+    ${w.solara?'<div class="sub">Phase 1 · Terrain and roads · Districts under construction</div>':`<div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div>`}</section></div>`,drive?'map':'canyon');
   const canvas=wt('canyonChart');
   canyonChart(canvas,w,drive?.state,canyonStart,true);
   canvas.onclick=e=>{
@@ -195,20 +197,20 @@ function canyonAction(action){
   if(desertAction(action))return true;
   if(action==='worlds'&&!me){openWorlds();return true}
   if($t==='canyon'&&action==='close'&&!me){openWorlds();return true}
-  if(!me&&/^world[0-4]$/.test(action)){
+  if(!me&&/^world[0-5]$/.test(action)){
     const i=+action.at(-1);
     if(!i){kt=true;ht=false;jn=-1;cd=null;fd();return true}
-    frontierChoice=frontierRegions[i-2]||null;canyonStart=0;canyonKit=true;canyonRelief=null;
+    frontierChoice=i===5?solaraRegion:frontierRegions[i-2]||null;canyonStart=0;canyonKit=i!==5;canyonRelief=null;
     canyonMenu();return true;
   }
   if($t==='canyon'||($t==='map'&&me?.canyon)){
-    if(/^outpost[0-7]$/.test(action)){canyonStart=+action.at(-1);canyonMenu();return true}
+    if(/^outpost\d+$/.test(action)&&+action.slice(7)<canyonWorld(frontierChoice).stops.length){canyonStart=+action.slice(7);canyonMenu();return true}
     if(action==='kit1'||action==='kit0'){canyonKit=action==='kit1';canyonMenu();return true}
     if(action==='explore'&&!me){
       canyonLaunch={kt,ht,jn};
       kt=true;ht=false;jn=-1;fd();return true;
     }
-    if(me?.canyon&&action==='dustRun'){
+    if(me?.canyon&&!me.world.solara&&action==='dustRun'){
       me.warp(me.world.start||me.world.stops[0]);me.target=null;canyonStart=0;
       me.state.trial={gate:0,start:me.state.clock};
       me.mapTime=0;fg(0);ol();return true;
@@ -237,14 +239,15 @@ function canyonAction(action){
 function canyonHUD(drive,speed){
   if(drive.mission)return missionHUD(drive,speed);
   const s=drive.state,w=drive.world,goal=w.stops[drive.target],book=frontierBook(w),cards=w.cards||dustCards,trial=w.trial||dustTrial;
-  const place=w.region?.name||(dustTown(s.x,s.z)?'Dust Junction':'Red Canyon');
+  const place=w.solara?w.stops[w.district(s.x,s.z)].name:w.region?.name||(dustTown(s.x,s.z)?'Dust Junction':'Red Canyon');
   St('gear',s.reverse?'R':Math.min(6,1+Math.floor(5.65*speed)));
   St('speed',String(Math.round(s.v*3.6)));
   St('rank',(w.region?.ground||canyonSurfaces)[s.terrain]);St('lap',drive.car.terrain?'Rally setup':drive.kit?(w.region?.tires||'Off-road'):'Road tires');
   St('clock',Math.round(s.y)+' m');St('region',Math.round(s.grade*100)+'% grade');
   St('condition',Dn(s.distance)+' · '+place);
   St('cue','');
-  let hint=s.clock<5?(w.region?place+' · Map for night sprint':dustTown(s.x,s.z)?'Dust Junction · Main Street':'Explore Red Canyon'):'';
+  let hint=s.clock<5?(w.solara?'Solara Bay · Map for district travel':w.region?place+' · Map for night sprint':dustTown(s.x,s.z)?'Dust Junction · Main Street':'Explore Red Canyon'):'';
+  if(w.solara&&s.clock>=5)hint=w.locate(s.x,s.z,s.y)?.road.name||'';
   if(s.pickup!=null){
     book.dustCards=s.cards;Hi();
     Kn('Postcard · '+cards[s.pickup][2]+' · '+(s.cards.toString(2).split('1').length-1)+'/'+cards.length);s.pickup=null;
