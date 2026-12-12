@@ -172,14 +172,18 @@ replace('if(A=T.count,T.drift>.22&&T.v>7)', 'A=T.count;if(T.terrain>0&&!T.air&&T
 replace('s(v,r-.12,a,T.drift>.27&&T.v>7,P)', 's(v,r-.12,a,!T.air&&!T.terrain&&T.drift>.27&&T.v>7,P)');
 
 // Red Canyon is isolated from career, highway and city simulation.
-replace('var wt=i=>document.getElementById',read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/frontier.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.8")');
+const terrainFiles=JSON.parse(read('src/materials.json'));
+const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
+const scans=tiles.map(name=>readFileSync(name));
+replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/frontier.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
+replace('At("Version","1.5.1")','At("Version","1.9")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">5 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', 'function dn(i){var e;if(ir.hidden&&canyonAction(i))return;');
 replace('function Eh(){if(kr()', 'function Eh(){if(canyonLaunch){({kt,ht,jn}=canyonLaunch);canyonLaunch=null}if(kr()');
 replace('Je?.name||sn[i].name','canyonLaunch?(frontierChoice?.name||"Red Canyon"):Je?.name||sn[i].name');
 replace('n=Je?Wm(Je,t):kt?', 'n=canyonLaunch?canyonDrive(t,canyonStart,canyonKit,frontierChoice):Je?Wm(Je,t):kt?');
 replace('if(kt)for(let r of[0,1,6,7])','if(kt&&!canyonLaunch)for(let r of[0,1,6,7])');
+replace('try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0))])}', 'if(n.canyon)for(const id of expeditionModels)s.add(id);try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0)),n.canyon?prepareExpedition(n,he.quality):null])}');
 replace('function ky(){ag(),Os=me.zone(),','function ky(){ag();Os=me.zone();if(me.canyon){Wn.far=me.world.region?11500:3200;Wn.updateProjectionMatrix();li.toneMappingExposure=.97;Mn=canyonScene(me,bn);return;}');
 replace('if(Wy(e,i),Vy(e),kt)return Gy(i);','Wy(e,i);Vy(e);if(me.canyon)return Mn.render(i);if(kt)return Gy(i);');
 replace('TouchCtl.rebuilt()}function St(',`TouchCtl.rebuilt();if(me.canyon){
@@ -191,11 +195,18 @@ replace('if(kt)return ci("Paused",','if(me.canyon)return ci(me.world.region?.nam
 
 code=code.replace(/[ \t]+$/gm,"");
 new Function(code);
-const hash=createHash('sha256').update(code).update(read('index.html').replace(/game-[a-f0-9]+\.js/,'game.js')).digest('hex').slice(0,14);
+const releaseHash=createHash('sha256');
+for(const scan of scans)releaseHash.update(scan);
+const hash=releaseHash.update(code).update(read('index.html').replace(/game-[a-f0-9]+\.js/,'game.js')).digest('hex').slice(0,14);
 const file='game-'+hash+'.js';
 writeFileSync(file,code);
 for(const name of ['index.html','sw.js']){
-  const content=name==='sw.js'?read(name).replace(/models=\[.*?\]/,'models='+JSON.stringify(activeModels)):read(name);
+  let content=read(name);
+  if(name==='sw.js'){
+    const shell=JSON.parse(content.match(/^const shell=(.+?),version=/)[1]).filter(f=>!f.startsWith('materials/'));
+    content=content.replace(/^const shell=.+?,version=/,'const shell='+JSON.stringify([...shell,...tiles])+',version=')
+      .replace(/models=\[.*?\]/,'models='+JSON.stringify(activeModels));
+  }
   writeFileSync(name,content.replace(/game-[a-f0-9]+\.js/g,file).replace(/version="[a-f0-9]{14}"/,'version="'+hash+'"'));
 }
 console.log(file);

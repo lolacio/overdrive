@@ -85,7 +85,7 @@ function dustDistrict(scene,drive,kit){
     box(x,y+.02,z,.37,.57,.37,0x60564b);
   }
   function parked(x,z){
-    dustVehicle({face,beam,box},x,sample(x,z),z,paints[Math.floor(rand()*paints.length)],serial%3);
+    drive.parked.push({x,z,h:0,paint:Math.floor(rand()*paints.length)});
     shadow(x,z,3,.66);drive.block(x,z,1.66);
   }
   // Storefronts are individual parcels. Keep dirt access routes and
@@ -316,56 +316,8 @@ function dustDistrict(scene,drive,kit){
   Xt(scene,g,new Kt({map,side:Ut}));
 }
 
-// One small, single-material mesh per traffic style. Parked cars use the
-// same body sections in the static scenery batches.
-function dustVehicle({face,beam,box},x,y,z,paint,style){
-  const glass=0x233440,rubber=0x16161b,chrome=0xcac9c6;
-  const rear=style===0?1.77:style===1?1.25:.95,H=style===0?1.58:style===1?1.42:1.32;
-  const pt=(a,b,c)=>[x+a,y+b,z+c];
-  function shell(a,b,c,d,col){
-    face(pt(...a),pt(...b),pt(...c),pt(...d),col);
-  }
-  box(x,y+.19,z,1.78,.39,4.13,paint);
-  box(x,y+.15,z,1.85,.11,4.2,rubber);
-  const sections=[[-2.14,.79,.51],[-1.94,.91,.71],[-.99,.95,.79],[1.38,.94,.85],[2.13,.84,.78]];
-  for(let i=1;i<sections.length;i++){
-    const [a,b,c]=sections[i-1],[d,e,f]=sections[i];
-    shell([-b,c,a],[b,c,a],[e,f,d],[-e,f,d],paint);
-    for(const s of [-1,1])shell([s*b,c,a],[s*e,f,d],[s*e,.28,d],[s*b,.28,a],paint);
-  }
-  shell([-.85,.76,-1.12],[.85,.76,-1.12],[.69,H,-.42],[-.69,H,-.42],glass);
-  shell([-.88,.82,1.83],[.88,.82,1.83],[.69,H,rear],[-.69,H,rear],glass);
-  shell([-.71,H,-.43],[.71,H,-.43],[.71,H,rear],[-.71,H,rear],paint);
-  for(const s of [-1,1]){
-    shell([s*.85,.76,-1.12],[s*.69,H,-.42],[s*.69,H,rear],[s*.88,.82,1.83],glass);
-    for(const [a,b] of [[-1.11,-.42],[.5,.5],[1.8,rear]])beam(pt(.86*s,.76,a),pt(.69*s,H,b),.057,paint,4);
-    box(x+s*.97,y+.85,z-.82,.18,.13,.25,paint);
-    box(x+s*.61,y+.48,z-2.12,.46,.164,.062,0xffefcc);
-    box(x+s*.6,y+.585,z+2.148,.53,.174,.055,0xe72716);
-    box(x+s*.93,y+.695,z+.32,.04,.047,.19,chrome);
-    for(const n of [-1,1]){
-      const point=r=>pt(s*r,.34,n*1.38);
-      beam(point(.73),point(.99),.35,rubber,12);
-      beam(point(.99),point(1),.226,chrome,10);
-      beam(point(1),point(1.01),.124,0x434447,8);
-    }
-  }
-  box(x,y+.18,z+2.1,1.68,.57,.08,paint);
-  box(x,y+.34,z+2.154,.43,.14,.04,0xffdda1);
-  box(x,y+.28,z-2.142,.79,.23,.05,rubber);
-  box(x,y+.27,z+2.14,1.67,.06,.04,chrome);
-}
-function dustMoving(scene,drive,templates,mat){
-  const cars=drive.traffic.cars;
-  const models=templates.map(b=>{
-    const g=new bt();
-    g.setAttribute('position',new Ke(b.p,3));g.setAttribute('color',new Ke(b.c,3));
-    g.setIndex(b.indices);g.computeVertexNormals();return g;
-  });
-  const fleet=cars.map(c=>{
-    const car=Xt(scene,models[c.paint%models.length],mat);
-    car.castShadow=true;lh(car,2.65,5.08,.84);return car;
-  });
+function dustMoving(scene,drive){
+  const fleet=expeditionFleet(scene,drive);
   const {sample}=drive.world;
   const cards=(drive.world.cards||dustCards).map(([x,z])=>{
     const token=Xt(scene,new Ct(1.72,1.22,.14),un(0xffbd28,1.5),x,sample(x,z)+1.78,z);
@@ -381,15 +333,7 @@ function dustMoving(scene,drive,templates,mat){
   }
   Xt(gate,new Ct(13.32,.41,.39),un(0xc6ff27,2),0,5.16,0);
   return (x,z)=>{
-    cars.forEach((c,i)=>{
-      const mesh=fleet[i];
-      mesh.visible=(c.x-x)**2+(c.z-z)**2<250**2;
-      if(!mesh.visible)return;
-      const r=Math.cos(c.h),t=Math.sin(c.h),y=sample(c.x,c.z);
-      const slope=(dx,dz)=>Math.atan((sample(c.x+dx,c.z+dz)-sample(c.x-dx,c.z-dz))/2);
-      mesh.position.set(c.x,y+.014,c.z);
-      mesh.rotation.set(slope(t,-r),-c.h,slope(r,t),'YXZ');
-    });
+    fleet(x,z);
     const s=drive.state;
     cards.forEach((m,i)=>{
       m.visible=!(Math.floor(s.cards/2**i)%2)&&(m.position.x-x)**2+(m.position.z-z)**2<115**2;

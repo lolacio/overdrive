@@ -40,8 +40,10 @@ function canyonGround(scene,w,shade,drive){
       tar=mix(tar,vec3(.85,.80,.665),white*fade*smoothstep(4.1,5.1,trail));
       diffuseColor.rgb=mix(tar,dirt,smoothstep(6.68,6.91,road+.13*grit));
       ${w.region?frontierPaint(w):dustPaint()}
+      // SURFACE_SCANS
       diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.48,.60),biome.z);
     `);
+    terrainShader(shader,drive);
   };
   const tile=w.region?100:40,indices=[];
   for(let j=0;j<tile;j++)for(let i=0;i<tile;i++){
@@ -96,6 +98,7 @@ function canyonGround(scene,w,shade,drive){
 // draw calls. Local coordinates make the same batches usable for a distant mesa
 // or a roadside marker.
 function canyonScenery(scene,drive){
+  drive.parked=[];
   const w=drive.world,rand=oi(975831),{sample,offset}=w;
   const colors=new Map(),chunks=new Map();
   const color=hex=>{
@@ -408,6 +411,8 @@ function canyonScenery(scene,drive){
   }
   dustDistrict(scene,drive,{at,box,face,beam,shadow});
   }
+  const decorate=mat.onBeforeCompile;
+  mat.onBeforeCompile=shader=>{decorate(shader);structureShader(shader,drive)};
   const near=[];
   for(const b of chunks.values()){
     const g=new bt();
@@ -418,23 +423,17 @@ function canyonScenery(scene,drive){
     mesh.castShadow=mesh.receiveShadow=true;
     if(!b.far)near.push({mesh,x:b.x,z:b.z});
   }
-  const templates=[];
-  for(const paint of [0xe4b84f,0xefefed,0x30424f,0x4e8da5,0xb7312a,0xbabdc3,0x232731,0x376854,0x8d3d2e,0x333e77,0xfc8e43,0x6d767b]){
-    batch={p:[],c:[],indices:[]};
-    dustVehicle({face,beam,box},0,0,0,paint,templates.length%3);
-    templates.push(batch);
-  }
-  const moving=dustMoving(scene,drive,templates,lt(0xffffff,.24,.42,{vertexColors:true,side:Ut}));
+  const moving=dustMoving(scene,drive);
   const groundCull=canyonGround(scene,w,shade,drive);
   return (x,z)=>{
     groundCull(x,z);frontierCull?.(x,z);moving(x,z);
-    for(const part of near)part.mesh.visible=(x-part.x)**2+(z-part.z)**2<840**2;
+    for(const part of near)part.mesh.visible=(x-part.x)**2+(z-part.z)**2<((drive.profile?.reach||2400)+266)**2;
   };
 }
 
 function canyonScene(drive,model){
   const w=drive.world,region=w.region;
-  drive.light={value:0};drive.driver={value:[0,0,0,0]};
+  drive.time={value:0};drive.light={value:0};drive.driver={value:[0,0,0,0]};
   drive.state.cards=frontierBook(w).dustCards||0;
   const scene=new vs(),sky=_y(scene,{sky:region?.sky||0x3885bf,haze:region?.haze||0xffd5a0,sun:0xffe1a8,dir:[-.48,.44,-.76]},!region);
   if(region)frontierSky(sky,drive);
@@ -442,7 +441,8 @@ function canyonScene(drive,model){
   scene.fog=new _a(region?.haze||0xffd1a1,region?.00044:.00096);
   const sun=new Qi(0xffebc3,2.46);
   sun.castShadow=he.quality>0;
-  sun.shadow.mapSize.set(2048,2048);
+  const shadowSize=drive.profile?.shadow||2048;
+  sun.shadow.mapSize.set(shadowSize,shadowSize);
   Object.assign(sun.shadow.camera,{left:-56,right:56,top:56,bottom:-56,near:.1,far:285});
   sun.shadow.normalBias=.035;sun.shadow.bias=-.00014;
   const fill=new br(0xc8e1ff,region?0xa59684:0xeeb394,1.34);
@@ -451,8 +451,8 @@ function canyonScene(drive,model){
 
   const cull=canyonScenery(scene,drive),s=drive.state;
   sky.position.set(s.x,s.y,s.z);
-  if(region)cull(s.x,s.z);
-  const env=Wf(li,scene,Wt(s.x,s.y+2,s.z),128);
+  cull(s.x,s.z);
+  const env=Wf(li,scene,Wt(s.x,s.y+2,s.z),he.quality===2?256:128);
   scene.environmentIntensity=.59;
   scene.add(model.root);
   const axle=model.wheels.map(w=>w.position.y);
@@ -460,6 +460,7 @@ function canyonScene(drive,model){
   const trail=Ym(scene,model,drive.car,he.id);
   let heading=s.h,night=null;
   return {scene,render(dt){
+    drive.time.value=s.clock;
     const {world,car}=drive;
     if(region){
       const dark=!!s.trial;
@@ -509,9 +510,12 @@ function canyonScene(drive,model){
     canyonHUD(drive,speed);
   },destroy(){
     env.dispose();
+    const textures=new Set(Object.values(drive.maps||{}));
+    drive.canopy?.dispose();
     const mats=new Set(),geos=new Set();
     scene.traverse(obj=>{if(obj.isInstancedMesh)obj.dispose();if(obj.geometry)geos.add(obj.geometry);if(obj.material)mats.add(obj.material)});
-    for(const m of mats){m.map?.dispose();m.dispose()}
+    for(const m of mats){if(m.map&&m.map!==drive.canopy?.texture)textures.add(m.map);m.dispose()}
+    for(const map of textures)map.dispose();
     for(const g of geos)g.dispose();
     sun.shadow.dispose();
   }};

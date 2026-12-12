@@ -6,6 +6,10 @@
 
 Take a starter coupe from the coast to Neon City. Build a garage of 18 starter cars, tune each one and race 60 events against four West Coast bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
 
+### Open world graphics · 1.9
+
+Select **Settings → Graphics → Ultra** before entering a world for the longest scenery range and sharpest shadows. High and Performance shorten the range while keeping the same vehicle designs. Red Canyon, Emerald Hills, Black Ice and Paradise Island share generated traffic models and scanned surface textures. The three frontier regions also use animated water, textured mountains and a distant forest layer generated from the nearby trees. The West Coast renderer is unchanged.
+
 ### Open Worlds · 1.8
 
 Select **Play → Open Worlds**. All five regions are open immediately. The West Coast campaign still has four chapters. The three new regions each have eight travel points, moving traffic, a night sprint and a separate collection of gold postcards.
@@ -50,7 +54,7 @@ Choose a difficulty for each mission in Career. Easy pays 75%, Normal 100%, Hard
 ### Play on iPad
 
 1. Open the [game](https://lolacio.github.io/overdrive/) in Safari. Tap Share, then Add to Home Screen. Choose Open as Web App if shown and tap Add.
-2. Launch **Overdrive** from the Home Screen in landscape on Wi-Fi. Wait for **Offline ready** in the menu before disconnecting. The complete game downloads about 43 MB. If the device clears its cache, reconnect and let it finish downloading again.
+2. Launch **Overdrive** from the Home Screen in landscape on Wi-Fi. Wait for **Offline ready** in the menu before disconnecting. The complete game downloads about 40 MB. If the device clears its cache, reconnect and let it finish downloading again.
 3. Hold GAS with your right thumb and drag your left thumb sideways to steer. The further you drag, the more the car turns. Tap DRIFT while turning, then countersteer to recover. Install Nitro in Upgrades → Power and hold N₂O with GAS to boost.
 4. In Settings, Touch steering switches between Drag, Tilt and the classic arrow Buttons, and Steering sensitivity sets how far you drag or tilt for full lock. Tilt asks for motion access the first time.
 

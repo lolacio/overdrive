@@ -1,0 +1,301 @@
+// Draw sprays of leaves and needles once. The alpha cutouts follow individual
+// boughs on the 3D tree, never the full silhouette of a near tree.
+function foliageSprites(snow){
+  const atlas=document.createElement('canvas');
+  atlas.width=atlas.height=1024;
+  const pen=atlas.getContext('2d'),random=oi(83877),{sin,cos}=Math;
+  for(let id=0;id<4;id++){
+    pen.save();pen.translate(id%2*512+255,Math.floor(id/2)*512+501);
+    pen.scale(.94,.95);
+    function line(x,y,a,b,width,color){
+      pen.strokeStyle=color;pen.lineWidth=width;pen.beginPath();pen.moveTo(x,y);pen.lineTo(a,b);pen.stroke();
+    }
+    function twig(x,y,angle,length,order){
+      const x1=x+sin(angle)*length,y1=y-cos(angle)*length;
+      line(x,y,x1,y1,order*1.6+.6,'#533f26');
+      if(order)for(let i=0;i<6;i++){
+        const t=.17+i*.137+random()*.099,d=i%2?1:-1;
+        twig(nt(x,x1,t),nt(y,y1,t),angle+d*(.28+.68*random()),length*(.36+.19*random()),order-1);
+      }
+      if(!order)for(let i=0;i<21;i++){
+        const t=random(),u=nt(x,x1,t),v=nt(y,y1,t),a=angle+(random()-.5)*3.7;
+        const h=10+random()*14,L=32+random()*37;
+        pen.fillStyle='hsl('+(69+random()*37)+',42%,'+L+'%)';
+        pen.beginPath();pen.ellipse(u+sin(a)*h*.6,v-cos(a)*h*.6,h*.49,h,a,0,zn);pen.fill();
+        line(u,v,u+sin(a)*h,v-cos(a)*h,1,'#b0b556');
+      }
+    }
+    if(id===0){
+      line(0,0,0,-493,5,'#473627');
+      for(let k=0;k<44;k++){
+        const t=(k+1)/46,side=k%2?1:-1,ax=side*(.55+random()*.75);
+        const len=(145+76*random())*(1-t**2),z=-t*478;
+        line(0,z,len*sin(ax),z-len*cos(ax),2.8,'#58432d');
+        for(let i=0;i<20;i++){
+          const a=ax+(random()-.5)*2.45,u=len*sin(ax)*i/20,v=z-len*cos(ax)*i/20;
+          const hue=79+random()*42;
+          for(let j=0;j<32;j++){
+            const stem=1.9*j,ang=a+(random()-.5)*2.57;
+            const x=u+sin(a)*stem,y=v-cos(a)*stem;
+            const light=Math.round(17+random()*22+stem*.21);
+            line(x,y,x+21*sin(ang),y-21*cos(ang),2+random()*2,
+              snow&&random()<.54?'#dfedff':'hsl('+hue+',29%,'+light+'%)');
+          }
+        }
+      }
+    }else if(id===3){
+      for(let i=0;i<84;i++){
+        const t=i/84,y=-t*487,r=(98+34*random())*Math.sin((t+.08)*2.9)**.66;
+        for(const d of [-1,1]){
+          const h=32+t*67;
+          pen.fillStyle='hsl('+(83+random()*33)+',54%,'+(24+random()*31)+'%)';
+          pen.beginPath();pen.moveTo(0,y);pen.quadraticCurveTo(d*r*.7,y-h*.2,d*r,y-h);
+          pen.lineTo(d*r*.57,y-h*.31);pen.lineTo(0,y+11);pen.fill();
+        }
+      }
+      line(0,0,0,-493,4,'#93a456');
+    }else{
+      for(let i=-1;i<=1;i++)twig(0,-4,i*.32,235+random()*22,3);
+    }
+    pen.restore();
+  }
+  const map=new _s(atlas);map.colorSpace=en;map.anisotropy=2;return map;
+}
+function forestTree(type,w){
+  const random=oi(795+type*1021),{sin,cos}=Math;
+  const palm=w.isle&&type<2,pine=!w.isle&&(type<3||w.ice);
+  const H=palm?11+type*2:pine?12+type*2:14;
+  const wood={p:[],uv:[],c:[],ix:[]},leaf={p:[],uv:[],c:[],ix:[]};
+  function quad(batch,a,b,c,d,uv,tint){
+    const n=batch.p.length/3;
+    batch.p.push(...a,...b,...c,...d);
+    batch.uv.push(...uv);
+    for(let k=0;k<4;k++)batch.c.push(...tint);
+    batch.ix.push(n,n+1,n+2,n,n+2,n+3);
+  }
+  function branch(a,b,r,end,n=5){
+    const dir=Wt(...b).sub(Wt(...a)),len=dir.length();dir.normalize();
+    const u=Wt(1,0,0).cross(dir).normalize(),v=dir.clone().cross(u);
+    function point(origin,width,i){
+      const x=width*cos(zn*i/n),y=width*sin(zn*i/n);
+      return origin.map((t,k)=>t+u.getComponent(k)*x+v.getComponent(k)*y);
+    }
+    for(let i=0;i<n;i++){
+      const s=i/n,t=(i+1)/n,k=len/2.7;
+      quad(wood,point(a,r,i),point(a,r,i+1),point(b,end,i+1),point(b,end,i),[s,0,t,0,t,k,s,k],[.84,.76,.66]);
+    }
+  }
+  function spray(from,to,side,shade,style){
+    const add=(o,d)=>o.map((x,i)=>x+side[i]*d);
+    const u=style%2*.5+.004,v=style<2?.504:.004;
+    const l=.492;
+    quad(leaf,add(from,-1),add(from,1),add(to,1),add(to,-1),
+      [u,v,u+l,v,u+l,v+l,u,v+l],w.ice?[shade*.89,shade,shade*1.12]:
+      pine?[shade*.54,shade*.63,shade*.65]:palm?[shade*.82,shade*.97,shade*.67]:
+      type===3?[shade*.76,shade*.69,shade*.56]:[shade*.63,shade*.86,shade*.67]);
+  }
+  const trunk=h=>[palm?1.32*(h/H)**2:.11*sin(h*.56),h,.13*sin(h*.72)];
+  const radius=t=>(palm?.27:.4)*(1-t*(palm?.45:.95));
+  for(let i=0;i<8;i++)branch(trunk(i?i*H/8:-1.24),trunk((i+1)*H/8),radius(i/8),radius((i+1)/8),9);
+  if(palm){
+    for(let i=0;i<21;i++){
+      const a=i*2.4,r=3.6+random()*2.2,drop=4.75*i/20;
+      const p=t=>[1.32+sin(a)*r*t,H+.12+5.5*t-(3.37+drop)*t*t,cos(a)*r*t];
+      for(let j=0;j<4;j++){
+        const root=p(j/4),tip=p((j+1)/4);
+        branch(root,tip,.071-j*.013,.059-j*.013,3);
+        spray(root,p((j+1.36)/4),[cos(a)*1.24,.27,sin(a)*-1.24],1.28-drop*.15,3);
+      }
+    }
+  }else if(pine){
+    for(let i=0;i<57;i++){
+      const a=i*2.399+random()*.5,t=i/57,origin=trunk(2.74+t*(H-2.85));
+      const r=(2.9+random()*1.76)*(1-.86*t),drop=(.45+random()*.56)*r*.47;
+      const p=(u,l,h)=>[origin[0]+sin(a)*r*u+cos(a)*l,origin[1]-drop*u+h,origin[2]+cos(a)*r*u-sin(a)*l];
+      branch(origin,p(.85,0,0),.078*(1-t)+.019,.009,3);
+      const k=.39+t*.81+random()*.44;
+      for(const b of [-1,1]){
+        const reach=r*.35;
+        spray(origin,p(1.03,b*.21,.12),[reach*cos(a),b*reach*.58,-reach*sin(a)],k,0);
+      }
+      spray(p(.29,0,.03),p(.9,.16,r*.34),[cos(a)*r*.27,0,-sin(a)*r*.27],k*1.12,0);
+    }
+  }else{
+    for(let i=0;i<20;i++){
+      const a=i*2.39,t=i/20,origin=trunk(2.7+t*8.83),r=(2.6+random()*1.82)*(1-.58*t);
+      const fork=[r*.65*sin(a),origin[1]+2,r*.65*cos(a)];
+      branch(origin,fork,.18-.09*t,.071);
+      for(let j=0;j<4;j++){
+        const angle=a+(random()-.5)*2.63;
+        const tip=[fork[0]+r*.55*sin(angle),fork[1]+random()*2.15,fork[2]+r*.55*cos(angle)];
+        branch(fork,tip,.073,.023,3);
+        for(let k=0;k<4;k++){
+          const q=angle+1.57*k,l=1.22+random()*.82;
+          const end=[tip[0]+sin(q)*l,tip[1]+.7+random()*1.3,tip[2]+cos(q)*l];
+          spray(tip,end,[cos(q)*l*.94,(random()-.5)*1.3,-sin(q)*l*.94],.46+t*.57+random()*.36,1+k%2);
+        }
+      }
+    }
+  }
+  function mesh(data){
+    const g=new bt();
+    for(const [key,array,n] of [['position',data.p,3],['uv',data.uv,2],['color',data.c,3]])g.setAttribute(key,new Ke(array,n));
+    g.setIndex(data.ix);g.computeVertexNormals();return g;
+  }
+  return [mesh(wood),mesh(leaf)];
+}
+
+// Each distant silhouette comes from a render of the exact tree it replaces.
+// Capture the four templates once per region, before the environment probe.
+function forestCache(drive,species,foliage){
+  const result=new vn(1024,1024,{generateMipmaps:true,minFilter:si});
+  const preview=new vs(),camera=new ws(-10,10,18,-2,.1,60);
+  camera.position.set(0,0,30);
+  const old=li.getRenderTarget(),clear=li.getClearColor(new we()),alpha=li.getClearAlpha();
+  const bark=new Kt({map:drive.maps.bark,side:Ut,toneMapped:false});
+  const spray=new Kt({map:foliage,side:Ut,vertexColors:true,alphaTest:.37,toneMapped:false});
+  li.setClearColor(0,0);
+  for(const [i,tree] of species.entries()){
+    preview.clear();Xt(preview,tree.assets[0],bark);Xt(preview,tree.assets[1],spray);
+    result.viewport.set(i%2*512,Math.floor(i/2)*512,512,512);
+    result.scissor.copy(result.viewport);result.scissorTest=true;
+    li.setRenderTarget(result);li.render(preview,camera);
+  }
+  li.setRenderTarget(old);li.setClearColor(clear,alpha);bark.dispose();spray.dispose();
+  drive.canopy=result;
+  return result.texture;
+}
+
+function expeditionForest(scene,drive,species){
+  const {profile,world:w}=drive;
+  if(!drive.maps)return ()=>{};
+  const leaves=foliageSprites(w.ice);
+  for(const [i,sp] of species.entries())sp.assets=forestTree(i,w);
+  const atlas=forestCache(drive,species,leaves);
+  const clock={value:0},center={value:[0,0]};
+  const uniforms={treeClock:clock,treeEye:center,night:drive.light,reach:{value:profile.reach},nearLimit:{value:profile.tree}};
+  function shade(mat,far,bark){
+    mat.customProgramCacheKey=()=>far?'canopy':bark?'bark':'fronds';
+    mat.onBeforeCompile=s=>{
+      Object.assign(s.uniforms,uniforms);
+      const header='varying float lodD,treeLight;uniform float treeClock,night,reach,nearLimit;uniform vec2 treeEye;\n';
+      s.vertexShader=header+s.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vec3 base=instanceMatrix[3].xyz;
+        lodD=length(base.xz-treeEye);
+        treeLight=.66+.55*fract(dot(base.xz,vec2(.137,.343)));
+        ${far?`
+          vec3 side=normalize(vec3(cameraPosition.z-base.z,0.,base.x-cameraPosition.x));
+          transformed.xz=vec2(dot(instanceMatrix[0].xyz,side),dot(instanceMatrix[2].xyz,side))*position.x/length(instanceMatrix[0].xyz);
+        `:bark?'':`
+          transformed.xz+=.046*sin(treeClock*1.45+base.x*.27+position.y*.72+position.z)*smoothstep(2.,10.,position.y);
+        `}`);
+      s.fragmentShader=header+s.fragmentShader.replace('#include <alphatest_fragment>',`
+        float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        float change=smoothstep(nearLimit*.68,nearLimit,lodD);
+        if(${far?'grain>=change || grain>1.-smoothstep(reach*.78,reach,lodD)':'grain<change'})discard;
+        ${bark?'':far?`
+          if(diffuseColor.a<mix(.29,.065,smoothstep(160.,1100.,lodD)))discard;
+          diffuseColor.rgb/=max(diffuseColor.a,.32);
+        `:'if(diffuseColor.a<.32)discard;'}
+        diffuseColor.rgb*=treeLight*mix(vec3(1.),vec3(.105,.16,.28),night);
+      `);
+    };
+    return mat;
+  }
+  const bark=shade(new Kt({map:drive.maps.bark,vertexColors:true,side:Ut}),false,true);
+  const spray=shade(new Kt({map:leaves,vertexColors:true,side:Ut,alphaTest:.32}),false,false);
+  const farMat=shade(new Kt({map:atlas,side:Ut,alphaTest:.25}),true,false);
+  for(const [i,sp] of species.entries()){
+    const card=new mn(20,20);card.translate(0,8,0);
+    const uv=card.attributes.uv;
+    for(let k=0;k<4;k++)uv.setXY(k,(i%2+uv.getX(k))*.5,(Math.floor(i/2)+uv.getY(k))*.5);
+    sp.meshes=[...sp.assets,card].map((geo,j)=>{
+      const model=new on(geo,[bark,spray,farMat][j],sp.items.length);
+      model.frustumCulled=false;model.castShadow=j!==2;scene.add(model);return model;
+    });
+  }
+  let lastX=Infinity,lastZ=Infinity;
+  return (x,z)=>{
+    center.value[0]=x;center.value[1]=z;clock.value=drive.state.clock;
+    if((lastX-x)**2+(lastZ-z)**2<8**2)return;
+    lastX=x;lastZ=z;
+    for(const {items,meshes} of species){
+      const [wood,leaf,card]=meshes;
+      for(const m of meshes)m.count=0;
+      for(const p of items){
+        const d=(p.x-x)**2+(p.z-z)**2;
+        if(d<(profile.tree+9)**2){
+          wood.setMatrixAt(wood.count++,p.m);leaf.setMatrixAt(leaf.count++,p.m);
+        }
+        if(d>(profile.tree*.68-9)**2&&d<(profile.reach+9)**2)card.setMatrixAt(card.count++,p.m);
+      }
+      for(const m of meshes){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true}
+    }
+  };
+}
+
+// Scatter a moving ring of deterministic meadow patches. Recycle only cells
+// entering view, keeping the roots fixed to the same triangles as the tyres.
+function expeditionGrass(scene,drive,open){
+  const {profile,world:w}=drive;
+  if(!profile||w.ice||!drive.maps)return ()=>{};
+  const canvas=document.createElement('canvas');
+  canvas.width=256;canvas.height=128;
+  const ctx=canvas.getContext('2d'),random=oi(6419);
+  for(let i=0;i<194;i++){
+    const x=19+random()*218,tip=x+random()*45-21;
+    const y=125-(24+random()*95)*(1-.64*Math.abs(x-128)/128);
+    const blade=ctx.createLinearGradient(x,128,tip,y);
+    blade.addColorStop(0,'#263517');
+    blade.addColorStop(1,random()>.18?'#9ba94b':'#d7b76d');
+    ctx.fillStyle=blade;ctx.beginPath();ctx.moveTo(x-2,128);
+    ctx.quadraticCurveTo(x,y+12,tip,y);ctx.lineTo(x+2,128);ctx.fill();
+  }
+  const map=new _s(canvas);map.colorSpace=en;
+  const mat=new Kt({map,alphaTest:.34,side:Ut});
+  const eye={value:[0,0]};
+  mat.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,{eye,extent:{value:profile.grass},time:drive.time,night:drive.light});
+    s.vertexShader='uniform vec2 eye;uniform float time,extent;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec2 root=instanceMatrix[3].xz;
+      float fade=1.-smoothstep(extent*.56,extent,length(root-eye));
+      transformed.y*=fade;
+      transformed.x+=transformed.y*.23*sin(root.x+root.y*.37+time*2.);
+    `);
+    s.fragmentShader='uniform float night;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      diffuseColor.rgb*=mix(vec3(.94,.96,.9),vec3(.105,.16,.28),night);
+    `);
+  };
+  const card=new mn(1,.5);card.translate(0,.206,0);
+  const span=16,r=Math.ceil(profile.grass/span),n=2*r+1,density=60;
+  const grass=new on(card,mat,n*n*density);grass.frustumCulled=false;scene.add(grass);
+  const m=new Ze(),scale=Wt(0,0,0),cells=[];
+  let px,pz;
+  return (x,z)=>{
+    eye.value[0]=x;eye.value[1]=z;
+    x=Math.floor(x/span);z=Math.floor(z/span);
+    if(px===x&&pz===z)return;
+    px=x;pz=z;
+    for(let i=x-r;i<=x+r;i++)for(let j=z-r;j<=z+r;j++){
+      const slot=((i%n+n)%n)*n+(j%n+n)%n,id=i*8192+j;
+      if(cells[slot]===id)continue;
+      cells[slot]=id;
+      const rand=oi(984623^Math.imul(id,17369));
+      for(let k=0;k<density;k++){
+        const a=(i+rand())*span,b=(j+rand())*span;
+        const h=w.sample(a,b);
+        if(h<3||h>270||w.town(a,b)>.05||w.dune(a,b)>.27||!open(a,b,.53)){
+          m.makeScale(0,0,0);
+        }else{
+          const height=(.33+rand()*.86)*(.72+.25*Math.sin(a*.35+b*.11));
+          m.makeRotationY(rand()*tt).scale(scale.set(.9+rand()*.71,height,1)).setPosition(a,h,b);
+        }
+        grass.setMatrixAt(slot*density+k,m);
+      }
+    }
+    grass.instanceMatrix.needsUpdate=true;
+  };
+}

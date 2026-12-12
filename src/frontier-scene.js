@@ -4,7 +4,7 @@ function frontierPaint(w){
   const {isle,ice,cx,cz}=w;
   return `
   float broad=noise2(p*.007)+grit*.09;
-  vec3 meadow=${ice?'mix(vec3(.57,.71,.87),vec3(.94,.98,1.),broad)':isle?'mix(vec3(.031,.129,.046),vec3(.32,.46,.085),broad)':'mix(vec3(.084,.215,.052),vec3(.45,.54,.126),broad)'};
+  vec3 meadow=${ice?'mix(vec3(.57,.71,.87),vec3(.94,.98,1.),broad)':isle?'mix(vec3(.031,.129,.046),vec3(.32,.46,.085),broad)':'mix(vec3(.059,.175,.067),vec3(.29,.451,.134),broad)'};
   float ridge=smoothstep(.17,.65,1.-abs(normalize(cross(dFdx(land),dFdy(land))).y)+.24*biome.y+.16*grit);
   meadow=mix(meadow,${isle?'vec3(.102,.087,.09)':'vec3(.245,.26,.267)'}*(.64+.52*patchiness),max(ridge,biome.y*${ice?'.21':'.72'}));
   ${ice?`
@@ -66,57 +66,69 @@ function frontierSky(sky,drive){
 // A second chain sits beyond the first with a cooler atmospheric tint.
 function frontierHorizon(scene,w,drive){
   const rand=oi(w.isle?187:w.ice?135:39),{sin,cos,max,abs}=Math;
-  const positions=[],colors=[];
-  function tri(a,b,c,col,k){
-    const rgb=new we(col);
-    for(const p of [a,b,c]){
-      positions.push(...p);
-      colors.push(rgb.r*k,rgb.g*k,rgb.b*k);
-    }
-  }
+  const positions=[];
   for(let layer=0;layer<2;layer++){
     let prev,first;
-    const n=416;
+    const n=768;
     for(let j=0;j<=n;j++){
       const a=zn*j/n,dx=sin(a),dz=cos(a),edge=w.edge/max(abs(dx),abs(dz));
       const shape=.47+.16*sin(a*13+layer*4)+.13*cos(a*23)+.1*sin(a*7-layer)+.05*cos(a*49)+.043*cos(a*91);
       const ocean=w.isle?ff(.5+.63*cos(a*6.7)+.41*sin(a*9)):w.ice?ff((.9-dz)*4):1;
       const peak=(w.ice?1920:w.isle?885:1490)*(shape+layer*.29)*ocean;
       const row=[];
-      for(let i=0;i<9;i++){
-        const t=i/8,r=edge+layer*1670+(w.isle?550:0)+t*(w.ice?2040:1450)+rand()*128;
+      for(let i=0;i<16;i++){
+        const t=i/15,r=edge+layer*1670+(w.isle?550:0)+t*(w.ice?2040:1450)+rand()*128;
         const h=peak*(t**1.25+.07*rand())-(1-t)**3*220;
-        const q=j===n?first[i]:[dx*r+rand()*52,h,dz*r+rand()*52];
+        const q=j===n?first[i]:[dx*r+rand()*19,h,dz*r+rand()*19];
         if(i&&prev){
-          const cap=!w.isle&&h>(w.ice?958:888)+rand()*98;
-          const col=cap?(layer?0xcbdde9:0xe4eef7):layer?0x7990aa:w.ice?(i<5?0x547088:0x57647c):
-            w.isle?(i<5?0x305f54:0x41676e):(i<4?0x385745:0x526475);
-          const k=.81+.24*rand()+.14*sin(a*33);
-          tri(prev[i-1],prev[i],q,col,k);tri(prev[i-1],q,row[i-1],col,k*.89);
+          positions.push(...prev[i-1],...prev[i],...q,...prev[i-1],...q,...row[i-1]);
         }
         row.push(q);
       }
       if(!j)first=row;prev=row;
     }
   }
-  const g=new bt();g.setAttribute('position',new Ke(positions,3));g.setAttribute('color',new Ke(colors,3));
-  const mat=new Kt({vertexColors:true,side:Ut,fog:false});
+  const g=new bt();g.setAttribute('position',new Ke(positions,3));
+  // Distant rock uses world-space projections. A broken snow line follows
+  // the ridges, independent of the triangles used to draw the silhouette.
+  const mat=new Kt({side:Ut,fog:false});
+  mat.customProgramCacheKey=()=>w.region.name;
   mat.onBeforeCompile=s=>{
     s.uniforms.night=drive.light;
-    s.fragmentShader='uniform float night;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      float haze=smoothstep(100.,6700.,gl_FragCoord.z/gl_FragCoord.w);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.735,.84),haze*.66);
+    s.uniforms.cliff={value:drive.maps.rock};
+    s.vertexShader='varying vec3 peak;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npeak=position;');
+    s.fragmentShader='varying vec3 peak;uniform float night;uniform sampler2D cliff;\n'+er+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      vec3 slope=normalize(cross(dFdx(peak),dFdy(peak)));
+      vec3 axis=abs(slope);
+      float rough=noise2(peak.xz*.004)+.46*noise2(peak.xz*.023)+.18*noise2(peak.xz*.104);
+      vec2 plane=vec2(length(peak.xz)*atan(peak.z,peak.x),peak.y);
+      vec3 stone=mix(texture2D(cliff,peak.zy*.004).rgb,texture2D(cliff,peak.xy*.004).rgb,axis.z/(axis.z+axis.x+.001));
+      float strata=dot(stone,vec3(.84,1.51,.64))+texture2D(cliff,plane*.021).g;
+      float sun=.54+.32*dot(slope,normalize(vec3(-.48,.56,-.76)))+.19*rough;
+      float line=peak.y+(rough-.76)*506.+235.*axis.y+230.*strata;
+      vec3 rockTint=${w.isle?'vec3(.105,.174,.155)':'vec3(.22,.25,.29)'};
+      vec3 cliffFace=rockTint*(.4+strata*1.27);
+      float snow=${w.isle?'0.':w.ice?'smoothstep(713.,845.,line)':'smoothstep(967.,1070.,line)'};
+      vec3 shade=mix(${w.ice?'vec3(.17,.24,.31)':'vec3(.044,.124,.086)'}*(.36+.77*rough),cliffFace,smoothstep(207.,691.,line));
+      shade=mix(shade,vec3(.9,.94,1.)*(.68+strata*.47),snow);
+      float haze=smoothstep(610.,7650.,distance(cameraPosition,peak));
+      diffuseColor.rgb=mix(shade*sun,vec3(.59,.735,.84),.077+haze*.76);
       diffuseColor.rgb*=mix(vec3(1.),vec3(.06,.07,.159),night);`);
   };
   Xt(scene,g,mat);
-  const water=lt(w.isle?0x079eae:w.ice?0x234865:0x177184,.16,.24);
+  const water=lt(w.isle?0x079eae:w.ice?0x234865:0x177184,.12,.2);
+  water.envMapIntensity=1.24;
   water.onBeforeCompile=shader=>{
+    shader.uniforms.tide=drive.time;
     shader.vertexShader='varying vec3 sea;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsea=position;');
-    shader.fragmentShader='varying vec3 sea;\n'+er+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-      float m=noise2(sea.xy*vec2(.054,.87)+noise2(sea.xy*.19));
-      diffuseColor.rgb*=.76+.52*m;
-      diffuseColor.rgb+=.4*smoothstep(.84,.99,m);
+    shader.fragmentShader='varying vec3 sea;uniform float tide;\n'+er+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      float m=noise2(sea.xy*vec2(.054,.87)+noise2(sea.xy*.19)+tide*.46);
+      float n=noise2(sea.xy*vec2(.81,.19)-tide*.39);
+      diffuseColor.rgb*=.76+.35*m+.16*n;
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      float ripple=.24*(1.-smoothstep(78.,730.,length(vViewPosition)));
+      normal=normalize(normal+mat3(viewMatrix)*vec3(m-.5,0.,n-.5)*ripple);
     `);
   };
   const ocean=Xt(scene,new mn(17800,17800),water);
@@ -142,6 +154,9 @@ function frontierScenery(scene,drive,kit){
     m.scale(Wt(scale,rise,scale));m.setPosition(x,y,z);kind.items.push({x,z,m});
   }
   function finish(){
+    const drawForest=expeditionForest(scene,drive,trees);
+    const drawGrass=expeditionGrass(scene,drive,open);
+    const profile=drive.profile||graphicsTiers[1];
     const sets=styles.filter(k=>k.items.length).map(k=>{
       const make=(geo,shadow)=>{
         const mesh=new on(geo,mat,k.items.length);
@@ -152,14 +167,15 @@ function frontierScenery(scene,drive,kit){
     });
     let lastX=Infinity,lastZ=Infinity;
     return (x,z)=>{
+      drawForest(x,z);drawGrass(x,z);
       if((x-lastX)**2+(z-lastZ)**2<11**2)return;
       lastX=x;lastZ=z;
       for(const {items,range,close,far} of sets){
         close.count=far.count=0;
         for(const p of items){
           const d=(x-p.x)**2+(z-p.z)**2;
-          if(d>2250**2)continue;
-          const mesh=d<range**2?close:far;
+          if(d>profile.reach**2)continue;
+          const mesh=d<(range*profile.building/255)**2?close:far;
           mesh.setMatrixAt(mesh.count++,p.m);
         }
         for(const mesh of [close,far]){
@@ -219,7 +235,23 @@ function frontierScenery(scene,drive,kit){
     if(!isle)gable(0,H,0,8.63,7.15,ice?6.1:4.1,roof);
     else box(0,H,0,16.77,.42,14,ivory);
     if(!detail){
-      for(const side of [-1,1])box(0,4,side*6.6,13,H-4,.24,glass);
+      box(0,H-.29,0,16.75,.35,13.8,ice?wood:ivory);
+      box(0,1.52,6.65,14,3,.28,slate);
+      for(let level=1;level<levels;level++){
+        const y=1.2+level*3.4;
+        if(isle)box(0,y-.47,0,17,.38,16.2,ivory);
+        for(const d of [-1,1]){
+          // Only the outward-facing panes survive at range.
+          for(let k=-6;k<=6;k+=4){
+            const a=k-(isle?1.94:1),b=k+(isle?1.94:1),z=d*6.63;
+            face([a,y,z],[b,y,z],[b,y+2.25,z],[a,y+2.25,z],glass);
+          }
+          for(const z of [-4.4,0,4.4]){
+            const x=d*8.1,r=isle?1.94:1.1;
+            face([x,y,z-r],[x,y,z+r],[x,y+2.2,z+r],[x,y+2.2,z-r],glass);
+          }
+        }
+      }
       return;
     }
     box(0,-1,0,16.3,1.68,13.27,stone);
@@ -289,49 +321,7 @@ function frontierScenery(scene,drive,kit){
       box(x,0,7.48,.75,.88,.78,wood);beam([x,.73,7.48],[x,2.38,7.48],.69,0x447434,8,.1);
     }
   },255));
-  const trees=Array.from({length:4},(_,i)=>style(detail=>{
-    const pine=!isle&&(i<3||ice),palm=isle&&i<2;
-    const bark=ice?0x503f3c:0x6b4b32,H=9+i*1.7;
-    if(!detail){
-      beam([0,-.7,0],[0,H,0],.44,bark,3,.59);
-      if(palm){
-        for(let j=0;j<9;j++){
-          const a=j*2.4,r=3.7+j%3*.49;
-          face([0,H,0],[sin(a)*2-cos(a),H+.78,cos(a)*2+sin(a)],
-            [sin(a)*r,H-2.7+j%3,cos(a)*r],[sin(a)*2+cos(a),H+.78,cos(a)*2-sin(a)],j%2?0x3d802c:0x629b3b);
-        }
-      }else{
-        beam([0,2,0],[0,H+2,0],3.45,ice?0x9ab9bd:pine?0x244e37:0x52813a,5,pine?.02:.38);
-        if(!pine)beam([0,H+2,0],[0,H+4,0],1.36,0x52813a,5,.03);
-      }
-      return;
-    }
-    if(palm){
-      for(let j=0;j<10;j++){
-        const a=j/10,b=(j+1)/10;
-        beam([a*a,-.52+H*a,0],[b*b,-.5+H*b,0],.37-a*.12,j%2?0x836145:0xa68659,7,.89);
-      }
-      for(let j=0;j<15;j++){
-        const a=j*2.4,r=3.4+j%5*.45;
-        const point=(t,side)=>[1+sin(a)*r*t+cos(a)*side,H-.5+t*(5.2-j%4)-t*t*4.6-abs(side)*.68,cos(a)*r*t-sin(a)*side];
-        for(let n=0;n<7;n++)for(const d of [-1,1]){
-          const t=n/7,b=(n+1)/7,width=.63*sin(tt*(t+.05));
-          face(point(t,0),point(b,0),point(b+.055,d*width*.79),point(t+.032,d*width),[0x558c31,0x80a83b,0x276441][j%3],d>0?1:.76);
-        }
-      }
-    }else{
-      beam([0,-1,0],[0,H,0],.44,bark,7,.34);
-      for(let k=0;k<6;k++){
-        const y=2.3+k*(H-1)/6,r=(pine?3.5-.44*k:2.72),a=k*2.39;
-        const x=pine?0:sin(a)*2,z=pine?0:cos(a)*2;
-        if(!pine)beam([0,y,0],[x,y+3,z],.23,bark,5,.47);
-        const leaf=[0x1c4b3c,0x326242,0x527731,isle?0x248448:0x93a937][i];
-        beam([x,y,z],[x,y+3.76,z],r,leaf,9,pine?.02:.63);
-        if(ice)beam([x,y+.57,z],[x,y+3.88,z],r*.95,0xe2f2fb,9,.025);
-        if(!pine)beam([x,y+3.74,z],[x,y+5,z],r*.64,leaf,9,.02);
-      }
-    }
-  },isle&&i<2?215:145));
+  const trees=Array.from({length:4},()=>({items:[]}));
   const boulder=style(detail=>{
     for(let i=0;i<(detail?4:1);i++){
       const a=sin(i*2.4)*i*.37,b=cos(i*2.4)*i*.37;
@@ -350,10 +340,9 @@ function frontierScenery(scene,drive,kit){
       for(let k=0;k<3;k++)box(-.57,4.66+k*.24,0,.93,.11,.14,ivory);
     }
   });
-  const parked=Array.from({length:4},(_,i)=>style(detail=>{
-    if(detail)dustVehicle({face,beam,box},0,0,0,[0xcb3a20,0xe4e1cd,0x285390,0x252433][i],i%3);
-    else box(0,0,0,2,1.5,4.5,slate);
-  },118));
+  function park(x,z,y){
+    drive.parked.push({x,z,y,h:0,paint:Math.floor(rand()*12)});
+  }
   function tree(x,z,type,k){
     const y=sample(x,z);
     place(trees[type],x,y,z,rand()*6.28,k,k*(.82+rand()*.44));
@@ -392,7 +381,7 @@ function frontierScenery(scene,drive,kit){
       if(!reserved(x,r)&&open(x,r,3)){
         for(let k=-2;k<3;k++){
           const px=x+3.3*k;if(!open(px,r,2))continue;
-          place(parked[floor(rand()*4)],px,sample(px,r),r);
+          park(px,r);
           shadow(px,r,3,.62);drive.block(px,r,1.69);
         }
       }
@@ -463,7 +452,7 @@ function frontierScenery(scene,drive,kit){
           box(cx+i,y,gz+dz*d,.79,5.38,.79,stone);
           box(cx+i,y+1.06,gz+dz*d,.83,.72,.83,accent);
         }
-        if(i%4===-2||rand()<.6)place(parked[floor(rand()*4)],cx+i+4,y+.05,gz+d*14,0);
+        if(i%4===-2||rand()<.6)park(cx+i+4,gz+d*14,y+.05);
       }
     }
     for(let x=-104;x<93;x+=3)drive.block(cx+x,gz+d*20,.6);
