@@ -63,8 +63,9 @@ function foliageSprites(snow){
 }
 function forestTree(type,w){
   const random=oi(795+type*1021),{sin,cos}=Math;
-  const palm=w.isle&&type<2,pine=!w.isle&&(type<3||w.ice);
-  const H=palm?11+type*2:pine?12+type*2:14;
+  // 3 is a plain broadleaf, 4 a slender birch and 5 a wide, low oak.
+  const palm=w.isle&&type<2,pine=!w.isle&&(type<3||w.ice),birch=type===4,oak=type===5;
+  const H=palm?11+type*2:pine?12+type*2:oak?12.4:14;
   const wood={p:[],uv:[],c:[],ix:[]},leaf={p:[],uv:[],c:[],ix:[]};
   function quad(batch,a,b,c,d,uv,tint){
     const n=batch.p.length/3;
@@ -82,7 +83,7 @@ function forestTree(type,w){
     }
     for(let i=0;i<n;i++){
       const s=i/n,t=(i+1)/n,k=len/2.7;
-      quad(wood,point(a,r,i),point(a,r,i+1),point(b,end,i+1),point(b,end,i),[s,0,t,0,t,k,s,k],[.84,.76,.66]);
+      quad(wood,point(a,r,i),point(a,r,i+1),point(b,end,i+1),point(b,end,i),[s,0,t,0,t,k,s,k],birch?[2.5,2.45,2.3]:[.84,.76,.66]);
     }
   }
   function spray(from,to,side,shade,style){
@@ -91,11 +92,11 @@ function forestTree(type,w){
     const l=.492;
     quad(leaf,add(from,-1),add(from,1),add(to,1),add(to,-1),
       [u,v,u+l,v,u+l,v+l,u,v+l],w.ice?[shade*.89,shade,shade*1.12]:
-      pine?[shade*.54,shade*.63,shade*.65]:palm?[shade*.82,shade*.97,shade*.67]:
+      pine?[shade*.54,shade*.63,shade*.65]:palm?[shade*.74,shade*.60,shade*.52]:birch?[shade*.86,shade*.86,shade*.50]:oak?[shade*.50,shade*.66,shade*.47]:
       type===3?[shade*.76,shade*.69,shade*.56]:[shade*.63,shade*.86,shade*.67]);
   }
   const trunk=h=>[palm?1.32*(h/H)**2:.11*sin(h*.56),h,.13*sin(h*.72)];
-  const radius=t=>(palm?.27:.4)*(1-t*(palm?.45:.95));
+  const radius=t=>(palm?.27:birch?.24:oak?.56:.4)*(1-t*(palm?.45:.95));
   for(let i=0;i<8;i++)branch(trunk(i?i*H/8:-1.24),trunk((i+1)*H/8),radius(i/8),radius((i+1)/8),9);
   if(palm){
     for(let i=0;i<21;i++){
@@ -122,7 +123,7 @@ function forestTree(type,w){
     }
   }else{
     for(let i=0;i<20;i++){
-      const a=i*2.39,t=i/20,origin=trunk(2.7+t*8.83),r=(2.6+random()*1.82)*(1-.58*t);
+      const a=i*2.39,t=i/20,origin=trunk(oak?2.5+t*6.4:2.7+t*8.83),r=(2.6+random()*1.82)*(1-.58*t)*(birch?.66:oak?1.34:1);
       const fork=[r*.65*sin(a),origin[1]+2,r*.65*cos(a)];
       branch(origin,fork,.18-.09*t,.071);
       for(let j=0;j<4;j++){
@@ -148,7 +149,7 @@ function forestTree(type,w){
 // Each distant silhouette comes from a render of the exact tree it replaces.
 // Capture the four templates once per region, before the environment probe.
 function forestCache(drive,species,foliage){
-  const result=new vn(1024,1024,{generateMipmaps:true,minFilter:si});
+  const result=new vn(2048,1024,{generateMipmaps:true,minFilter:si});
   const preview=new vs(),camera=new ws(-10,10,18,-2,.1,60);
   camera.position.set(0,0,30);
   const old=li.getRenderTarget(),clear=li.getClearColor(new we()),alpha=li.getClearAlpha();
@@ -157,7 +158,7 @@ function forestCache(drive,species,foliage){
   li.setClearColor(0,0);
   for(const [i,tree] of species.entries()){
     preview.clear();Xt(preview,tree.assets[0],bark);Xt(preview,tree.assets[1],spray);
-    result.viewport.set(i%2*512,Math.floor(i/2)*512,512,512);
+    result.viewport.set(i%4*512,Math.floor(i/4)*512,512,512);
     result.scissor.copy(result.viewport);result.scissorTest=true;
     li.setRenderTarget(result);li.render(preview,camera);
   }
@@ -166,8 +167,8 @@ function forestCache(drive,species,foliage){
   return result.texture;
 }
 
-function expeditionForest(scene,drive,species){
-  const {profile,world:w}=drive;
+function expeditionForest(scene,drive,species,look=drive.world){
+  const {profile}=drive,w=look;
   if(!drive.maps)return ()=>{};
   const leaves=foliageSprites(w.ice);
   for(const [i,sp] of species.entries())sp.assets=forestTree(i,w);
@@ -175,7 +176,7 @@ function expeditionForest(scene,drive,species){
   const clock={value:0},center={value:[0,0]};
   const uniforms={treeClock:clock,treeEye:center,night:drive.light,reach:{value:profile.reach},nearLimit:{value:profile.tree}};
   function shade(mat,far,bark){
-    mat.customProgramCacheKey=()=>far?'canopy':bark?'bark':'fronds';
+    mat.customProgramCacheKey=()=>(far?'canopy':bark?'bark':'fronds')+(w.ice?'-ice':'');
     mat.onBeforeCompile=s=>{
       Object.assign(s.uniforms,uniforms);
       const header='varying float lodD,treeLight;uniform float treeClock,night,reach,nearLimit;uniform vec2 treeEye;\n';
@@ -184,6 +185,7 @@ function expeditionForest(scene,drive,species){
         vec3 base=instanceMatrix[3].xyz;
         lodD=length(base.xz-treeEye);
         treeLight=.66+.55*fract(dot(base.xz,vec2(.137,.343)));
+        ${bark?'treeLight*=mix(.42,1.,smoothstep(-.2,2.2,position.y));':''}
         ${far?`
           vec3 side=normalize(vec3(cameraPosition.z-base.z,0.,base.x-cameraPosition.x));
           transformed.xz=vec2(dot(instanceMatrix[0].xyz,side),dot(instanceMatrix[2].xyz,side))*position.x/length(instanceMatrix[0].xyz);
@@ -198,6 +200,7 @@ function expeditionForest(scene,drive,species){
           if(diffuseColor.a<mix(.29,.065,smoothstep(160.,1100.,lodD)))discard;
           diffuseColor.rgb/=max(diffuseColor.a,.32);
         `:'if(diffuseColor.a<.32)discard;'}
+        ${bark||w.ice?'':'float hue=fract(treeLight*47.3);diffuseColor.rgb*=mix(vec3(1.17,1.02,.74),vec3(.84,.99,1.06),hue);'}
         diffuseColor.rgb*=treeLight*mix(vec3(1.),vec3(.105,.16,.28),night);
       `);
     };
@@ -209,7 +212,7 @@ function expeditionForest(scene,drive,species){
   for(const [i,sp] of species.entries()){
     const card=new mn(20,20);card.translate(0,8,0);
     const uv=card.attributes.uv;
-    for(let k=0;k<4;k++)uv.setXY(k,(i%2+uv.getX(k))*.5,(Math.floor(i/2)+uv.getY(k))*.5);
+    for(let k=0;k<4;k++)uv.setXY(k,(i%4+uv.getX(k))*.25,(Math.floor(i/4)+uv.getY(k))*.5);
     sp.meshes=[...sp.assets,card].map((geo,j)=>{
       const model=new on(geo,[bark,spray,farMat][j],sp.items.length);
       model.frustumCulled=false;model.castShadow=j!==2;scene.add(model);return model;
@@ -243,35 +246,54 @@ function expeditionGrass(scene,drive,open){
   const canvas=document.createElement('canvas');
   canvas.width=256;canvas.height=128;
   const ctx=canvas.getContext('2d'),random=oi(6419);
-  for(let i=0;i<194;i++){
-    const x=19+random()*218,tip=x+random()*45-21;
-    const y=125-(24+random()*95)*(1-.64*Math.abs(x-128)/128);
-    const blade=ctx.createLinearGradient(x,128,tip,y);
-    blade.addColorStop(0,'#263517');
-    blade.addColorStop(1,random()>.18?'#9ba94b':'#d7b76d');
-    ctx.fillStyle=blade;ctx.beginPath();ctx.moveTo(x-2,128);
-    ctx.quadraticCurveTo(x,y+12,tip,y);ctx.lineTo(x+2,128);ctx.fill();
+  for(let i=0;i<150;i++){
+    const x=10+random()*236,tip=x+random()*38-19;
+    const y=127-(30+random()*92)*(1-.42*Math.abs(x-128)/128);
+    const blade=ctx.createLinearGradient(x,128,tip,y),L=52+random()*26;
+    blade.addColorStop(0,'hsl(70,9%,'+L*.68+'%)');
+    blade.addColorStop(1,random()>.12?'hsl(64,9%,'+L+'%)':'hsl(44,24%,'+L+'%)');
+    ctx.fillStyle=blade;ctx.beginPath();ctx.moveTo(x-2.6,128);
+    ctx.quadraticCurveTo(x-.6,y+16,tip,y);ctx.quadraticCurveTo(x+1.6,y+20,x+2.6,128);ctx.fill();
   }
   const map=new _s(canvas);map.colorSpace=en;
   const mat=lt(0xffffff,0,.95,{map,alphaTest:.34,side:Ut});
   const eye={value:[0,0]};
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{eye,extent:{value:profile.grass},time:drive.time});
-    s.vertexShader='uniform vec2 eye;uniform float time,extent;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    s.vertexShader='uniform vec2 eye;uniform float time,extent;varying vec3 turf;\n'+er+'\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec2 root=instanceMatrix[3].xz;
       float fade=1.-smoothstep(extent*.56,extent,length(root-eye));
-      transformed.y*=fade;
-      transformed.x+=transformed.y*.23*sin(root.x+root.y*.37+time*2.);
+      // Take the colour of the ground below, with the same noise.
+      float broad=noise2(root*.007),rows=0.;
+      turf=${w.isle?'mix(vec3(.05,.15,.055),vec3(.33,.46,.10),broad)':'mix(vec3(.075,.185,.07),vec3(.30,.44,.135),broad)'};
+      ${w.isle?'':`rows=.83*smoothstep(.44,.54,noise2(floor(root*.005)))*smoothstep(780.,1200.,root.y);
+      turf=mix(turf,vec3(.67,.485,.096)*(.81+.21*sin(root.x*.85+root.y*.33)),rows);`}
+      turf*=(.82+.36*hash(root))*(.79+.32*noise2(root*.041));
+      transformed.y*=fade*(1.+.7*rows);
+      float sway=max(0.,position.y);
+      transformed.x+=sway*.26*sin(root.x+root.y*.37+time*2.);
+      transformed.z+=sway*.12*sin(root.x*.7-root.y*.21+time*1.6);
     `);
     // Light every blade like the turf it stands on.
-    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
+    s.fragmentShader='varying vec3 turf;\n'+s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=turf*3.5;').replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
     `);
   };
-  const card=new mn(1,.5);card.translate(0,.206,0);
-  const span=16,r=Math.ceil(profile.grass/span),n=2*r+1,density=60;
+  // Each patch is a loose tuft of crossed cards about two metres wide.
+  const card=new bt(),points=[],coords=[],normals=[],order=[],blades=profile.shadow?6:4;
+  for(let i=0;i<blades;i++){
+    const a=i*2.4+.3,d=.18+.62*Math.sqrt(i/blades),x=d*Math.cos(a*1.7),z=d*Math.sin(a*1.7),u=.56*Math.cos(a),v=.56*Math.sin(a),h=.34+.12*Math.sin(i*2.1),lean=.09*Math.sin(i*3.7);
+    const k=points.length/3;
+    points.push(x-u,-.05,z-v,x+u,-.05,z+v,x+u-v*lean,h,z+v+u*lean,x-u-v*lean,h,z-v+u*lean);
+    coords.push(0,0,1,0,1,1,0,1);order.push(k,k+1,k+2,k,k+2,k+3);
+    for(let q=0;q<4;q++)normals.push(0,1,0);
+  }
+  for(const [name,data,size] of [['position',points,3],['uv',coords,2],['normal',normals,3]])card.setAttribute(name,new Ke(data,size));
+  card.setIndex(order);
+  const span=16,r=Math.ceil(profile.grass/span),n=2*r+1,density=profile.shadow?118:60;
+  const tilt=new Ze();
   const grass=new on(card,mat,n*n*density);grass.frustumCulled=false;grass.receiveShadow=true;scene.add(grass);
   const m=new Ze(),scale=Wt(0,0,0),cells=[];
   let px,pz;
@@ -291,8 +313,11 @@ function expeditionGrass(scene,drive,open){
         if(h<3||h>270||w.town(a,b)>.05||w.dune(a,b)>.27||!open(a,b,.53)){
           m.makeScale(0,0,0);
         }else{
-          const height=(.33+rand()*.86)*(.72+.25*Math.sin(a*.35+b*.11));
-          m.makeRotationY(rand()*tt).scale(scale.set(.9+rand()*.71,height,1)).setPosition(a,h,b);
+          // Shear the tuft so its cards follow the slope.
+          const dx=w.sample(a+.8,b)-w.sample(a-.8,b),dz=w.sample(a,b+.8)-w.sample(a,b-.8),wide=.85+rand()*.6;
+          const height=(.5+rand()*.75)*(.8+.28*Math.sin(a*.35+b*.11));
+          tilt.set(1,0,0,0,dx/1.6,1,dz/1.6,0,0,0,1,0,0,0,0,1);
+          m.makeRotationY(rand()*zn).scale(scale.set(wide,height,wide)).premultiply(tilt).setPosition(a,h,b);
         }
         grass.setMatrixAt(slot*density+k,m);
       }

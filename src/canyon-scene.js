@@ -22,8 +22,10 @@ function canyonGround(scene,w,shade,drive){
       vec3 dirt=mix(vec3(.31,.101,.044),vec3(.64,.332,.139),patchiness*.91);
       dirt=mix(dirt,vec3(.72,.445,.202)*(1.+.055*sin(p.y*10.+6.*noise2(p*.33))),dunes);
       dirt=mix(dirt,mix(vec3(.29,.077,.042),vec3(.57,.198,.099),.5+.5*sin(land.y*1.45+patchiness*2.)),rock*.81);
-      float road=max(abs(lane.x),lane.y-3.);
-      float trail=max(abs(lane.z),lane.w-3.);
+      // The signed distance keeps the centre lines sharp. It tears where two
+      // bends meet, so the road edge follows the plain distance instead.
+      float road=max(mix(abs(lane.x),lane.y,smoothstep(3.6,5.2,lane.y)),lane.y-3.);
+      float trail=max(mix(abs(lane.z),lane.w,smoothstep(2.6,4.,lane.w)),lane.w-3.);
       float gravel=1.-smoothstep(4.,5.7,trail+.78*grit);
       float wear=1.-smoothstep(.25,.85,abs(abs(trail-2.15)-.85));
       vec3 track=mix(vec3(.58,.324,.158),vec3(.34,.139,.058),wear*.63);
@@ -121,15 +123,11 @@ function canyonScenery(scene,drive){
   let batch;
   function at(x,z,far=false){
     const key=far?'geology':Math.floor(x/375)+Math.floor(z/375)*32;
-    if(!chunks.has(key))chunks.set(key,{p:[],c:[],indices:[],x:(Math.floor(x/375)+.5)*375,z:(Math.floor(z/375)+.5)*375,far});
+    if(!chunks.has(key))chunks.set(key,{...structureBatch(),x:(Math.floor(x/375)+.5)*375,z:(Math.floor(z/375)+.5)*375,far});
     batch=chunks.get(key);
   }
   function face(a,b,c,d,col,shade=1){
-    const rgb=color(col),idx=batch.p.length/3;
-    for(const pt of [a,b,c,d]){
-      batch.p.push(...pt);batch.c.push(rgb.r*shade,rgb.g*shade,rgb.b*shade);
-    }
-    batch.indices.push(idx,idx+1,idx+2,idx,idx+2,idx+3);
+    pushFace(batch,[a,b,c,d],color(col%0x1000000),Math.floor(col/0x1000000),shade);
   }
   function beam(a,b,r,col,sides=5,taper=1){
     const axis=Wt(...b).sub(Wt(...a)).normalize();
@@ -165,7 +163,8 @@ function canyonScenery(scene,drive){
       }
     }
   }
-  let frontierCull;
+  let frontierCull,palmCull;
+  const contact=contactShade(scene,drive);
   if(w.region){
     mat.customProgramCacheKey=()=> 'frontierStructures';
     mat.onBeforeCompile=shader=>{
@@ -173,18 +172,16 @@ function canyonScenery(scene,drive){
       shader.fragmentShader='uniform float night;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
         float pane=1.-step(.012,distance(diffuseColor.rgb,vec3(.0356,.1195,.1912)));
-        totalEmissiveRadiance+=night*(pane*vec3(1.,.61,.235)+smoothstep(.79,.97,diffuseColor.r)*vec3(.315,.24,.125));
+        totalEmissiveRadiance+=night*(pane*vec3(1.,.61,.235)+smoothstep(.79,.97,diffuseColor.r)*vec3(.05,.04,.022));
       `);
     };
     function template(fn){
       const saved=batch;
-      batch={p:[],c:[],indices:[]};fn();
-      const g=new bt();
-      g.setAttribute('position',new Ke(batch.p,3));g.setAttribute('color',new Ke(batch.c,3));
-      g.setIndex(batch.indices);g.computeVertexNormals();batch=saved;
+      batch=structureBatch();fn();
+      const g=structureGeometry(batch,true);batch=saved;
       return g;
     }
-    frontierCull=frontierScenery(scene,drive,{at,box,face,beam,shadow,template,mat});
+    frontierCull=frontierScenery(scene,drive,{at,box,face,beam,shadow,template,mat,contact});
   }else{
   const geology=oi(8271);
   function mesa(x,z,r,h,background=false){
@@ -200,7 +197,7 @@ function canyonScenery(scene,drive){
     }
     const radii=Array.from({length:sides},()=>.78+.37*rand());
     const phase=rand()*3,tilt=rand()*.22-.11;
-    let last;
+    const rows=[],tints=[],shades=[];
     for(const [dy,scale,shade] of [[-1,1.22,0x743824],[.04,1.07,0xa64124],[.19,.82,0xb3502c],[.25,.77,0x90351f],[.28,.74,0xc76036],[.52,.67,0xa84b2d],[.55,.61,0xe07843],[.57,.56,0x9e432a],[.84,.52,0xbc5631],[.88,.48,0x833a29],[.91,.54,0xe1844d],[1,.46,0xba5e3d],[1.025,.02,0xf09960]]){
       const ring=radii.map((value,i)=>{
         const a=phase+i*zn/sides;
@@ -208,12 +205,14 @@ function canyonScenery(scene,drive){
         const k=r*value*scale*ledge*(.91+.18*geology());
         return [x+k*Math.cos(a)+tilt*dy*r,y+h*dy+.067*k*Math.sin(a*2)+rand()*.016*h,z+k*Math.sin(a)];
       });
-      if(last)for(let i=0;i<sides;i++){
-        const j=(i+1)%sides;
-        face(last[i],ring[i],ring[j],last[j],shade,.76+rand()*.32);
-      }
-      last=ring;
+      if(rows.length){tints.push(shade);shades.push(ring.map(()=>.82+rand()*.2))}
+      rows.push(ring);
     }
+    // Water-cut gullies and buttresses between the hard ledges.
+    carveRock(face,rows,tints,shades,background?2:3,v=>background?1:v===4||v===7?3:v===1?2:1,(a,v)=>{
+      const deep=Math.max(0,Math.sin(a*8+phase*4+.5*Math.sin(v*1.9)))**7;
+      return (v>10.5?.3:1)*(.045*Math.sin(a*13+v*2.1+phase)+.032*Math.sin(a*21-v*3.3)-.115*deep);
+    });
     if(!background)drive.block(x,z,r*1.01);
   }
   for(let i=0;i<60;i++){
@@ -238,7 +237,7 @@ function canyonScenery(scene,drive){
   const archY=sample(arch.x,arch.z);
   at(arch.x,arch.z,true);
   const rockPoint=(l,up,depth)=>[arch.x+l*Math.cos(arch.h)+depth*Math.sin(arch.h),archY+up,arch.z+l*Math.sin(arch.h)-depth*Math.cos(arch.h)];
-  let prior;
+  const ribs=[],bands=[],light=[];
   for(let i=0;i<=26;i++){
     const a=Math.PI*i/26,ring=[];
     for(let j=0;j<9;j++){
@@ -246,9 +245,10 @@ function canyonScenery(scene,drive){
       ring.push(rockPoint((29+width*Math.cos(b))*Math.cos(a),
         (43+8*Math.cos(b))*Math.sin(a)-5,Math.sin(b)*(9+rand()*2)));
     }
-    if(prior)for(let j=0;j<9;j++)face(prior[j],ring[j],ring[(j+1)%9],prior[(j+1)%9],j%3?0xbb5732:0xe58b53,.84+rand()*.19);
-    prior=ring;
+    if(ribs.length){bands.push(0xbd6039);light.push(ring.map(()=>.9+rand()*.1))}
+    ribs.push(ring);
   }
+  carveRock(face,ribs,bands,light,3,()=>2,(a,v)=>.07*Math.sin(a*3+v*1.3)+.045*Math.sin(a*7-v*2.1)-.09*Math.max(0,Math.sin(a*4+v*.5))**6);
   for(const sign of [-1,1]){
     const [x,,z]=rockPoint(sign*28,0,0);
     drive.block(x,z,13);
@@ -269,26 +269,41 @@ function canyonScenery(scene,drive){
     at(x,z);
     const y=sample(x,z),choice=rand(),k=.5+rand()*1.13;
     if(choice<.10&&w.dune(x,z)<.6){
-      const h=2.5*k,col=rand()<.5?0x536338:0x68763d;
-      beam([x,y-.33,z],[x,y+h,z],.19*k,col,6,.67);
+      // Ribbed saguaro with rounded tips.
+      const h=2.5*k,col=rand()<.5?0x46592f:0x566a36,n=near?9:6;
+      const dome=(a,b,c,r)=>{beam([a,b,c],[a,b+r*.6,c],r,col,n,.74);beam([a,b+r*.6,c],[a,b+r*.95,c],r*.74,col,n,.2)};
+      beam([x,y-.33,z],[x,y+h,z],.21*k,col,n,.8);dome(x,y+h,z,.168*k);
       for(const sign of [-1,1]){
-        const yy=y+h*(.27+rand()*.23),u=x+sign*.53*k;
-        beam([x,yy,z],[u,yy+.25*k,z],.13*k,col);
-        beam([u,yy+.18*k,z],[u,yy+k*(.64+rand()*.41),z],.13*k,col,5,.69);
+        const yy=y+h*(.27+rand()*.23),u=x+sign*.53*k,top=yy+k*(.64+rand()*.41);
+        beam([x,yy,z],[u,yy+.21*k,z],.12*k,col,n);
+        beam([u,yy+.1*k,z],[u,top,z],.14*k,col,n,.82);dome(u,top,z,.115*k);
       }
     }else if(choice<.46){
-      const r=(near?.23:.61)*k*(.4+rand()*1.4),col=choice<.25?0x9f5338:0xcd8555;
+      const r=(near?.23:.61)*k*(.4+rand()*1.4),col=skin('rock',choice<.25?0x93503a:0xb57a52);
+      const shades=[0,1,2,3,4].map(()=>.8+rand()*.24),sides=r>.6?9:6;
       let prev;
-      for(let i=0;i<=5;i++){
-        const a=i*zn/5,p=[x+r*Math.cos(a),y-r*.4,z+r*.87*Math.sin(a)];
-        if(prev)face(prev,[x+.18*r,y+.78*r,z],[x+.31*r,y+.64*r,z+.31*r],p,col,.76+rand()*.26);
-        prev=p;
+      for(const [u,wide] of [[-.4,1.02],[.16,1.06],[.5,.8],[.74,.44],[.8,0]]){
+        const ring=[];
+        for(let i=0;i<=sides;i++){
+          const a=(i%sides)*zn/sides,b=r*wide*(1+.21*Math.sin(a*2+x)+.13*Math.sin(a*5+z+u*4));
+          ring.push([x+b*Math.cos(a),y+r*(u+.07*Math.sin(a*3+z)*(u>0?1:0)),z+b*.87*Math.sin(a)]);
+        }
+        if(prev)for(let i=0;i<sides;i++)face(prev[i],ring[i],ring[i+1],prev[i+1],col,shades[i%5]);
+        prev=ring;
       }
+      contact.add(x,z,0,r*.8,r*.7,.25+r*.6,.5);
       if(r>1)drive.block(x,z,r*.77);
     }else{
+      const sage=choice<.75,tints=sage?[0x6f7544,0x7f8250,0x5f6a3e]:[0xb99a5c,0xc8ab6b,0xa98a4e];
       for(let j=0;j<6;j++){
-        const a=j*2.4,r=k*(rand()*.6+.21),u=x+Math.cos(a)*r,v=z+Math.sin(a)*r;
-        face([x-.16,y-.08,z],[u,y+r*.78,v],[u+.04,y+r,v+.04],[x+.16,y-.08,z+.14],choice<.75?0x808040:0xc8a568,.65+rand()*.51);
+        const a=j*2.4,r=k*(rand()*.6+.21),light=.65+rand()*.51;
+        // Each stem fans into three tapering blades.
+        for(let b=0;b<(near?3:1);b++){
+          const q=a+b*.8,s=r*(1-b*.17),u=x+Math.cos(q)*s,v=z+Math.sin(q)*s,wide=near?.05:.11,cx=-Math.sin(q)*wide,cz=Math.cos(q)*wide;
+          const mx=nt(x,u,.45),mz=nt(z,v,.45),my=y+r*(.62+b*.13);
+          face([x-cx,y-.08,z-cz],[x+cx,y-.08,z+cz],[mx+cx,my,mz+cz],[mx-cx,my,mz-cz],tints[(j+b)%3],light*.78);
+          face([mx-cx,my,mz-cz],[mx+cx,my,mz+cz],[u,y+r*(1.05-b*.12),v],[u,y+r*(1.05-b*.12),v],tints[(j+b)%3],light);
+        }
       }
     }
   }
@@ -409,16 +424,15 @@ function canyonScenery(scene,drive){
       }
     }
   }
-  dustDistrict(scene,drive,{at,box,face,beam,shadow});
+  const palms=[{items:[]},{items:[]}];
+  dustDistrict(scene,drive,{at,box,face,beam,shadow,palms,contact});
+  palmCull=expeditionForest(scene,drive,palms,{isle:true});
   }
   const decorate=mat.onBeforeCompile;
   mat.onBeforeCompile=shader=>{decorate(shader);structureShader(shader,drive)};
   const near=[];
   for(const b of chunks.values()){
-    const g=new bt();
-    g.setAttribute('position',new Ke(b.p,3));
-    g.setAttribute('color',new Ke(b.c,3));
-    g.setIndex(b.indices);g.computeVertexNormals();g.computeBoundingSphere();
+    const g=structureGeometry(b);g.computeBoundingSphere();
     const mesh=Xt(scene,g,mat);
     mesh.castShadow=mesh.receiveShadow=true;
     if(!b.far)near.push({mesh,x:b.x,z:b.z});
@@ -426,7 +440,7 @@ function canyonScenery(scene,drive){
   const moving=dustMoving(scene,drive);
   const groundCull=canyonGround(scene,w,shade,drive);
   return (x,z)=>{
-    groundCull(x,z);frontierCull?.(x,z);moving(x,z);
+    groundCull(x,z);frontierCull?.(x,z);palmCull?.(x,z);contact.update(x,z);moving(x,z);
     for(const part of near)part.mesh.visible=(x-part.x)**2+(z-part.z)**2<((drive.profile?.reach||2400)+266)**2;
   };
 }

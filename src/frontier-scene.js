@@ -33,6 +33,9 @@ function frontierPaint(w){
       float bar=step(.46,fract((ew<ns?p.y:p.x)*1.04))*step(road,5.96)*step(7.6,corner)*step(corner,10.);
       tar=mix(vec3(.073,.087,.101)*(.87+.17*grit+.14*grain),vec3(.995,.75,.16),yellow*fade*step(10.5,corner));
       tar=mix(tar,vec3(.9),max(bar,white*step(10.5,corner))*fade);
+      // Grime and shade in the gutter below the kerb.
+      tar*=1.-.42*smoothstep(6.45,6.95,curb)*step(7.4,corner);
+      meadow*=1.-.3*(1.-smoothstep(7.36,7.75,curb))*step(7.4,corner);
     }
   }
   ${isle?`if(p.x> -2070.&&p.x< -920.&&abs(p.y-800.)<17.){
@@ -138,7 +141,7 @@ function frontierHorizon(scene,w,drive){
 // High-detail local models share buffers and switch to simplified silhouettes
 // in the distance. Group by species and building style, independent of paint.
 function frontierScenery(scene,drive,kit){
-  const {at,box,face,beam,shadow,template,mat}=kit,w=drive.world;
+  const {at,box,face,beam,shadow,template,mat,contact}=kit,w=drive.world;
   const {ice,isle,cx,cz,sample,offset}=w;
   const {sin,cos,abs,max,min,hypot,floor}=Math;
   const rand=oi(ice?7700:isle?8800:6100);
@@ -146,12 +149,13 @@ function frontierScenery(scene,drive,kit){
     accent=ice?0xd93b29:isle?0x08c9c6:0x136454,stone=0x82827d,wood=0x604536;
   const styles=[];
   function style(draw,range=300){
-    const model={high:template(()=>draw(true)),low:template(()=>draw(false)),items:[],range};
+    const model={high:template(()=>draw(2)),mid:template(()=>draw(1)),low:template(()=>draw(0)),items:[],range};
     styles.push(model);return model;
   }
   function place(kind,x,y,z,angle=0,scale=1,rise=scale){
     const m=new Ze().makeRotationY(angle);
     m.scale(Wt(scale,rise,scale));m.setPosition(x,y,z);kind.items.push({x,z,m});
+    if(kind.foot){const [a,b,soft,k]=kind.foot;contact.add(x,z,angle,a*scale,b*scale,soft*max(.6,min(scale,2)),k)}
   }
   function finish(){
     const drawForest=expeditionForest(scene,drive,trees);
@@ -163,7 +167,7 @@ function frontierScenery(scene,drive,kit){
         mesh.castShadow=shadow;mesh.receiveShadow=shadow;mesh.frustumCulled=false;
         scene.add(mesh);return mesh;
       };
-      return {...k,close:make(k.high,true),mid:make(k.high,false),far:make(k.low,false)};
+      return {...k,close:make(k.high,true),mid:make(k.mid,false),far:make(k.low,false)};
     });
     let lastX=Infinity,lastZ=Infinity,lastYaw=Infinity,live;
     const gaze=Wt(0,0,0);
@@ -221,135 +225,40 @@ function frontierScenery(scene,drive,kit){
     Xt(scene,g,new Kt({map,side:Ut}));
   }
 
-  function gable(x,y,z,a,b,h,color){
-    const roof=[x,y+h,z-b],tip=[x,y+h,z+b];
-    for(const d of [-1,1]){
-      face([x-a,y,z+b*d],[x+a,y,z+b*d],d>0?tip:roof,d>0?tip:roof,ivory);
-      face([x+d*a,y,z-b],roof,tip,[x+d*a,y,z+b],color);
-    }
-  }
-  // Recessed windows, shutters, stone footings, eaves, ridge caps, attic
-  // lights, chimneys, shop awnings, planters and wraparound balconies.
-  const townhouses=Array.from({length:9},(_,i)=>style(detail=>{
-    const color=(ice?[0xb23c34,0xe2ad48,0x477281,0xebe1cb,0x6c3d31,0x527c68]:
-      isle?[0xf8daac,0x78c6cc,0xff9574,0xf2eecc,0x47afa8,0xe9b6ba]:
-      [0xc58258,0xe8cc8a,0xbc5535,0xf1e7d2,0xa8bdad,0xdeb795])[i%6];
-    const cottage=i>=6,levels=cottage?2:isle?4+i*2:3+i%3,H=levels*3.4+1;
-    const roof=ice?0xecfaff:i%2?0x465569:0xb55535;
-    box(0,cottage?-7:-2,0,16,H+(cottage?7:2),13,color);
-    if(!isle)gable(0,H,0,8.63,7.15,ice?6.1:4.1,roof);
-    else box(0,H,0,16.77,.42,14,ivory);
-    if(!detail){
-      box(0,H-.29,0,16.75,.35,13.8,ice?wood:ivory);
-      box(0,1.52,6.65,14,3,.28,slate);
-      for(let level=1;level<levels;level++){
-        const y=1.2+level*3.4;
-        if(isle)box(0,y-.47,0,17,.38,16.2,ivory);
-        for(const d of [-1,1]){
-          // Only the outward-facing panes survive at range.
-          for(let k=-6;k<=6;k+=4){
-            const a=k-(isle?1.94:1),b=k+(isle?1.94:1),z=d*6.63;
-            face([a,y,z],[b,y,z],[b,y+2.25,z],[a,y+2.25,z],glass);
-          }
-          for(const z of [-4.4,0,4.4]){
-            const x=d*8.1,r=isle?1.94:1.1;
-            face([x,y,z-r],[x,y,z+r],[x,y+2.2,z+r],[x,y+2.2,z-r],glass);
-          }
-        }
-      }
-      return;
-    }
-    box(0,-1,0,16.3,1.68,13.27,stone);
-    box(0,H-.29,0,16.75,.35,13.8,ice?wood:ivory);
-    if(!isle){
-      box(0,H+(ice?6:4),0,.34,.23,14.4,roof);
-      for(const side of [-1,1]){
-        beam([side*8.6,H,7.16],[0,H+(ice?6.1:4.1),7.16],.14,wood);
-        box(side*7.83,.24,6.65,.17,H,.15,slate);
-        box(side*1.02,H+.84,6.98,1.4,1.72,.42,wood);
-        box(side*1.02,H+.95,7.21,1.18,1.48,.07,glass);
-      }
-      box(4.7,H,1.3,1.15,5.4,1.35,copper);
-      box(4.7,H+5.38,1.3,1.4,.46,1.58,ice?ivory:slate);
-      for(let k=-5;k<6;k+=5){
-        box(-5.2,H+1.18,k,2.54,2.02,2.18,ivory);
-        box(-6.5,H+1.54,k,.1,1.47,1.81,glass);
-        box(-5.25,H+3.16,k,2.94,.23,2.58,roof);
-      }
-    }else{
-      box(0,H+.38,0,7,1.82,5,slate);
-      box(0,H+2.2,0,7.4,.22,5.4,ivory);
-      for(const x of [-7.5,7.5])box(x,.25,6.74,.44,H,.51,ivory);
-    }
-    for(let level=1;level<levels;level++){
-      const y=1.2+level*3.4;
-      if(isle){
-        box(0,y-.47,0,17,.38,16.2,ivory);
-        for(const side of [-1,1]){
-          box(0,y,6.56*side,14,2.53,.16,level%3?glass:0x3b788c);
-          box(0,y-.14,7.97*side,15.7,.8,.12,0x368e9d);
-          box(0,y+.68,8*side,16,.09,.15,ivory);
-          for(let j=-6;j<=6;j+=3)box(j,y,side*6.7,.16,2.53,.14,ivory);
-        }
-      }else for(let k=-6;k<=6;k+=4){
-        box(k,y,6.54,2.18,2.4,.21,ivory);
-        box(k,y+.16,6.69,1.78,2.04,.16,(k+level+i)%3?glass:0x233849);
-        box(k,y+.2,6.79,.09,2,.052,ivory);
-        box(k,y+1.49,6.79,1.84,.08,.05,ivory);
-        box(k,y-.09,6.77,2.54,.18,.56,ivory);
-        for(const d of [-1,1])box(k+1.35*d,y+.19,6.62,.57,2.04,.22,ice?wood:accent);
-        if((k+level+i)%2===0){
-          box(k,y+.05,7,1.95,.34,.39,copper);
-          for(const q of [-.64,0,.64])box(k+q,y+.35,7,.56,.22,.31,q?0x588244:0xe64348);
-        }
-        box(k,y, -6.54,1.95,2.3,.16,glass);
-      }
-      for(const side of [-1,1])for(const z of [-4.4,0,4.4]){
-        box(side*8.04,y,z,.13,2.2,isle?3.9:2.15,glass);
-        if(!isle)box(side*8.11,y-.1,z,.32,.19,2.35,ivory);
-      }
-    }
-    for(const x of [-5.2,0,5.2]){
-      const width=cottage||!x?2.45:4.7;
-      box(x,.19,6.62,width,3.27,.32,slate);
-      box(x,.48,6.81,width-.32,2.75,.14,glass);
-      box(x,.55,6.91,.1,2.61,.07,ivory);
-      box(x,2.54,6.92,width,.09,.07,ivory);
-    }
-    for(let k=-7;k<=7;k++){
-      const col=k%2?ivory:[accent,copper,slate][i%3];
-      face([k-.51,3.51,6.55],[k+.51,3.51,6.55],[k+.51,2.94,8.41],[k-.51,2.94,8.41],col);
-      box(k,2.63,8.42,1,.34,.09,col);
-    }
-    box(0,0,7.4,3.28,.27,1.63,stone);
-    for(const x of [-7.41,7.41]){
-      box(x,0,7.48,.75,.88,.78,wood);beam([x,.73,7.48],[x,2.38,7.48],.69,0x447434,8,.1);
-    }
-  },255));
-  const trees=Array.from({length:4},()=>({items:[]}));
+  const townhouses=Array.from({length:9},(_,i)=>style(level=>townBuilding(kit,w,i,level),255));
+  for(const t of townhouses)t.foot=[8.1,6.6,1.9,.62];
+  const trees=Array.from({length:isle||ice?4:6},()=>({items:[],foot:[.2,.2,1.5,.5]}));
+  // Weathered boulders: cracked, flat-topped and half buried.
   const boulder=style(detail=>{
-    for(let i=0;i<(detail?4:1);i++){
-      const a=sin(i*2.4)*i*.37,b=cos(i*2.4)*i*.37;
-      beam([a,-.65,b],[a+.31,1.58-i*.3,b],1.58-i*.24,ice?0x82909f:isle?0x504541:0x747568,6,.51);
-      beam([a+.31,1.58-i*.3,b],[a+.28,1.96-i*.3,b],.82-i*.12,ice?0xe9f5ff:0x787779,6,.01);
+    const rock=skin('rock',ice?0x8792a0:isle?0x5d4f49:0x85847a),sides=detail>1?11:detail?8:6,rings=detail>1?6:detail?4:3;
+    for(let k=0;k<(detail?3:1);k++){
+      const a=k*2.1,r=k?.62-k*.12:1.5,ox=k?sin(a)*1.45:.1,oz=k?cos(a)*1.35:0,top=k?.75:1.75;
+      let prev;
+      for(let j=0;j<=rings;j++){
+        const u=j/rings,row=[];
+        for(let n=0;n<=sides;n++){
+          const b=zn*n/sides,m=n%sides;
+          const bulge=sin(Math.PI*(.28+.72*u))**.6*(1+.2*sin(m*2.3+k*5+u*2)+.12*sin(m*4.7-j*1.9+k));
+          row.push([ox+r*bulge*cos(b),-.6+(top+.6)*u**.85+.12*sin(m*3.1+j)*u,oz+r*bulge*sin(b)*.9]);
+        }
+        if(prev)for(let n=0;n<sides;n++)face(prev[n],prev[n+1],row[n+1],row[n],rock);
+        prev=row;
+      }
+      if(ice&&detail&&!k)foliageSnow(face,ox,top-.06,oz,r*.78);
     }
   },170);
-  const lamp=style(detail=>{
-    box(0,-.3,0,.16,7.7,.16,slate);
-    beam([0,7.4,0],[0,8,1.7],.105,slate);
-    box(0,7.91,2.1,.55,.26,1.16,slate);
-    box(0,7.82,2.1,.49,.13,1.09,0xffedaa);
-    if(detail){
-      box(0,0,0,.42,.67,.42,stone);
-      box(-.56,4.44,0,1.08,2.13,.09,accent);
-      for(let k=0;k<3;k++)box(-.57,4.66+k*.24,0,.93,.11,.14,ivory);
-    }
-  });
+  const street=streetFurniture(kit,w);
+  const lamp=style(street.lamp);
+  const furniture=Object.fromEntries(['bench','bin','planter','box','bollard'].map(name=>[name,style(street[name],180)]));
+  boulder.foot=[1.25,1.15,.95,.6];lamp.foot=[.16,.16,.5,.6];
+  for(const [name,foot] of Object.entries({bench:[.95,.28,.4,.5],bin:[.24,.24,.35,.6],planter:[1.15,.4,.4,.6],box:[.36,.28,.4,.6],bollard:[.07,.07,.25,.55]}))furniture[name].foot=foot;
   function park(x,z,y){
     drive.parked.push({x,z,y,h:0,paint:Math.floor(rand()*12)});
   }
   function tree(x,z,type,k){
-    const y=sample(x,z);
+    const y=sample(x,z),mix=abs(sin(x*12.99+z*78.23)*43758.5)%1;
+    // Broadleaf woods mix birch and oak in groves.
+    if(type===3&&!isle&&!ice)type=sin(x/83)+sin(z/67)+mix*2.2>1.3?mix>.42?4:3:mix>.5?5:3;
     place(trees[type],x,y,z,rand()*6.28,k,k*(.82+rand()*.44));
     shadow(x+2*k,z+3*k,5.8*k,.75);
     drive.block(x,z,.36*k);
@@ -361,6 +270,7 @@ function frontierScenery(scene,drive,kit){
   function house(x,z,angle,id,label=false,scale=1){
     const y=sample(x,z),dx=sin(angle),dz=cos(angle);
     place(townhouses[id],x,y,z,angle,scale);
+    for(const s of [-7.35,7.35])contact.add(x+(dz*s+dx*7.5)*scale,z+(7.5*dz-dx*s)*scale,angle,.41,.41,.45,.5);
     if(label)panel(stores[floor(rand()*stores.length)],x+dx*6.96*scale,y+3.92*scale,z+dz*6.96*scale,-angle,9.4*scale,.99*scale,paint[id%6]);
     shadow(x+3,z+4,14*scale,.81);
     for(const side of [-1,1])drive.block(x+dz*side*3.65*scale,z-dx*side*3.65*scale,6.19*scale);
@@ -396,6 +306,35 @@ function frontierScenery(scene,drive,kit){
     const x=cx+b+21*d,z=cz+dz;
     if(open(x,z,10)&&!reserved(x,z))house(x,z,-d*tt/2,floor(rand()*6),true);
   }
+  // Raised stone kerbs and pavement furniture. Own random stream.
+  const decor=oi(40961),kerb=ice?0x9aa3a9:0x9d968a;
+  const clear=(x,z,r)=>offset(x,z,0)>=r+6.95&&offset(x,z,2)>=r+5.2&&sample(x,z)>1&&!reserved(x,z);
+  function edging(x0,z0,x1,z1,nx,nz){
+    const n=Math.ceil(hypot(x1-x0,z1-z0)/5.5);
+    for(let k=0;k<n;k++){
+      const a=[x0+(x1-x0)*k/n,z0+(z1-z0)*k/n],b=[x0+(x1-x0)*(k+1)/n,z0+(z1-z0)*(k+1)/n];
+      if(!clear(a[0],a[1],-.16)||!clear(b[0],b[1],-.16))continue;
+      at(a[0],a[1]);
+      const p=(q,d,h)=>[q[0]+nx*d,sample(q[0]+nx*d,q[1]+nz*d)+h,q[1]+nz*d];
+      face(p(a,0,-.1),p(b,0,-.1),p(b,.04,.15),p(a,.04,.15),kerb);
+      face(p(a,.04,.15),p(b,.04,.15),p(b,.36,.15),p(a,.36,.15),kerb);
+      face(p(a,.36,.15),p(b,.36,.15),p(b,.36,-.1),p(a,.36,-.1),kerb);
+    }
+  }
+  for(const dz of [-200,-100,0,100,200])for(const d of [-1,1])for(let b=-360;b<360;b+=120){
+    const z=cz+dz+7.02*d,inner=b===0?0:7.4,outer=b===-120?120:112.6;
+    edging(cx+b+inner,z,cx+b+outer,z,0,d);
+    for(const [dx,name,r] of [[8.4,'bollard',.12],[10,'bollard',.12],[28,'bench',.85],[31,'bin',.32],[58,'planter',.95],[66,'bench',.85],[92,'box',.36],[110,'bollard',.12],[111.6,'bollard',.12]]){
+      const x=cx+b+dx,pz=cz+dz+(name==='bollard'?7.8:9.35)*d;
+      if(decor()<(name==='bollard'?0:.22)||!clear(x,pz,r)||!open(x,pz,.2))continue;
+      place(furniture[name],x,sample(x,pz),pz,d===1?tt:0);
+      drive.block(x,pz,r);
+    }
+  }
+  for(let b=-360;b<=360;b+=120)if(b)for(const dz of [-200,-100,0,100])for(const d of [-1,1]){
+    const x=cx+b+7.02*d;
+    edging(x,cz+dz+7.4,x,cz+dz+92.6,d,0);
+  }
   // Eastbound parking structure. The central spine is clear to the roof.
   const y0=sample(cx,cz),gz=cz+100;
   // Each downtown has its own arrival point and skyline.
@@ -411,7 +350,7 @@ function frontierScenery(scene,drive,kit){
     }
     for(let j=-344;j<352;j+=6){
       if(abs(j%120)<13||abs(j%120)>107)continue;
-      for(const d of [-1,1])beam([cx+j,y0-.3,cz+d*7.85],[cx+j,y0+.47,cz+d*7.85],1.52,0xe0f3ff,7,.48);
+      for(const d of [-1,1])snowMound(face,cx+j,y0-.12,cz+d*8.05,1.55+.5*sin(j*2.3+d),.42+.16*sin(j*1.7),.92,j+d);
     }
   }else if(isle){
     for(const d of [-1,1]){
@@ -479,6 +418,7 @@ function frontierScenery(scene,drive,kit){
       for(const b of [-1,1]){
         box(x+d*6,y-4,z+b*5,.48,8.75,.48,slate);
         box(x+d*6,y+.36,z+b*5,.65,1.36,.65,0xffb412);
+        contact.add(x+d*6,z+b*5,0,.33,.33,.6,.55);
         drive.block(x+d*6,z+b*5,.39);
       }
     }
@@ -489,7 +429,7 @@ function frontierScenery(scene,drive,kit){
     if(!open(x,z,18))continue;
     const y=sample(x,z),H=35+rand()*(isle?126:45);
     at(x,z,true);
-    box(x,y-17,z,29,H+17,24,glass);
+    box(x,y-17,z,29,H+17,24,skin('tower',0x6f8794));
     for(let k=1;k<H;k+=4.4)box(x,y+k,z,29.6,.83,24.6,ice?stone:ivory);
     for(const d of [-1,1])for(const a of [-1,1])box(x+14*d,y,z+11.8*a,1.36,H+2,1.47,ivory);
     box(x,y+H,z,20,6,17,slate);
@@ -499,7 +439,7 @@ function frontierScenery(scene,drive,kit){
   if(!isle){
     const x=cx+58,z=cz-50;
     at(x,z,true);
-    box(x,y0,z,14,34,14,ice?0x9f3d32:0xc19269);
+    box(x,y0,z,14,34,14,skin('brick',ice?0x8d4236:0xb08a62));
     for(let j=0;j<4;j++){
       const a=j*tt/2;
       const p=(u,h,d)=>[x+sin(a)*d+cos(a)*u,y0+h,z+cos(a)*d-sin(a)*u];
@@ -509,7 +449,7 @@ function frontierScenery(scene,drive,kit){
       beam(p(0,28,7.45),p(-1.2,29.6,7.45),.23,slate);
     }
     box(x,y0+34,z,16,1.2,16,ivory);
-    beam([x,y0+35,z],[x,y0+55,z],11.4,ice?0xe4efff:0x2a5d5e,8,.05);
+    beam([x,y0+35,z],[x,y0+55,z],11.4,ice?skin('snow',0xe4efff):0x2a5d5e,8,.05);
     drive.block(x,z,8);
   }
   // Dense clusters alternate with open vistas. Secondary scatter follows
@@ -693,20 +633,44 @@ function frontierSights(w,drive,kit){
       if(!open(x,z,13))continue;
       const y=sample(x,z);at(x,z);
       if(i%3===0){
-        box(x,y-4,z,17,12,23,0xae432d);
+        // Plank barn: gambrel roof, braced doors, hayloft and side windows.
+        const red=skin('planks',0x8b3527),tin=skin('tiles',0x5d656a),white=0xd9d3c2;
+        box(x,y-4,z,17,11,23,red);
         for(const d of [-1,1]){
-          face([x+d*10,y+7.5,z-12],[x+d*10,y+7.5,z+12],[x,y+13,z+12],[x,y+13,z-12],slate);
-          face([x-8.5,y+8,z+d*11.5],[x+8.5,y+8,z+d*11.5],[x,y+13,z+d*11.5],[x,y+13,z+d*11.5],ivory);
-          box(x,y,z+d*11.6,7,6,.28,wood);
-          for(const side of [-1,1])beam([x+side*3,y,z+d*11.8],[x-side*3,y+6,z+d*11.8],.11,ivory);
+          face([x+d*9.4,y+6.7,z-12.3],[x+d*9.4,y+6.7,z+12.3],[x+d*6,y+11.1,z+12.3],[x+d*6,y+11.1,z-12.3],tin);
+          face([x+d*6,y+11.1,z-12.3],[x+d*6,y+11.1,z+12.3],[x,y+13.6,z+12.3],[x,y+13.6,z-12.3],tin);
+          const e=z+d*11.5,f=e+d*.06;
+          face([x-8.5,y+7,e],[x+8.5,y+7,e],[x+5.9,y+10.9,e],[x-5.9,y+10.9,e],red);
+          face([x-5.9,y+10.9,e],[x+5.9,y+10.9,e],[x,y+13.3,e],[x,y+13.3,e],red);
+          for(const s of [-1,1]){
+            beam([x+s*9.4,y+6.7,z+d*12.3],[x+s*6,y+11.1,z+d*12.3],.16,white,4);
+            beam([x+s*6,y+11.1,z+d*12.3],[x,y+13.6,z+d*12.3],.16,white,4);
+            box(x+s*8.35,y-1,z+d*11.4,.42,8,.4,white);
+            face([x+s*.08,y,f],[x+s*3.1,y,f],[x+s*3.1,y+5,f],[x+s*.08,y+5,f],skin('planks',0x6d2a20));
+            for(const h of [.15,2.5,4.8])box(x+s*1.6,y+h,f,3,.2,.14,white);
+            for(const u of [.14,3.04])box(x+s*u,y,f,.2,5,.14,white);
+            beam([x+s*.2,y+.3,f+d*.05],[x+s*3,y+2.5,f+d*.05],.07,white,4);
+            beam([x+s*3,y+2.7,f+d*.05],[x+s*.2,y+4.8,f+d*.05],.07,white,4);
+          }
+          face([x-1.1,y+7.7,f],[x+1.1,y+7.7,f],[x+1.1,y+9.8,f],[x-1.1,y+9.8,f],skin('planks',0x6d2a20));
+          for(const h of [7.6,9.75])box(x,y+h,f,2.5,.16,.14,white);
+          beam([x,y+11.9,e],[x,y+11.9,e+d*1.9],.1,wood,5);
+          for(const k of [-7,-2.4,2.4,7]){
+            face([x+d*8.54,y+2.3,z+k-.8],[x+d*8.54,y+2.3,z+k+.8],[x+d*8.54,y+3.9,z+k+.8],[x+d*8.54,y+3.9,z+k-.8],skin('glass',0x8fa3ad));
+            box(x+d*8.56,y+2.12,z+k,.2,.16,2,white);box(x+d*8.56,y+3.9,z+k,.2,.18,2,white);
+          }
         }
+        box(x,y-4,z,17.4,4.5,23.4,skin('rock',0x8b867b));
+        box(x,y+12.6,z,1.9,2.2,1.9,white);beam([x,y+14.8,z],[x,y+16.2,z],1.6,0x4d565a,4,.06);
+        kit.contact.add(x,z,0,8.7,11.7,2,.6);
         drive.block(x,z,9);
       }else for(let r=-4;r<=4;r++){
         const a=x+r*3.3;
         for(let k=-12;k<=12;k+=4){
           const h=sample(a,z+k);
-          box(a,h-.24,z+k,.12,2.1,.12,wood);
-          box(a,h+.43,z+k,1.25,1.1,3.91,0x648232);
+          // Staked vines, uneven along the wire.
+          beam([a,h-.3,z+k],[a,h+1.85,z+k],.06,wood,5);
+          for(const q of [-1.2,1])foliageBall(face,a+.1*sin(k*3+q),h+1.02+.12*sin(k*5+r+q),z+k+q,.52+.09*sin(k+r),.66,1.2,[0x5f7d31,0x6d8a38,0x567230][abs(r*3+k/4)%3],6,4);
         }
       }
     }

@@ -33,7 +33,7 @@ function dustPaint(){
     }`;
 }
 function dustDistrict(scene,drive,kit){
-  const {at,face,box,beam,shadow}=kit;
+  const {at,face,box,beam,shadow,palms,contact}=kit;
   const w=drive.world,{sample}=w,rand=oi(95671);
   const teal=0x137e80,cream=0xffedbe,ink=0x202935,red=0xcf4937,gold=0xe89b28;
   const paints=[0xd5593d,0xf1bc65,0xdce5df,0x48858b,0x264158,0xc9d5d9,0x4d4e54,0x899593];
@@ -64,21 +64,19 @@ function dustDistrict(scene,drive,kit){
     beam([x,y-.4,z],[x,y+h,z],.135,col,6,.69);
   }
   function palm(x,z,h){
-    const y=sample(x,z),a=x+(rand()-.5)*1.4;
+    const y=sample(x,z),turn=rand()*zn;
+    // The old fronds drew 24 more values. Skip them to keep the town layout.
+    for(let i=0;i<24;i++)rand();
+    const type=Math.floor(turn*9)%2,k=h/(11+2*type);
+    const m=new Ze().makeRotationY(turn);m.scale(Wt(k*.92,k,k*.92));m.setPosition(x,y,z);
+    palms[type].items.push({x,z,m});
+    contact.add(x,z,0,1.1,.95,.6,.5);
     at(x,z);
-    beam([x,y-.42,z],[a,y+h,z],.29,0x805134,7,.63);
-    for(let i=0;i<12;i++){
-      const angle=i*2.4,r=2.1+rand()*2.5,dx=Math.sin(angle),dz=Math.cos(angle);
-      const leaf=(u,v,b)=>[a+r*dx*u+dz*b,y+h+v,z+r*dz*u-dx*b];
-      const col=[0x457440,0x74833e,0x8aa140,0x506c34][i%4],drop=rand()*2.7;
-      const tip=leaf(1,1.2-drop,0),root=leaf(0,0,0),mid=leaf(.47,1.6-drop*.39,0);
-      for(const s of [-1,1])face(root,leaf(.52,1.16-drop*.38,s*.58),tip,mid,col,s>0?1:.75);
-    }
     shadow(x+2,z+3,4,.38);
   }
   function lamp(x,z,side){
     const y=sample(x,z);
-    at(x,z);pole(x,z,7.5);
+    at(x,z);pole(x,z,7.5);contact.add(x,z,0,.18,.18,.45,.6);
     beam([x,y+7.4,z],[x,y+8,z+side*2.3],.09,ink);
     box(x,y+7.91,z+side*2.8,.47,.21,1.54,ink);
     box(x,y+7.84,z+side*2.8,.43,.08,1.37,cream);
@@ -102,7 +100,8 @@ function dustDistrict(scene,drive,kit){
     at(x,z);
     const id=serial++,motel=kind==='motel',garage=kind==='garage';
     const ground=sample(x,z),accent=motel?0:garage?1:id%6;
-    const facade=motel?0xf1cb98:garage?0xb5b8b2:colors[(id*5)%8],trim=trims[accent];
+    const tone=(id*5)%8,masonry=!motel&&!garage&&(tone===2||tone===6);
+    const facade=masonry?skin('brick',tone===2?0xa9583e:0xb27a58):skin('plaster',motel?0xe6c08d:garage?0xa9aca6:colors[tone]),trim=trims[accent];
     const front=z+side*depth*.5,H=5.15+(floors-1)*3.35;
     const part=(a,b,c,u,v,k,col)=>box(x+a,ground+b,front+side*c,u,v,k,col);
     const label=(name,a,b,c,u,v)=>panel(name,x+a,ground+b,front+side*c,u,v,side,signBG[accent]);
@@ -112,6 +111,7 @@ function dustDistrict(scene,drive,kit){
     box(x-2,ground+H+.64,z+2,3.7,1.25,2.4,0x776960);
     for(let j=0;j<4;j++)box(x-2,ground+H+.73+j*.24,z+3.24,3.52,.095,.13,ink);
     shadow(x+width*.26,z+depth*.29,Math.max(width,depth)*.9,.72);
+    contact.add(x,z,0,width/2+.1,depth/2+.1,2,.6);
     const radius=depth/2;
     for(let t=radius;t<=width-radius+.1;t+=radius)drive.block(x-width/2+t,z,radius);
     drive.block(x+width/2-radius,z,radius);
@@ -123,7 +123,7 @@ function dustDistrict(scene,drive,kit){
         for(let k=0;k<11;k++)part(t,.21+k*.288,.19,w-.52,.255,.12,k===8?0x355264:0x888f90);
         part(t-w*.47,-.2,.4,.22,4.5,.65,red);
       }else{
-        part(t,.46,.18,w-.52,2.79,.09,j%3?0x305468:0x476e76);
+        part(t,.46,.18,w-.52,2.79,.09,skin('shop',0x8fa3ad));
         part(t,.47,.24,.092,2.79,.055,0xe1cab0);
         part(t,2.6,.24,w-.42,.09,.05,cream);
         part(t,1.17,.25,w-.56,.12,.06,0xffb24f);
@@ -135,7 +135,7 @@ function dustDistrict(scene,drive,kit){
       box(ax,ground-.84,z,.22,1.2,depth,trim);
       box(ax,ground+3.6,z,.26,.24,depth,trim);
       for(let j=-1;j<=1;j++){
-        box(ax,ground+.56,z+j*4,.16,2.65,3.6,0x274253);
+        box(ax,ground+.56,z+j*4,.16,2.65,3.6,skin(garage?'glass':'shop',0x8fa3ad));
         box(ax,ground+2.73,z+j*4,.22,.12,3.6,cream);
         box(ax,ground+.34,z+j*4,.38,.2,3.8,cream);
       }
@@ -151,7 +151,7 @@ function dustDistrict(scene,drive,kit){
       part(0,3.37,.78,width+.4,.27,1.84,trim);
       part(0,3.26,1.69,width+.4,.13,.07,cream);
       if(id%3===0&&!motel){
-        for(let j=0;j<18;j++)part((j-8.5)*width/18,2.94,1.74,width/18,.44,.095,j%2?cream:trim);
+        for(let j=0;j<18;j++)part((j-8.5)*width/18,2.94,1.74,width/18,.44,.095,skin('fabric',j%2?cream:trim));
       }
       for(const u of [-1,1])part(u*(width*.5-.4),-.6,1.53,.16,4.1,.16,trim);
     }
@@ -160,12 +160,12 @@ function dustDistrict(scene,drive,kit){
       const y=5.5+(f-1)*3.35;
       for(let j=0;j<n;j++){
         const t=(j+.5)*width/n-width/2;
-        part(t,y,.08,width/n-.66,2.25,.16,(j+f)%4?0x29455a:0xc6915d);
+        part(t,y,.08,width/n-.66,2.25,.16,skin('glass',0x8fa3ad));
         part(t,y-.18,.16,width/n-.44,.19,.4,cream);
         if(motel)part(t+1.31,y-.28,.13,.97,2.64,.18,teal);
       }
       for(const s of [-1,1]){
-        box(x+s*width*.5,ground+y,z,.12,2,depth-3,0x2c4a5b);
+        box(x+s*width*.5,ground+y,z,.12,2,depth-3,skin('glass',0x8fa3ad));
         box(x+s*width*.5,ground+y-.35,z,.33,.29,depth-1,trim);
         for(let t=-depth*.5+4;t<depth*.5-1;t+=3)box(x+s*width*.5,ground+y,z+t,.25,2,.45,facade);
       }
@@ -269,8 +269,9 @@ function dustDistrict(scene,drive,kit){
       at(x,z);
       beam([x,y-.03,z],[x,y+1,z],.37,ink,8);
       beam([x,y+.88,z],[x,y+.97,z],.39,teal,8);
+      contact.add(x,z,0,.3,.3,.4,.6);contact.add(x+2,z,0,1.1,.44,.45,.6);
       box(x+2,y-.15,z,2.2,.65,.88,0xaf7860);
-      for(let n=0;n<5;n++)beam([x+1.17+n*.42,y+.44,z],[x+1.17+n*.42,y+.9+rand()*.44,z],.4,0x507139,6,.6);
+      for(let n=0;n<5;n++)foliageBall(face,x+1.17+n*.42,y+.62+rand()*.14,z+.06*Math.sin(n*4),.33,.3,.33,[0x507139,0x66803f,0x8c4a3f][n%3],7,4);
     }
   }
   for(const [x,z,s] of [[-71,877,-1],[70,1027,1]]){

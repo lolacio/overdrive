@@ -44,7 +44,8 @@ function softShadowEdge(scene){
 }
 async function prepareExpedition(drive,quality){
   const w=drive.world,files=['tar','normal','rough','trail','rock','wall'];
-  if(w.region)files.push('bark',w.ice?'snow':'grass');
+  files.push('bark');
+  if(w.region)files.push(w.ice?'snow':'grass');
   if(!w.region||w.isle)files.push('sand');
   const textures={};
   await Promise.all(files.map(async name=>{
@@ -218,28 +219,4 @@ function terrainShader(shader,drive){
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       vec3 bump=mat3(viewMatrix)*vec3(asphaltN.x,0.,asphaltN.y);
       normal=normalize(normal+bump*pathSurface*.61*(1.-smoothstep(45.,105.,offsetD)));`);
-}
-
-// Project stone and plaster into the local coordinates of each building.
-// The glass retains a separate specular response and the night emission.
-function structureShader(shader,drive){
-  if(!drive.maps)return;
-  const maps=drive.maps;
-  shader.uniforms.facade={value:maps.wall};
-  shader.uniforms.stoneMap={value:maps.rock};
-  shader.vertexShader='varying vec3 blockPos,faceN;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-    #include <begin_vertex>
-    blockPos=position;faceN=normal;
-  `);
-  shader.fragmentShader='uniform sampler2D facade,stoneMap;varying vec3 blockPos,faceN;\n'+shader.fragmentShader
-    .replace('#include <roughnessmap_fragment>',`
-      #include <roughnessmap_fragment>
-      float windowMask=1.-step(.012,distance(diffuseColor.rgb,vec3(.0356,.1195,.1912)));
-      roughnessFactor=mix(roughnessFactor,.17,windowMask);
-      vec2 facadeUV=abs(faceN.y)>.72?blockPos.xz:vec2(abs(faceN.x)>.66?blockPos.z:blockPos.x,blockPos.y);
-      vec3 clay=texture2D(facade,facadeUV*.27).rgb;
-      vec3 rockSkin=texture2D(stoneMap,facadeUV*.157).rgb;
-      vec3 detail=mix(clamp(.15+clay*1.62,.47,1.53),.43+rockSkin*2.73,${drive.world.region?'smoothstep(.07,.33,1.-max(max(abs(faceN.y),abs(faceN.z)),abs(faceN.x)))':'.67'});
-      diffuseColor.rgb*=mix(detail,vec3(1.),windowMask);
-    `);
 }
