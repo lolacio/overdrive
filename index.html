@@ -5,7 +5,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
 <link rel="icon" href="icon-192.png" type="image/png">
 <meta name="theme-color" content="#0b0f15">
-<meta name="description" content="Drive 36 cars across 11 districts. Race the six-chapter career or take on Endless.">
+<meta name="description" content="Drive 18 starter cars across 11 districts. Race the 60-event West Coast career or take on Endless.">
 <meta name="apple-mobile-web-app-title" content="Overdrive">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -156,14 +156,26 @@ h2{font-size:2.2rem}
 @media(min-aspect-ratio:2/1){.panel:has(.model){font-size:min(1rem,2.2vh)}.model h1{font-size:5.4vh}}
 @media(max-aspect-ratio:11/10){.model h1{font-size:5.3vw}.panel:has(.model) .stat{margin:0}.panel:has(.model) .swatches{margin:.34em 0}.panel>.specs.sub{grid-column:auto;font-size:.8em}.panel:has(.model){gap:.55em}.carousel{gap:.65em}}
 .dialog:has(.season){width:min(73rem,95vw);background:linear-gradient(138deg,#1d2632,#0b1019);padding:1.6rem 2rem}
-.chapters{display:grid;grid-template-columns:repeat(6,1fr);gap:.35em;margin:1.3em 0 0}
+.chapters{display:grid;grid-template-columns:repeat(4,1fr);gap:.35em;margin:1.3em 0 0}
 .chapters button{display:block;text-align:left;padding:1em .89em;border-top:3px solid #626977;border-radius:.17em}
 .chapters button.active{background:var(--tint);color:#080f18;border-color:transparent}
 .chapters .heading{font-size:1.42em;margin-top:.27em}
 .active .small{color:#121826}
 .mission{padding:1em .1em;color:var(--tint);font-weight:800}
 .schedule{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
-.rounds{display:grid;grid-template-rows:repeat(6,1fr);gap:.5rem}
+.stages,.rounds{display:grid;gap:.5rem;min-width:0}
+.stages{grid-template-rows:auto 1fr}
+.stage-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:.35em}
+.stage-tabs button{padding:.8em .2em;font-size:.84em;border-bottom:2px solid var(--rule)}
+.stage-tabs span{opacity:.72;font-variant-numeric:tabular-nums}
+.stage-tabs button.current{color:var(--tint);border-color:currentColor;background:#ffffff12}
+.rounds{grid-template-rows:repeat(5,1fr)}
+.difficulty{margin-left:auto;font-size:1em}
+.season .brief p{margin:.42em 0 .8em}
+.season .detail strong{white-space:nowrap}
+.season .sub{line-height:1.4}
+.season .brief{min-width:0}
+.season .rounds .card{width:100%;min-width:0}
 .rounds .card{margin:0;padding:.63rem 1rem;gap:1rem}
 .rounds .card .heading{font-size:1.47rem;margin-top:.09em}
 .rounds .selected{border-color:var(--tint);box-shadow:inset .22em 0 var(--tint);background:#ffffff14}
@@ -181,11 +193,14 @@ nav button[data-do=career]{color:var(--lime)}
 @media(min-aspect-ratio:11/10) and (max-width:1100px){nav{gap:1.35vw}}
 @media(max-aspect-ratio:11/10){
 .dialog:has(.season){padding:1rem}
-.chapters{grid-template-columns:repeat(3,1fr);margin-top:.75rem}
+.chapters{grid-template-columns:repeat(2,1fr);margin-top:.75rem}
 .chapters button{padding:.56rem}
 .chapters .heading{font-size:1.12rem}
 .schedule{grid-template-columns:1fr;gap:.7em}
 .rounds{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
+.rounds .card:last-child{grid-column:1/-1}
+.dialog:has(.season) h2{font-size:1.9rem}
+.difficulty{padding:.7em;font-size:.84em}
 .rounds .card{padding:.69rem;gap:.4rem}
 .rounds .card .heading{font-size:1.12rem}
 .rounds .card>.small{display:none}
@@ -197,6 +212,17 @@ nav button[data-do=career]{color:var(--lime)}
 .dialog:has(.season){font-size:.89em;padding:1rem 1.3rem}
 .rounds .card{padding:.42rem .75rem}.chapters button{padding:.6em}.chapters{margin-top:.7em}.mission{padding:.65em .1em}
 .brief .heading{font-size:1.85em}.course svg{height:14vh}
+}
+@media(min-aspect-ratio:11/10) and (max-height:450px){
+.dialog:has(.season){padding:.6rem 1rem}
+.dialog:has(.season) h2{font-size:2rem}
+.season .rounds .card{padding:.31rem .65rem}
+.season .rounds .heading{font-size:1.2rem}
+.season .stage-tabs button{padding:.55em .2em}
+.season .brief{padding:.7rem 1rem}
+.season .brief p{min-height:0;margin:.4em 0}
+.season .mission{padding:.48em 0}
+.season .course svg{height:12vh}
 }
 .shopTabs{display:flex;width:100%;gap:.36em;margin-top:1.04em;grid-column:1/-1}
 .shopTabs button{flex:1;white-space:nowrap;letter-spacing:.08em;background:#181e27;border:1px solid #ffffff30;border-radius:.36em;padding:.95em .16em}
@@ -286,4 +312,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-1c78724f6bc013.js"></script></body></html>
+</script><script src="game-cc01260407757b.js"></script></body></html>

@@ -1,0 +1,10 @@
+const fs = require('node:fs');
+const filename = fs.readFileSync('index.html','utf8').match(/game-[\da-f]+\.js/)[0];
+function engine(file=filename) {
+  // Run the real game logic up to the browser initialization boundary.
+  const js = fs.readFileSync(file,'utf8').split('var wt=i=>document.getElementById')[0];
+  const api = 'os,Ds,je,Go,Ls,Ay,_h,df,Mi,qt,vh,Fr,qo,Xo,Mh,Gm,Qf,Wm,Kf,bh,el,Is,js';
+  const extra = file===filename?',starterIds,selectStarter,cy,Ps,configureCareer,migrateCareer,isTimed,legendEarned,purchaseCost,setSave:save=>he=save':'';
+  return eval(js+';var he;return {'+api+extra+'}})()');
+}
+module.exports={engine,filename};

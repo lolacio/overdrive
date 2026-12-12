@@ -1,0 +1,111 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {engine,filename}=require('./engine.cjs');
+const game=engine();
+const {os,Ds,je,bh,Wm,Fr,qo,Gm,Qf,migrateCareer,configureCareer,isTimed}=game;
+const sw=fs.readFileSync('sw.js','utf8');
+assert(sw.includes(filename)&&sw.includes('version="'+filename.slice(5,-3)+'"'));
+assert.deepEqual(Ds.map(ch=>ch.length),[15,15,15,15]);
+assert.equal(new Set(os.map(e=>e.name)).size,60);
+assert.deepEqual(Ds.map(ch=>ch.reduce((sum,e)=>sum+e.reward,0)),[26000,48500,86500,140000]);
+const saved={money:1200,levels:{0:[1,0,0,0]},id:0,career:{0:{win:true},5:{win:true},11:{win:true},35:{win:true}}};
+migrateCareer(saved);
+assert(saved.career[0].win&&saved.career[14].win&&!saved.career[35]);
+assert(game.Mh(saved.career,2)&&!game.Mh(saved.career,3));
+assert(saved.legacyCareer[35].win&&saved.money===1200&&saved.levels[0][0]===1);
+const migrated=JSON.stringify(saved);
+migrateCareer(saved);
+assert.equal(JSON.stringify(saved),migrated);
+const profile={id:0,levels:{0:[]},victories:{street:[],circuit:[]}};
+game.setSave(profile);
+const bands={D:[2000,15000],C:[18000,55000],B:[60000,160000],A:[180000,500000],S:[550000,1500000],X:[1800000,8000000],elite:[9000000,15000000]};
+je.forEach((car,id)=>{
+  assert.equal(game.purchaseCost(id),car.price);
+  assert(game.js(car)<=2);
+  if(id===0)return;
+  const [min,max]=bands[car.elite?'elite':car.grade];
+  assert(car.price>=min&&car.price<=max,car.name);
+});
+profile.victories.street=[0,1,2,3];
+assert.equal(game.purchaseCost(34),0);
+assert.equal(game.purchaseCost(35),12000000);
+profile.victories={street:Array(9),circuit:Array(4)};
+assert.equal(game.purchaseCost(35),0);
+const scores={},levels={0:[]},clean={clock:60,count:0,reset:0};
+for(const [index,ch] of Ds.entries()){
+  for(let i=0;i<11;i++){
+    assert.equal(qo(scores,ch[5]),i>=3);
+    assert.equal(qo(scores,ch[10]),i>=7);
+    assert(!qo(scores,ch[14]));
+    assert.equal(Fr(scores),ch[i]);
+    Gm(ch[i],scores,clean,true,levels);
+  }
+  assert.equal(Fr(scores),ch[14]);
+  assert(qo(scores,ch[14]));
+  Gm(ch[14],scores,clean,true,levels);
+  if(index<3)assert.equal(Fr(scores),Ds[index+1][0]);
+}
+for(const chapter of Ds){
+  for(const event of chapter.slice(11,14)){
+    const result=Gm(event,scores,clean,true,levels);
+    assert.equal(!!result.gift,event.slot===13);
+    assert.equal(Gm(event,scores,clean,true,levels).total,Math.round(.75*event.reward));
+  }
+}
+assert.equal(Fr(scores),os.at(-1));
+const record={};
+assert.equal(Gm(os[0],record,clean,false,levels).total,0);
+assert.equal(Gm(os[0],record,clean,true,levels).total,1200);
+assert.equal(Qf(os[0],record),750);
+configureCareer(2);
+assert.equal(Gm(os[0],record,{...clean,count:1},true,levels).total,750);
+assert.equal(Gm(os[0],record,clean,true,levels).total,850);
+assert.equal(Gm(os[0],record,clean,true,levels).total,750);
+const idle={turn:0,gas:0,brake:0,hand:false,nitro:false};
+const previousTimes=new Map();
+for(let level=0;level<4;level++){
+  configureCareer(level);
+  for(const event of os){
+    const car=bh(event,profile);
+    const race=Wm(event,car);
+    assert(event.length>0&&Number.isFinite(event.length));
+    if(!event.meters)assert.equal(race.opponents.length,event.rivals);
+    if(event.street){
+      const gates=event.street.gates;
+      const chain=[gates[0].id];
+      gates.slice(1).forEach((gate,index)=>{
+        for(const {e,forward} of game.Is(gates[index],gate).steps)chain.push(forward?e.b.id:e.a.id);
+      });
+      assert(!chain.some((a,k)=>a===chain[k+2]),event.name+' U-turn');
+      assert(race.opponents.every(r=>Number.isFinite(r.h)));
+    }
+    for(let tick=0;tick<390;tick++)race.step(1/120,{...idle,gas:1});
+    assert(!race.result().done&&Number.isFinite(race.state.v)&&race.state.v>0,event.name);
+    if(isTimed(event)||event.meters){
+      const limit=race.status(race.state).left;
+      assert(limit>0&&Number.isFinite(limit),event.name);
+      assert(!level||previousTimes.get(event)>limit,event.name);
+      previousTimes.set(event,limit);
+    }
+    if(isTimed(event)){
+      assert.equal(race.splits.length,event.street.gates.length-1);
+      assert(race.splits.every((time,i)=>Number.isFinite(time)&&time>(race.splits[i-1]||0)));
+      race.state.clock=1e5;
+      race.step(.001,idle);
+      assert.equal(race.result().reason,'Out of time');
+    }
+  }
+}
+configureCareer(1);
+function finish(event,score=0,hits=0){
+  const race=Wm(event,bh(event,profile));
+  Object.assign(race.state,{clock:1,count:hits,done:true});
+  race.state.skills.total=score;
+  race.step(.001,idle);
+  return race.result();
+}
+assert.equal(finish(os[4]).reason,'Drift target missed');
+assert(finish(os[4],45).won);
+assert.equal(finish(os[6],0,1).reason,'Delivery damaged');
+assert(finish(os[6]).won);
+console.log('Passed 60 events × 4 difficulty levels, unlocks, awards, purchases, migration and offline manifest');

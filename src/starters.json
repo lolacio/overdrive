@@ -1,0 +1,11 @@
+[
+  {"name":"Nami 16","type":"Light drift coupe","grade":"D","price":5500,"speed":166,"acc":5.68,"grip":9.85,"armor":96,"color":5,"family":2,"engine":"1.6 I4","drive":"RWD","base":14,"scale":[0.96,1.09,0.94],"livery":"offset","rim":"silver"},
+  {"name":"Flint 68","type":"Classic muscle","grade":"D","price":12000,"speed":184,"acc":6.32,"grip":9.64,"armor":123,"color":1,"family":3,"engine":"4.1 V8","drive":"RWD","base":18,"scale":[0.97,1.08,0.935],"livery":"twin","rim":"black"},
+  {"name":"Vale ES","type":"Compact tourer","grade":"D","price":4500,"speed":159,"acc":5.31,"grip":10.55,"armor":129,"color":8,"family":0,"engine":"1.4 I4","drive":"FWD","base":12,"scale":[0.92,1.21,0.9],"livery":"sill","rim":"silver"},
+  {"name":"Kiri 4","type":"All-weather sedan","grade":"D","price":14500,"speed":176,"acc":5.92,"grip":11.46,"armor":115,"color":2,"family":2,"engine":"1.8 boxer","drive":"AWD","base":16,"scale":[0.95,1.13,0.95],"livery":"rally","rim":"bronze"},
+  {"name":"Rei RS","type":"Club racer","grade":"C","price":36500,"speed":201,"acc":6.72,"grip":12.87,"armor":98,"color":6,"family":2,"engine":"1.8 I4 turbo","drive":"RWD","base":15,"scale":[0.945,1.22,0.943],"livery":"blade","rim":"black"},
+  {"name":"Elden 20","type":"Sport compact","grade":"D","price":9500,"speed":173,"acc":5.86,"grip":10.92,"armor":110,"color":7,"family":4,"engine":"2.0 I4","drive":"RWD","base":21,"scale":[0.93,1.14,0.91],"livery":"pinstripe","rim":"silver"},
+  {"name":"Ridge 6","type":"Pursuit sedan","grade":"C","price":27500,"speed":205,"acc":7.16,"grip":10.79,"armor":136,"color":4,"family":3,"engine":"3.6 V6","drive":"RWD","base":19,"scale":[0.943,1.1,0.947],"livery":"cowl","rim":"black"},
+  {"name":"Torvik T5","type":"Turbo estate","grade":"C","price":40500,"speed":209,"acc":6.68,"grip":11.82,"armor":151,"color":10,"family":4,"engine":"2.1 I5 turbo","drive":"AWD","base":22,"scale":[0.957,1.23,0.95],"livery":"touring","rim":"bronze"},
+  {"name":"Senka GT","type":"Highway coupe","grade":"C","price":52000,"speed":219,"acc":7.1,"grip":12.03,"armor":117,"color":3,"family":2,"engine":"2.5 straight-six","drive":"RWD","base":17,"scale":[0.95,1.08,0.97],"livery":"wide","rim":"black"}
+]

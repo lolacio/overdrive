@@ -1,0 +1,161 @@
+// GitHub ships a compiled 1.3 web build only. Reuse its exact engine, assets
+// and physics. Fail loudly if an integration point in that baseline changes.
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const read=file=>readFileSync(file,'utf8');
+let code=read('game-1c78724f6bc013.js');
+function replace(from,to){
+  if(code.split(from).length!==2)throw Error('Expected one match for '+from);
+  code=code.replace(from,()=>to);
+}
+function section(start,end,to){
+  const a=code.indexOf(start),b=code.indexOf(end,a);
+  if(a<0||b<=a)throw Error(start+' .. '+end);
+  replace(code.slice(a,b),to+'\n');
+}
+section('var Nr=[["Breakwater"','var Xm=',read('src/west-coast.js'));
+section('function qm(','function Ry(',read('src/career-ui.js'));
+section('function al(i=Ns)','function Dy(','');
+section('function Uy(){let i=me.state','var qi=','');
+replace('he.career??(he.career={});','migrateCareer(he);');
+replace('At("Version","1.3")','At("Version","1.5")');
+replace('At("Sound",i(', 'At("Career difficulty",i("difficulty",difficulties[he.difficulty]))+At("Sound",i(');
+replace('Graphics changes take effect fully on the next event.', 'Career difficulty adjusts opponents, timers and targets. Clean means no impacts or resets. Perfect requires a clean win on Hard or Extreme. Each bonus pays once. Graphics changes apply on the next event.');
+replace('function dn(i){var e;',`function dn(i){var e;
+ if(ir.hidden&&i==="difficulty"&&!me){
+   he.difficulty=(he.difficulty+1)%difficulties.length;
+   configureCareer(he.difficulty); Hi();
+   if($t==="career")al();else rl();
+   return;
+ }
+ if(ir.hidden&&/^stage[012]$/.test(i)&&$t==="career"){
+   const group=Ds[Ns.chapter].slice(+i.slice(5)*5,+i.slice(5)*5+5);
+   al(group.find(item=>qo(Fs,item)&&!Fs[item.id]?.win)||group[0]);
+   return;
+ }`);
+section('let e={ArrowLeft:-6,','al(os[t]);return}',`let e={ArrowLeft:-chapterSize,ArrowRight:chapterSize,ArrowDown:1,ArrowUp:-1}[i],
+ t=Math.abs(e)===chapterSize?pe(Ns.chapter+Math.sign(e),0,Ds.length-1)*chapterSize+Ns.slot:Ns.chapter*chapterSize+Tt(Ns.slot+e,chapterSize);`);
+
+// Remove old per-ID pace overrides. Route difficulty is now tied to event type and setting.
+section('u={5:-.014','d=n?Math.min(1,(s.gates', 'f=(n?.headStart?.885:.918)+.062*l,');
+replace('n?.format==="rush"','n&&isTimed(n)');
+replace('.92+.062*l+(n.id===16?.032:0)', '.92+.062*l');
+replace('(n.id===18?.67:.19)*x.length','.25*x.length');
+replace('let i=Je.format==="rush";','let i=isTimed(Je);');
+replace('s=Je.format==="rush",r=','s=isTimed(Je),r=');
+replace('s?"Checkpoint rush":Je.passes','s?Je.format==="drift"?"Drift "+i.skills.total+" / "+Je.goalPoints:yh[Je.format]:Je.passes');
+replace('s?"Gates add time":o','s?Je.format==="rush"?"Gates add time":Je.format==="drift"?"Bank "+Je.goalPoints+" drift points":Je.format==="delivery"?"No impacts or resets":"Beat the clock":o');
+
+// Prices, standalone race multipliers, and challenge cars with a buy-now alternative.
+replace('Am(je);var Fo=', 'Am(je);\n'+read('src/economy.js')+'\nvar Fo=');
+replace('D:1,C:1.25,B:1.75,A:3,S:6,X:14','D:1,C:1.1,B:1.25,A:1.5,S:1.75,X:2');
+section('function Ch(i){','function Ly(','');
+replace('Ch(t)||(n.price?qi(n.price)+" CR":"Claim")','purchaseCost(t)?qi(purchaseCost(t))+" CR":"Claim"');
+replace('ft===34?"Win 4 different street races":"Win all 4 circuits and 9 street races"','legendInfo(ft)');
+replace('Ch(ft)||(e.family===7?"Claim legend":"Buy &nbsp; '+String.raw`\xB7`+' &nbsp; "+qi(e.price)+" CR")','purchaseCost(ft)?"Buy · "+qi(purchaseCost(ft))+" CR":"Claim legend"');
+replace('he.id===ft||Ch(ft)?','he.id===ft?');
+replace('if(!ph(ft)||Ch(ft))return;let t=he.levels[ft]?0:je[ft].price','if(!ph(ft))return;let t=purchaseCost(ft)');
+replace('i==="street"&&t.length===4&&Kn','!he.levels[34]&&i==="street"&&t.length===4&&Kn');
+replace('he.victories.circuit.length===sn.length','!he.levels[35]&&he.victories.circuit.length===sn.length');
+replace('t=e.grade;if(!ph(ft))','t=e.elite?"X+":e.grade;if(!ph(ft))');
+replace("'+n.grade+'</span><div class=\"info\">","'+(n.elite?'X+':n.grade)+'</span><div class=\"info\">");
+
+// Cache immutable geometry and projected road paths. No resolution, density,
+// lighting, physics, draw-distance or frame-rate reductions.
+replace('function Ls(i,e,t=!1){',`const trackGeometry=new Map();
+function Ls(i,e,t=false){
+  const key=i*4+2*Number(!!e)+Number(!!t);
+  if(!trackGeometry.has(key))trackGeometry.set(key,createTrack(i,e,t));
+  return trackGeometry.get(key);
+}
+function createTrack(i,e,t){`);
+section('function rg(i,e,t=null)','function Oy(',read('src/maps.js'));
+replace('function Tm(i){return i.flatMap(({e,forward:t})=>t?e.pts.slice(1):e.pts.slice(0,-1).reverse())}',`const routeGeometry=new WeakMap();
+function Tm(steps){
+  if(!routeGeometry.has(steps))routeGeometry.set(steps,steps.flatMap(({e,forward})=>forward?e.pts.slice(1):e.pts.slice(0,-1).reverse()));
+  return routeGeometry.get(steps);
+}`);
+replace('function Ey(i){','function Ey(i){return i.outline??=courseOutline(i)}function courseOutline(i){');
+replace('t||(Gn.querySelector("[data-do=street]").textContent=c<0?"Races":"Start race");','if(!t){const button=Gn.querySelector("[data-do=street]"),text=c<0?"Races":"Start race";if(button.textContent!==text)button.textContent=text;}');
+replace('await Ka(e),await Promise.all(Array.from(s,r=>Ka(r,!0)))','await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0))])');
+replace('let n=me.state.skills;', 'let s=me.state,n=s.skills;');
+replace('fg(e);let s=me.state;tr(s,','fg(e);tr(s,');
+// Adjacent 17-point AI steering windows share 16 samples. Keep the exact
+// summation order, but sample each position on the spline only once.
+replace('let r=[];for(let a=0;a<i.length+55;a+=2){let c=0,l=0;for(let h=-8;h<=8;h++){let u=s(a+h*2);',
+  'let r=[],samples=Array.from({length:17},(_,idx)=>s((idx-8)*2));for(let a=0;a<i.length+55;a+=2){if(a)samples[(a/2+16)%17]=s(a+16);let c=0,l=0;for(let h=-8;h<=8;h++){let u=samples[(a/2+h+8)%17];');
+// Keep all six parked cars in the city; they use the low-detail fleet assets.
+replace('let j=T[P].city,se=', 'const scenery=e.open?T[0].g.children.filter(obj=>obj.userData.scenery):[];let j=T[P].city,se=');
+replace('for(let fe of T[0].g.children)if(fe.userData.scenery){let ge=fe.boundingSphere;fe.visible=ge.center.distanceTo(z.position)<ge.radius+(n?850:1320)}',
+  'for(let fe of scenery){let ge=fe.boundingSphere;fe.visible=ge.center.distanceToSquared(z.position)<(ge.radius+(n?850:1320))**2}');
+// Fast lookup in a traffic loop's sorted road segments. These four queries per
+// car per physics tick used to allocate callbacks and scan from the first edge.
+replace('return Array.from({length:e},(r,o)=>{let a=9.8+t*.34;',`function edgeAt(distance){
+  let lo=0,hi=n.length-1;
+  while(lo<hi){
+    const mid=(lo+hi)>>1,part=n[mid];
+    if(part.start+part.e.len>distance)hi=mid;
+    else lo=mid+1;
+  }
+  return n[lo];
+}
+return Array.from({length:e},(r,o)=>{let a=9.8+t*.34;`);
+replace('n.find(w=>w.start+w.e.len>h.s)','edgeAt(h.s)');
+replace('n.find(v=>v.start+v.e.len>T)','edgeAt(T)');
+replace('function fg(i){if(!Mn)return;if(Wy(me.state,i),Vy(me.state),kt)return Gy(i);let e=me.state,t=',
+  'function fg(i,e=me.state){if(!Mn)return;if(Wy(e,i),Vy(e),kt)return Gy(i);let t=');
+replace('fg(e);tr(s,','fg(e,s);tr(s,');
+replace('s.querySelector("strong").textContent=i.nitro.toFixed(1)+"s"', 'updateNitroLabel(s,i.nitro)');
+replace('function Vy(i){',`function updateNitroLabel(container,seconds){
+  const label=container.querySelector("strong"),text=seconds.toFixed(1)+"s";
+  if(label.textContent!==text)label.textContent=text;
+}
+function Vy(i){`);
+// Retain the original Kora as a rebuild input and the original lightweight
+// fleet model at slot 36. Only the full-detail asset in slot 0 is replaced.
+const kora=JSON.parse(read('src/kora.json')).model;
+const originalKora='cars/0-cbf54c7ed0d4ca.bin';
+const digest=createHash('sha256').update(readFileSync(kora)).digest('hex').slice(0,14);
+if(kora!=='cars/kora-'+digest+'.bin')throw Error('Kora asset version mismatch');
+replace(originalKora,kora);
+replace('function Ur(i,e,t=!1,n=!1){',read('src/kora.js')+'\nfunction Ur(i,e,t=!1,n=!1){');
+replace('x.name="Paint"','x.name="Paint",i===0&&finishKora(x)');
+replace('g==="Stop"&&(x.emissiveIntensity=1,','g==="Stop"&&(x.emissiveIntensity=!t&&i===0?.42:1,');
+replace('S.position.set(_*r*(T?.088:.745)', 'S.position.set(_*(n===0?.597:r*(T?.088:.745))');
+// Keep the original model IDs for saves. Both banks have the same order.
+const extra=JSON.parse(read('src/starters.json'));
+const [players,grid]=JSON.parse(read('src/models.json'));
+const originalModels=JSON.parse(code.match(/var cy=(\[.*?\]);var ko=/)[1]);
+const rosterIds=[0,1,6,7,8,9,10,11,13,...extra.map((_,index)=>36+index)];
+const models=[...originalModels.slice(0,36),...players,...originalModels.slice(36),...grid];
+const activeModels=rosterIds.flatMap(id=>[models[id],models[id+36+extra.length]]);
+for(const name of [...players,...grid]){
+  const hash=createHash('sha256').update(readFileSync(name)).digest('hex').slice(0,14);
+  if(!name.endsWith(hash+'.bin'))throw Error('Stale model '+name);
+}
+replace('var cy='+JSON.stringify(originalModels),'var cy='+JSON.stringify(models));
+replace('const priceList = [','const starterIds='+JSON.stringify(rosterIds)+';\nconst newStarters='+JSON.stringify(extra)+';\nconst priceList = [');
+replace('Ps=je.map((i,e)=>e).sort','Ps=starterIds.slice().sort');
+replace('Oo=[0,6,7,1,9,10,3,8,21,12,16,22]','Oo=[0,6,7,1,9,10,38,8,41,39,11,13]');
+replace('for(let r of[0,1,2,3])s.add(r)','for(let r of[0,1,6,7])s.add(r)');
+replace('[1,0,3,2,0,1].map','[1,0,7,6,0,1].map');
+replace('"All "+je.length+" cars"','"All "+Ps.length+" cars"');
+replace('...pf].map','...pf.slice(0,5)].map');
+replace(' / ${je.length}</div>',' / ${Ps.length}</div>');
+replace('Ps.indexOf(ft)+(i==="prev"?-1:1),je.length','Ps.indexOf(ft)+(i==="prev"?-1:1),Ps.length');
+replace('test(i)&&(kr(),ft=+i.slice(4)','test(i)&&Ps.includes(+i.slice(4))&&(kr(),ft=+i.slice(4)');
+replace('if(!ph(ft))return;let t=purchaseCost(ft)','if(!Ps.includes(ft)||!ph(ft))return;let t=purchaseCost(ft)');
+replace('he.paint=je.map','selectStarter(he);he.paint=je.map');
+section('function Ly(i,e){','function Hi(){','function Ly(i,e){const wins=he.victories[i];if(!wins.includes(e))wins.push(e)}');
+replace('t.geometry.dispose(),t.material.dispose()', 't.geometry.dispose(),t.material.map?.dispose(),t.material.dispose()');
+
+code=code.replace(/[ \t]+$/gm,"");
+new Function(code);
+const hash=createHash('sha256').update(code).update(read('index.html').replace(/game-[a-f0-9]+\.js/,'game.js')).digest('hex').slice(0,14);
+const file='game-'+hash+'.js';
+writeFileSync(file,code);
+for(const name of ['index.html','sw.js']){
+  const content=name==='sw.js'?read(name).replace(/models=\[.*?\]/,'models='+JSON.stringify(activeModels)):read(name);
+  writeFileSync(name,content.replace(/game-[a-f0-9]+\.js/g,file).replace(/version="[a-f0-9]{14}"/,'version="'+hash+'"'));
+}
+console.log(file);

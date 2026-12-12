@@ -1,0 +1,253 @@
+// West Coast career. The engine supplies df (street routes), Ls (tracks) and Go (car stats).
+const difficulties = ['Easy', 'Normal', 'Hard', 'Extreme'];
+const chapterSize = 15;
+const Nr = [
+  // Chapter, rival, sweep car, regular prize range, final prize, theme
+  ['Breakwater',    'Mara',  10, 1000, 2000,  5000, '#45e4ce'],
+  ['Iron District', 'Knox',  42, 2000, 3500, 10000, '#ff955a'],
+  ['High Country',  'Yuna',  40, 3500, 6000, 20000, '#bbdf70'],
+  ['After Hours',   'Silas', 44, 6000, 9000, 35000, '#c695ff']
+];
+const yh = {
+  sprint:'Street sprint', rush:'Checkpoint rush', chase:'Pursuit',
+  circuit:'Circuit', knockout:'Eliminator', traffic:'Close passes',
+  distance:'Survival', duel:'Boss duel', drift:'Drift trial',
+  delivery:'Clean delivery', trial:'Time trial', loop:'Street circuit'
+};
+function street(name,format,path,loan,goal) {
+  const stops=path.split(' ');
+  return {name,format,street:df({name,stops}),loan,goal};
+}
+function track(name,zone,laps,reverse=false,loan,format='circuit') {
+  return {name,format,zone,laps,reverse,loan};
+}
+function highway(name,zone,meters,passes,impacts,loan) {
+  return {name,zone,meters,passes,impacts,loan,format:passes?'traffic':'distance'};
+}
+function loopRace(name,path,loan) {
+  const start=path.split(' ')[0];
+  return street(name,'loop',path+' '+path+' '+start,loan);
+}
+const Ds = [
+  [
+    track('Harbor Lights',0,1),
+    street('Shore Leave','sprint','cliff sea pier isle hwy south 24'),
+    highway('Thread the Needle',0,2150,4,2),
+    street('Salt Air','trial','sea cove parks school green villa cliff'),
+    street('First Slide','drift','oaks villa cliff sea cove parks school sub',null,45),
+    street('Rush Delivery','rush','villa green school parks arc south hwy wharf port',1),
+    street('Marina Express','delivery','port wharf hwy isle pier sea school',9),
+    loopRace('Promenade','sea cove parks school'),
+    street('Catch the Tide','chase','oaks sub west parks cove hwy isle pier'),
+    track('Breakers',0,2,true,11),
+    highway('Coast Guard',0,3350,0,1),
+    street('Low Tide','drift','24 south arc parks cove hwy isle pier sea cliff villa',8,95),
+    street('Bay to Bay','sprint','villa green school sea pier isle hwy wharf port silos'),
+    track('Coastal Cup',0,3,false,undefined,'knockout'),
+    street('Mara’s Mile','duel','pier sea school parks arc 04 44 tower market works')
+  ],[
+    street('Container Run','sprint','silos port pierRd shed yards runway factory supply east'),
+    street('Dock Receipt','delivery','supply factory works pierRd port wharf plant',38),
+    street('Freight Line','trial','port silos freight depot works factory runway'),
+    loopRace('Shipyard','port pierRd shed plant wharf'),
+    street('Forklift Alley','drift','44 tower plant shed yards runway works pierRd port',null,100),
+    street('Shift Change','rush','town plaza supply east depot freight pierRd works runway market 42'),
+    highway('Heat Shield',1,3200,0,1),
+    street('Runway Intercept','chase','freight depot works factory runway yards tower market arena'),
+    street('Heavy Cargo','delivery','silos freight pierRd works supply east depot',42),
+    street('Loading Zone','sprint','market runway works pierRd freight silos port wharf hwy'),
+    highway('Split Lanes',1,3650,7,2,41),
+    street('Burn Rubber','drift','east supply factory works depot freight pierRd shed plant tower',37,165),
+    loopRace('Overtime','works depot freight pierRd',13),
+    street('Last Shipment','rush','hwy wharf port silos freight depot east supply factory runway yards tower plant'),
+    street('Knox Unleashed','duel','silos port wharf plant tower yards runway market arena factory works depot freight silos')
+  ],[
+    street('Gravel Line','sprint','chapel lodge orchard vale forest mill falls summit'),
+    highway('Pine Gap',2,3150,7,2,11),
+    track('Thin Air',2,2),
+    street('Alpine Post','delivery','town museum steps terrace orchard vale forest mill',39),
+    street('Hairpin School','drift','look ridge summit falls mill forest vale hill',null,160),
+    street('Switchback','chase','town hill peak forest old chapel court library'),
+    street('Cold Front','rush','quarry look ridge hill vale orchard terrace steps museum opera 20'),
+    track('Downhill Club',2,1,true,40),
+    street('Ridgeline','trial','wgate mill falls summit ridge look quarry east'),
+    street('Timber Run','sprint','mill forest vale hill look supply plaza town museum'),
+    highway('Tree Line',2,4100,0,1),
+    street('Snow Line','drift','wgate mill falls summit ridge look hill vale orchard lodge chapel',36,260),
+    loopRace('Valley Circuit','hill vale forest peak'),
+    track('High Stakes',2,3,true,undefined,'knockout'),
+    street('Summit Rival','duel','wgate mill falls summit ridge look supply east depot')
+  ],[
+    street('Night Market','rush','04 01 31 33 13 10 40 bank opera museum town'),
+    street('Midnight Courier','delivery','old chapel court library square 00 03 43 40 arena',43),
+    street('Blackout','sprint','44 41 11 14 04 arc parks lane garage sub estate old'),
+    highway('Rain Check',3,3650,9,1),
+    street('Head Start','chase','port wharf hwy south 24 20 opera bank town plaza arena 40 42'),
+    track('Underpass',3,2),
+    street('Grid Slide','drift','04 00 40 44 14 11 31 33 03 02 west parks',null,130),
+    street('City Limit','trial','sub west 02 00 square opera bank 40 44 slip plant tower market'),
+    loopRace('Financial District','town bank opera museum',44),
+    street('Closing Time','chase','old estate sub west 02 42 market arena plaza town library'),
+    track('Last Train',3,3,true,11,'knockout'),
+    street('Afterglow','drift','plaza arena 40 41 01 04 44 42 12 10 30 33 03',40,190),
+    street('Green Wave','rush','00 04 arc south slip 44 40 arena plaza town museum library square 00'),
+    track('Night Shift',3,3,true),
+    track('Silas at Midnight',3,2,false,undefined,'duel')
+  ]
+];
+const os=Ds.flat();
+function isTimed(event) {
+  return ['rush','drift','delivery','trial'].includes(event.format);
+}
+function configureCareer(level) {
+  Ds.forEach((events,chapter)=>{
+    const [title,boss,driver,low,high,prize,tint]=Nr[chapter];
+    events.forEach((event,slot)=>{
+      const finale=event.format==='duel', knock=event.format==='knockout';
+      const rivals=event.meters||isTimed(event)?0:finale||event.format==='chase'?1:event.street||knock?3:5;
+      const length=event.meters||event.street?.length||Ls(event.zone,false,event.reverse).len*event.laps;
+      Object.assign(event,{
+        id:chapter*chapterSize+slot,chapter,slot,title,boss,driver,tint,finale,knock,rivals,length,
+        reward:finale?prize:Math.round((low+(high-low)*slot/13)/50)*50,
+        level,difficulty:chapter*.2+(finale?.085:0)+[-.55,0,.32,.55][level],
+        timeScale:[1.25,1,.94,.89][level],
+        goalPoints:Math.round((event.goal||0)*[.65,1,1.25,1.5][level]),
+        headStart:event.format==='chase'?Math.round((40+chapter*8)*[.65,1,1.25,1.5][level]):0
+      });
+    });
+  });
+}
+configureCareer(1);
+function migrateCareer(save) {
+  if (save.westCoastVersion!==1) {
+    const old=save.career||{};
+    save.legacyCareer=old;
+    save.career={};
+    // Only transfer equivalent events. Keep completed chapters accessible even
+    // when the old duel has been replaced. Old IDs 24–35 belong to other regions.
+    const matches=[0,1,2,5,8,14,15,null,20,21,null,null,30,31,32,35,36,44,45,55,47,48,49,59];
+    matches.forEach((id,index)=>{
+      if(id!=null && old[index]?.win)save.career[id]={...old[index]};
+    });
+    save.career.openThrough=0;
+    for(let chapter=0;chapter<3;chapter++)
+      if(old[chapter*6+5]?.win)save.career.openThrough=chapter+1;
+    save.westCoastVersion=1;
+  }
+  if(!difficulties[save.difficulty])save.difficulty=1;
+  configureCareer(save.difficulty);
+}
+const Xo=(scores,c)=>Ds[c].slice(0,-1).filter(event=>scores[event.id]?.win).length;
+const Mh=(scores,c)=>c<=(scores.openThrough||0)||!!scores[c*chapterSize-1]?.win;
+const requirement=event=>event.finale?11:event.slot>=10?7:event.slot>=5?3:0;
+function qo(scores,event) {
+  return !!scores[event.id]?.win || (Mh(scores,event.chapter)&&Xo(scores,event.chapter)>=requirement(event));
+}
+function Fr(scores) {
+  for (const [chapter,events] of Ds.entries()) {
+    if (!Mh(scores,chapter)||scores[events.at(-1).id]?.win)continue;
+    if(qo(scores,events.at(-1)))return events.at(-1);
+    return events.find(event=>qo(scores,event)&&!scores[event.id]?.win);
+  }
+  return os.find(event=>!scores[event.id]?.win&&qo(scores,event))||os.at(-1);
+}
+function bh(event,save) {
+  const id=event.loan??save.id;
+  return Go(id,event.loan==null?save.levels[id]:undefined);
+}
+const jf=(scores,c)=>Ds[c].every(event=>scores[event.id]?.win);
+const Jf=id=>Math.round(je[id].price*.5);
+const Qf=(event,scores)=>scores[event.id]?.win?Math.round(event.reward*.75):event.reward;
+function Gm(event,scores,state,won,levels) {
+  const record=scores[event.id]??={};
+  const first=won&&!record.win, clean=won&&!state.count&&!state.reset;
+  const prize=won?Qf(event,scores):0;
+  const bonus=clean&&!record.clean?Math.round(event.reward*.2):0;
+  const perfect=clean&&event.level>=2&&!record.perfect?Math.round(event.reward*.1):0;
+  if(won){
+    record.win=true;
+    if(clean)record.clean=true;
+    if(perfect)record.perfect=true;
+    record.best=Math.min(record.best||Infinity,state.clock);
+    record.level=Math.max(record.level??0,event.level);
+  }
+  let gift='',credit=0;
+  if(first&&jf(scores,event.chapter)){
+    if(levels[event.driver])credit=Jf(event.driver);
+    else {levels[event.driver]=[0,0,0,0];gift=je[event.driver].name;}
+  }
+  return {first,prize,bonus,perfect,gift,credit,total:prize+bonus+perfect+credit};
+}
+
+function Kf(event,car) {
+  const top=car.speed/3.6;
+  let speed=0,seconds=0;
+  for(let distance=0;distance<event.meters;seconds+=.05){
+    speed=Math.min(top,speed+.05*(car.acc*(1-.87*(speed/top)**2.4)-.31-.22*(speed/top)**2));
+    distance+=speed*.05;
+  }
+  return Math.ceil((Math.max(seconds*(1.19-.087*event.difficulty),
+    event.meters/(53+6*event.difficulty)+5)+event.passes*.38)*event.timeScale);
+}
+function Wm(event,car) {
+  const race=event.street?_h(-1,car,null,event):vh(event.zone,!!event.meters,car,event.zone,event);
+  const step=race.step, rush=event.format==='rush';
+  let done=false,reason='',notice='',until=0,gate=1,remaining=event.rivals;
+  let limit=event.meters?Kf(event,car):0;
+  if(isTimed(event)){
+    const slack=event.format==='drift'?1.55:event.format==='delivery'?1.22:1;
+    race.splits=race.splits.map(seconds=>seconds*event.timeScale*slack);
+    limit=rush?race.splits[0]:race.splits.at(-1);
+  }
+  race.step=(dt,input)=>{
+    if(done)return;
+    step(dt,input);
+    const state=race.state;
+    if(state.clock<0)return;
+    if(isTimed(event)){
+      if(state.clock>limit)reason='Out of time';
+      else if(event.format==='delivery'&&(state.count||state.reset))reason='Delivery damaged';
+      else if(event.format==='drift'&&state.done&&state.skills.total<event.goalPoints)reason='Drift target missed';
+      else if(rush&&state.gate!==gate&&!state.done){
+        gate=state.gate;
+        const next=race.splits[gate-1];
+        notice='Gate  +'+(next-limit).toFixed(1)+' s';
+        until=state.clock+1.55;
+        limit=next;
+      }
+    }else if(event.meters){
+      if(state.count>event.impacts||state.done)reason='Impact limit exceeded';
+      else if(state.clock>limit)reason='Out of time';
+      else if(state.distance>=event.meters){
+        done=true;
+        if(state.bonus/120<event.passes)reason='Too few close passes';
+      }
+    }else if(race.eliminated)reason='Eliminated';
+    else if(state.done&&state.place!==1)reason=event.finale?event.boss+' won':'Finished P'+state.place;
+    if(event.knock&&state.lap>1&&remaining!==event.rivals-state.lap+1){
+      remaining=event.rivals-state.lap+1;
+      notice='Lap '+state.lap+' · '+(remaining===1?'Final duel':'Knockout');
+      until=state.clock+1.55;
+    }
+    done=done||state.done||!!reason;
+  };
+  race.result=()=>({done,reason,won:done&&!reason});
+  race.status=state=>({left:limit-Math.max(0,state.clock),notice:state.clock<until?notice:'',
+    field:event.knock?1+race.opponents.filter(car=>!car.out).length:event.rivals+1});
+  return race;
+}
+function el(event,car){
+  switch(event.format){
+    case 'traffic':case 'distance':return (event.passes?'Make '+event.passes+' close passes. ':'')+
+      'Finish in '+Kf(event,car)+'s with at most '+event.impacts+' impact'+(event.impacts===1?'':'s')+'.';
+    case 'drift':return 'Bank '+event.goalPoints+' drift points and beat the clock. Straighten out after a clean slide to score.';
+    case 'trial':return 'Beat the clock through every gate. One timer covers the entire route.';
+    case 'delivery':return 'Deliver the loan car on time. Any impact or reset ends the run.';
+    case 'loop':return 'Win two laps on city streets. Follow the blue gates in order.';
+    case 'knockout':return 'Last place drops out each lap. Be the last driver standing.';
+    case 'rush':return 'Race the clock. Every blue gate adds time. Bank seconds for the tight turns.';
+    case 'chase':return 'Catch a rival with a '+event.headStart+' m lead and finish first.';
+    case 'duel':return 'Beat '+event.boss+' in the '+je[event.driver].name+' to '+(event===os.at(-1)?'win the West Coast.':'unlock '+Nr[event.chapter+1][0]+'.');
+    default:return 'Finish first against '+event.rivals+' rivals. '+(event.street?'Hit every blue gate in order.':'Brake early and cut inside on the bends.');
+  }
+}

@@ -4,7 +4,18 @@
 
 **[Play Overdrive](https://lolacio.github.io/overdrive/)**
 
-Take a starter coupe from the coast to Neon City. Build a garage of 36 cars, tune each one and challenge six career bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
+Take a starter coupe from the coast to Neon City. Build a garage of 18 starter cars, tune each one and race 60 events against four West Coast bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
+
+### West Coast career · 1.5
+
+Breakwater, Iron District, High Country and After Hours each have 15 events. Select Qualifying, Contenders or Finals to browse groups of five. Win 3 events to open Contenders, 7 to open Finals and 11 to challenge the boss. Beat the boss to open the next chapter. Win all 15 to collect a car, or half its price if you already own it.
+
+Choose Easy, Normal, Hard or Extreme from Career or Settings. Difficulty changes rival pace, traffic, pursuit leads, clocks and drift targets. Finish a drift cleanly and straighten out before crossing the last gate to bank the points. Delivery runs end on any impact or reset.
+
+- First wins pay the posted reward. Repeat wins pay 75%, rounded to whole credits.
+- Earn a one-time 20% clean bonus for winning without impacts or resets. Get a one-time extra 10% for doing that on Hard or Extreme. Both use the original prize.
+- The garage contains nine Class D and nine Class C cars. The 27 higher-class cars remain in the game files for later chapters. If you had one equipped, your active car switches to the Kora S1. Your credits, paint and upgrades are preserved.
+- Existing saves keep their garage, credits, upgrades, settings, completed equivalent races and access to chapters previously unlocked. Previous career records are backed up inside the same save. Redline and Last Light are retired in this edition. Their old wins do not count toward unrelated events.
 
 ### Play on iPad
 
@@ -28,3 +39,18 @@ The game uses WebGL 2 and gzip decompression in the browser. Start with Performa
 | Open World map, events, reset | M / E / R | D-pad up / A / D-pad down |
 
 This repository contains the playable web build. Third-party notices are in [NOTICE.txt](NOTICE.txt).
+
+### Development
+
+Serve this directory with `python -m http.server 4317 --bind 127.0.0.1` and open `http://127.0.0.1:4317/`. The web build needs HTTP on localhost or HTTPS for offline installation.
+
+The original repository provides a compiled engine. Edit the source modules in `src/` and the integration script `build.mjs`, then run `node build.mjs` (Node 20+). Keep the original `game-1c78724f6bc013.js` as the build input. The build emits a content-versioned script and updates both the HTML and offline cache manifest. Only the active script is loaded and cached.
+
+Run `node tests/roster.cjs`, `node tests/career.cjs` and `node tests/performance.cjs`. For the optional touch and offline integration test, run `python tests/browser.py` with Playwright and Chromium installed. Timings measure CPU work on the test machine, not GPU performance on tablets.
+
+
+### Starter garage
+
+The Kora S1 uses a new high-detail player model and the original lightweight traffic model. Nine new starters use adapted existing platforms with separate player and grid assets. The Nami 16 and Flint 68 suit drifts and acceleration. The Vale ES, Elden 20 and Kiri 4 offer affordable alternatives for delivery runs, circuits and low-grip roads. Try the Rei RS for hairpins, Ridge 6 for pursuits, Torvik T5 for survival and Senka GT for highway speed.
+
+To regenerate the supplied models, run `python tools/kora.py` and `python tools/starters.py` with NumPy, SciPy and Pillow, then `node build.mjs`. Preserve the numbered source models. Model IDs 0–35 remain stable and new starters use IDs 36–44. The offline manifest includes only the active roster and its lightweight models.
