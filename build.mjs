@@ -18,14 +18,15 @@ section('function qm(','function Ry(',read('src/career-ui.js'));
 section('function al(i=Ns)','function Dy(','');
 section('function Uy(){let i=me.state','var qi=','');
 replace('he.career??(he.career={});','migrateCareer(he);');
-replace('At("Version","1.3")','At("Version","1.5")');
-replace('At("Sound",i(', 'At("Career difficulty",i("difficulty",difficulties[he.difficulty]))+At("Sound",i(');
-replace('Graphics changes take effect fully on the next event.', 'Career difficulty adjusts opponents, timers and targets. Clean means no impacts or resets. Perfect requires a clean win on Hard or Extreme. Each bonus pays once. Graphics changes apply on the next event.');
+replace('At("Version","1.3")','At("Version","1.5.1")');
+replace('Graphics changes take effect fully on the next event.', 'Choose difficulty in each mission to adjust rewards, opponents, timers and targets. Clean means no impacts or resets. Perfect requires a clean win on Hard or Extreme. Each bonus pays once. Graphics changes apply on the next event.');
 replace('function dn(i){var e;',`function dn(i){var e;
- if(ir.hidden&&i==="difficulty"&&!me){
-   he.difficulty=(he.difficulty+1)%difficulties.length;
-   configureCareer(he.difficulty); Hi();
-   if($t==="career")al();else rl();
+ if(ir.hidden&&!me&&$t==="career"&&/^difficulty[0-3]$/.test(i)){
+   const scroll=ll.querySelector('.dialog').scrollTop;
+   chooseDifficulty(he,Ns,+i.at(-1));
+   Hi();
+   al();
+   ll.querySelector('.dialog').scrollTop=scroll;
    return;
  }
  if(ir.hidden&&/^stage[012]$/.test(i)&&$t==="career"){

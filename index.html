@@ -170,7 +170,11 @@ h2{font-size:2.2rem}
 .stage-tabs span{opacity:.72;font-variant-numeric:tabular-nums}
 .stage-tabs button.current{color:var(--tint);border-color:currentColor;background:#ffffff12}
 .rounds{grid-template-rows:repeat(5,1fr)}
-.difficulty{margin-left:auto;font-size:1em}
+.tiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.35em;margin-top:auto}
+.tiers .tier{display:grid;gap:.25em;padding:.58em .12em;font-size:.97em;border:1px solid var(--rule);border-radius:.3em}
+.tier span{color:var(--fade);font-size:.92em;font-variant-numeric:tabular-nums}
+.tiers [aria-pressed=true]{background:var(--tint);color:#09131b;border-color:var(--tint)}
+.tiers [aria-pressed=true] span{color:inherit}
 .season .brief p{margin:.42em 0 .8em}
 .season .detail strong{white-space:nowrap}
 .season .sub{line-height:1.4}
@@ -183,10 +187,10 @@ h2{font-size:2.2rem}
 .roundno{font:italic 800 1.52rem C;width:1.3em}
 .brief{background:#0c121c;border:1px solid var(--rule);padding:1.1em 1.34em;border-radius:.4em;display:flex;flex-direction:column}
 .course{background:linear-gradient(#ffffff0a 1px,transparent 1px),linear-gradient(90deg,#ffffff0a 1px,transparent 1px),radial-gradient(ellipse,#233343,#0c121c 80%);background-size:1.56em 1.56em,1.56em 1.56em,cover;display:grid;place-items:center;color:var(--tint);margin-bottom:.6rem}
-.course svg{height:min(10rem,19vh);max-width:100%;filter:drop-shadow(0 0 .55em #71d6ff4a)}
+.course svg{height:min(8.5rem,16vh);max-width:100%;filter:drop-shadow(0 0 .55em #71d6ff4a)}
 .brief .heading{margin-top:.34em;font-size:2.45em}
 .brief p{margin:.42em 0 .8em;min-height:2.9em}
-.detail{margin-top:auto;border-top:1px solid var(--rule);padding-top:.8em}
+.detail{padding-top:.63em}
 .detail strong{font:italic 800 1.4em C;color:var(--lime)}
 .brief .action{font-size:1.43em}
 nav button[data-do=career]{color:var(--lime)}
@@ -200,7 +204,7 @@ nav button[data-do=career]{color:var(--lime)}
 .rounds{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr)}
 .rounds .card:last-child{grid-column:1/-1}
 .dialog:has(.season) h2{font-size:1.9rem}
-.difficulty{padding:.7em;font-size:.84em}
+.tiers .tier{font-size:1.06rem}
 .rounds .card{padding:.69rem;gap:.4rem}
 .rounds .card .heading{font-size:1.12rem}
 .rounds .card>.small{display:none}
@@ -222,7 +226,10 @@ nav button[data-do=career]{color:var(--lime)}
 .season .brief{padding:.7rem 1rem}
 .season .brief p{min-height:0;margin:.4em 0}
 .season .mission{padding:.48em 0}
-.season .course svg{height:12vh}
+.season .course svg{height:10vh}
+.season .tiers .tier{padding:.4em .05em;font-size:1em}
+.season .brief .action{margin-top:.42em}
+.season .detail{padding-top:.35em}
 }
 .shopTabs{display:flex;width:100%;gap:.36em;margin-top:1.04em;grid-column:1/-1}
 .shopTabs button{flex:1;white-space:nowrap;letter-spacing:.08em;background:#181e27;border:1px solid #ffffff30;border-radius:.36em;padding:.95em .16em}
@@ -312,4 +319,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-cc01260407757b.js"></script></body></html>
+</script><script src="game-dbba74fe178ab9.js"></script></body></html>

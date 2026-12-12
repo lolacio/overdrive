@@ -6,13 +6,13 @@
 
 Take a starter coupe from the coast to Neon City. Build a garage of 18 starter cars, tune each one and race 60 events against four West Coast bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
 
-### West Coast career · 1.5
+### West Coast career · 1.5.1
 
 Breakwater, Iron District, High Country and After Hours each have 15 events. Select Qualifying, Contenders or Finals to browse groups of five. Win 3 events to open Contenders, 7 to open Finals and 11 to challenge the boss. Beat the boss to open the next chapter. Win all 15 to collect a car, or half its price if you already own it.
 
-Choose Easy, Normal, Hard or Extreme from Career or Settings. Difficulty changes rival pace, traffic, pursuit leads, clocks and drift targets. Finish a drift cleanly and straighten out before crossing the last gate to bank the points. Delivery runs end on any impact or reset.
+Choose a difficulty for each mission in Career. Easy pays 75%, Normal 100%, Hard 125% and Extreme 150%. Each mission remembers your choice. Difficulty changes rival pace, traffic, pursuit leads, clocks and drift targets. Finish a drift cleanly and straighten out before crossing the last gate to bank the points. Delivery runs end on any impact or reset.
 
-- First wins pay the posted reward. Repeat wins pay 75%, rounded to whole credits.
+- First wins pay the posted reward. Repeat wins pay 75% of the selected difficulty’s payout, rounded to whole credits. Changing difficulty preserves the win and any earned bonuses.
 - Earn a one-time 20% clean bonus for winning without impacts or resets. Get a one-time extra 10% for doing that on Hard or Extreme. Both use the original prize.
 - The garage contains nine Class D and nine Class C cars. The 27 higher-class cars remain in the game files for later chapters. If you had one equipped, your active car switches to the Kora S1. Your credits, paint and upgrades are preserved.
 - Existing saves keep their garage, credits, upgrades, settings, completed equivalent races and access to chapters previously unlocked. Previous career records are backed up inside the same save. Redline and Last Light are retired in this edition. Their old wins do not count toward unrelated events.

@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {engine,filename}=require('./engine.cjs');
 const game=engine();
-const {os,Ds,je,bh,Wm,Fr,qo,Gm,Qf,migrateCareer,configureCareer,isTimed}=game;
+const {os,Ds,je,bh,Wm,Fr,qo,Gm,Qf,migrateCareer,configureMission,chooseDifficulty,isTimed}=game;
 const sw=fs.readFileSync('sw.js','utf8');
 assert(sw.includes(filename)&&sw.includes('version="'+filename.slice(5,-3)+'"'));
 assert.deepEqual(Ds.map(ch=>ch.length),[15,15,15,15]);
@@ -57,15 +57,33 @@ const record={};
 assert.equal(Gm(os[0],record,clean,false,levels).total,0);
 assert.equal(Gm(os[0],record,clean,true,levels).total,1200);
 assert.equal(Qf(os[0],record),750);
-configureCareer(2);
-assert.equal(Gm(os[0],record,{...clean,count:1},true,levels).total,750);
-assert.equal(Gm(os[0],record,clean,true,levels).total,850);
-assert.equal(Gm(os[0],record,clean,true,levels).total,750);
+chooseDifficulty(saved,os[0],2);
+assert.equal(os[1].level,1);
+assert.equal(Gm(os[0],record,{...clean,count:1},true,levels).total,938);
+assert.equal(Gm(os[0],record,clean,true,levels).total,1063);
+assert.equal(Gm(os[0],record,clean,true,levels).total,938);
+const prevSave={difficulty:3,westCoastVersion:1,career:{}};
+migrateCareer(prevSave);
+assert(os.every(e=>e.level===3));
+chooseDifficulty(prevSave,os[0],0);
+chooseDifficulty(prevSave,os[1],1);
+migrateCareer(JSON.parse(JSON.stringify(prevSave)));
+assert.deepEqual(os.slice(0,3).map(e=>e.level),[0,1,3]);
+const sweepScores={};
+for(const [level,pay] of [750,1000,1250,1500].entries()){
+  chooseDifficulty(prevSave,os[0],level);
+  assert.equal(Qf(os[0],{}),pay);
+  const win=Gm(os[0],sweepScores,{...clean,count:1},true,levels);
+  assert.equal(win.total,level===0?pay:Math.round(pay*.75));
+  assert.equal(win.first,level===0);
+}
+assert.equal(sweepScores[0].level,3);
 const idle={turn:0,gas:0,brake:0,hand:false,nitro:false};
 const previousTimes=new Map();
 for(let level=0;level<4;level++){
-  configureCareer(level);
+  os.forEach(e=>configureMission(e,level));
   for(const event of os){
+    assert.equal(event.reward,Math.round(event.baseReward*[.75,1,1.25,1.5][level]));
     const car=bh(event,profile);
     const race=Wm(event,car);
     assert(event.length>0&&Number.isFinite(event.length));
@@ -96,7 +114,7 @@ for(let level=0;level<4;level++){
     }
   }
 }
-configureCareer(1);
+os.forEach(e=>configureMission(e,1));
 function finish(event,score=0,hits=0){
   const race=Wm(event,bh(event,profile));
   Object.assign(race.state,{clock:1,count:hits,done:true});

@@ -13,6 +13,9 @@ function qm(save,event,{btn,nf,km,time}) {
     const won=Ds[index].filter(item=>scores[item.id]?.win).length;
     return btn('chapter'+index,`<div class="small">Ch. ${Xm(index+1)} &nbsp; ${Mh(scores,index)?won+' / 15':'Locked'}</div><div class="heading">${name}</div>`,index===chapter?'active':'');
   }).join('');
+  const choices=difficulties.map((name,index)=>btn('difficulty'+index,
+    name+' <span>'+rewardPercent[index]+'%</span>','tier',
+    'aria-pressed="'+(event.level===index)+'" aria-label="'+name+', '+rewardPercent[index]+'% reward"')).join('');
   const rounds=Ds[chapter].slice(page*5,page*5+5).map(item=>{
     const result=scores[item.id];
     const label=result?.perfect?'Perfect':result?.clean?'Clean':result?.win?'Won':qo(scores,item)?nf(item.reward)+' CR':'Locked';
@@ -30,8 +33,9 @@ function qm(save,event,{btn,nf,km,time}) {
         <div class="course">${Ey(event)}</div>
         <div class="split"><span class="small">${course}</span><b>${km(event.length)}</b></div>
         <div class="heading">${event.name}</div><p>${el(event,car)}</p>
+        <div class="tiers" role="group" aria-label="Mission difficulty">${choices}</div>
         <div class="split detail"><span>${event.loan!=null?'Loan car':'Equipped'} · ${car.name}</span>
-          <strong>${record?.win?'Replay · ':''}${nf(Qf(event,scores))} CR</strong></div>
+          <strong>${record?.win?'Replay 75% · ':''}${nf(Qf(event,scores))} CR</strong></div>
         <div class="sub">${record?.best?'Best '+time(record.best)+' · ':''}${record?.clean?'Clean ✓':'Clean +20%'} · ${record?.perfect?'Perfect ✓':'Perfect +10% on Hard or Extreme'}</div>
         ${btn('careerStart',unlocked?(record?.win?'Race again':'Start event')+' <span>→</span>':status,'action',unlocked?'':'disabled')}
       </section>
@@ -41,7 +45,6 @@ function al(event=Ns) {
   Ns=event;
   const heading=Fs[os.at(-1).id]?.win?'West Coast champion':'West Coast / Career';
   ci(heading,qm(he,event,{btn:ke,nf:qi,km:Dn,time:Xi}),'career');
-  ll.querySelector('h2').insertAdjacentHTML('afterend',ke('difficulty','Difficulty · '+difficulties[he.difficulty]+' ›','switch difficulty'));
 }
 function Uy(){
   const state=me.state, {won,reason}=me.result();
@@ -59,7 +62,7 @@ function Uy(){
     Je.format==='drift'?At('Drift points',state.skills.total+' / '+Je.goalPoints):
     isTimed(Je)?At('Gates cleared',(state.gate-1)+' / '+(Je.street.gates.length-1)):
     At('Position','P'+state.place+' / '+(Je.rivals+1));
-  ci(title,'<p>'+Je.name+' · '+me.car.name+' · '+difficulties[Je.level]+'</p>'+summary+
+  ci(title,'<p>'+Je.name+' · '+me.car.name+' · '+difficulties[Je.level]+' · '+rewardPercent[Je.level]+'%</p>'+summary+
     At('Time',Xi(state.clock))+At('Impacts / Resets',state.count+' / '+(state.reset||0))+
     At(first?'Win reward':won?'Replay · 75%':'Credits earned',ls(prize))+
     (bonus?At('Clean bonus',ls(bonus)):'')+(perfect?At('Perfect bonus',ls(perfect)):'')+

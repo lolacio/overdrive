@@ -26,22 +26,34 @@ def check(page):
 
     page.wait_for_selector('#loader', state='hidden')
     click('career')
-    click('difficulty')
-    assert save()['difficulty'] == 2
+    def prize():
+        return page.locator('.brief .detail strong').inner_text()
+    for level, expected in [(0,'750 CR'),(3,'1,500 CR'),(2,'1,250 CR')]:
+        click('difficulty'+str(level))
+        assert prize()==expected,prize()
+    click('entry1')
+    assert page.locator('[data-do="difficulty1"]').get_attribute('aria-pressed')=='true'
+    click('difficulty0')
+    click('entry0')
+    assert prize()=='1,250 CR'
+    assert save()['missionDifficulty'][:3]==[2,0,1]
     click('chapter3')
     click('stage2')
     click('entry59')
     assert page.locator('[data-do="careerStart"]').is_disabled()
     for width, height in [(1280,720),(1024,768),(390,844),(844,390)]:
         page.set_viewport_size(dict(width=width, height=height))
-        assert page.locator('.dialog').evaluate('(d)=>d.scrollWidth===d.clientWidth && d.scrollHeight===d.clientHeight')
+        sizes=page.locator('.dialog').evaluate('(d)=>[d.scrollWidth,d.clientWidth,d.scrollHeight,d.clientHeight]')
+        assert sizes[0]==sizes[1] and sizes[2]==sizes[3],(width,height,sizes)
     page.wait_for_function("document.getElementById('offline').textContent.toLowerCase().includes('offline ready')")
     legacy = dict(money=16000000,career={0:dict(win=True),5:dict(win=True),35:dict(win=True)},levels={0:[1,1,1,0],35:[2,1,2,1]},id=35)
     page.evaluate("s=>localStorage.setItem('overdrive-1',s)",json.dumps(legacy))
     page.reload()
     page.wait_for_selector('#loader', state='hidden')
     click('career')
-    click('difficulty')
+    click('chapter0')
+    click('entry4')
+    click('difficulty2')
     assert save()['career']['14']['win'] and '35' not in save()['career']
     assert save()['levels']['0'] == [1,1,1,0]
     click('close')
@@ -64,6 +76,7 @@ def check(page):
     assert page.locator('.rounds .selected').get_attribute('data-do')=='entry14'
     page.keyboard.press('ArrowDown')
     click('entry4')
+    assert page.locator('[data-do="difficulty2"]').get_attribute('aria-pressed')=='true'
     click('careerStart')
     page.wait_for_selector('#speed',timeout=90000)
     assert 'DRIFT 0 / 56' in page.locator('#hud').inner_text().upper()

@@ -99,25 +99,36 @@ const os=Ds.flat();
 function isTimed(event) {
   return ['rush','drift','delivery','trial'].includes(event.format);
 }
-function configureCareer(level) {
-  Ds.forEach((events,chapter)=>{
-    const [title,boss,driver,low,high,prize,tint]=Nr[chapter];
-    events.forEach((event,slot)=>{
-      const finale=event.format==='duel', knock=event.format==='knockout';
-      const rivals=event.meters||isTimed(event)?0:finale||event.format==='chase'?1:event.street||knock?3:5;
-      const length=event.meters||event.street?.length||Ls(event.zone,false,event.reverse).len*event.laps;
-      Object.assign(event,{
-        id:chapter*chapterSize+slot,chapter,slot,title,boss,driver,tint,finale,knock,rivals,length,
-        reward:finale?prize:Math.round((low+(high-low)*slot/13)/50)*50,
-        level,difficulty:chapter*.2+(finale?.085:0)+[-.55,0,.32,.55][level],
-        timeScale:[1.25,1,.94,.89][level],
-        goalPoints:Math.round((event.goal||0)*[.65,1,1.25,1.5][level]),
-        headStart:event.format==='chase'?Math.round((40+chapter*8)*[.65,1,1.25,1.5][level]):0
-      });
-    });
+const rewardPercent = [75,100,125,150];
+function configureMission(event,level) {
+  const {chapter,finale,baseReward}=event;
+  const scale=[.65,1,1.25,1.5][level];
+  Object.assign(event,{
+    level,reward:Math.round(baseReward*rewardPercent[level]/100),
+    difficulty:chapter*.2+(finale?.085:0)+[-.55,0,.32,.55][level],
+    timeScale:[1.25,1,.94,.89][level],
+    goalPoints:Math.round((event.goal||0)*scale),
+    headStart:event.format==='chase'?Math.round((40+chapter*8)*scale):0
   });
 }
-configureCareer(1);
+Ds.forEach((events,chapter)=>{
+  const [title,boss,driver,low,high,prize,tint]=Nr[chapter];
+  events.forEach((event,slot)=>{
+    const finale=event.format==='duel', knock=event.format==='knockout';
+    const rivals=event.meters||isTimed(event)?0:finale||event.format==='chase'?1:event.street||knock?3:5;
+    const length=event.meters||event.street?.length||Ls(event.zone,false,event.reverse).len*event.laps;
+    Object.assign(event,{
+      id:chapter*chapterSize+slot,chapter,slot,title,boss,driver,tint,finale,knock,rivals,length,
+      baseReward:finale?prize:Math.round((low+(high-low)*slot/13)/50)*50
+    });
+    configureMission(event,1);
+  });
+});
+function chooseDifficulty(save,event,level) {
+  if(!Number.isInteger(level)||!difficulties[level])return;
+  save.missionDifficulty[event.id]=level;
+  configureMission(event,level);
+}
 function migrateCareer(save) {
   if (save.westCoastVersion!==1) {
     const old=save.career||{};
@@ -134,8 +145,16 @@ function migrateCareer(save) {
       if(old[chapter*6+5]?.win)save.career.openThrough=chapter+1;
     save.westCoastVersion=1;
   }
-  if(!difficulties[save.difficulty])save.difficulty=1;
-  configureCareer(save.difficulty);
+  // Keep earlier players' preference, independently of their highest winning tier.
+  const previous=save.missionDifficulty;
+  const fallback=Number.isInteger(save.difficulty)&&difficulties[save.difficulty]?save.difficulty:1;
+  save.missionDifficulty=os.map(event=>{
+    const selected=previous?.[event.id];
+    const level=Number.isInteger(selected)&&difficulties[selected]?selected:fallback;
+    configureMission(event,level);
+    return level;
+  });
+  delete save.difficulty;
 }
 const Xo=(scores,c)=>Ds[c].slice(0,-1).filter(event=>scores[event.id]?.win).length;
 const Mh=(scores,c)=>c<=(scores.openThrough||0)||!!scores[c*chapterSize-1]?.win;
