@@ -6,7 +6,7 @@ The player wants the most realistic graphics practical on an M4 iPad in Safari, 
 
 1. Select Settings → Graphics → Ultra before entering Open Worlds. Recheck Emerald Hills at speed from town into the hills. Watch the treeline, oncoming traffic, shoulders, shadows and building transitions. Verify town lighting at night, ice and snow in Black Ice, water and palms on Paradise Island, and streets in Red Canyon. Test repeated map changes and offline starts.
 2. Measure sustained frame times and memory on a real M4 iPad. This machine has only software WebGL for browser tests. Check thermal throttling and WebGL context loss after several minutes. Capture matched views before further changes. Avoid lowering player-car quality. Profile shadow passes, foliage overdraw and terrain sampling first.
-3. The next visual priorities are softer building and road transitions, richer shopfronts, better contact shading and more natural vegetation variation. Buildings still switch discretely between two meshes, terrain changes resolution at 785 m, and the reflection probe is captured once at entry. The original West Coast and campaign renderer remains separate. No career or economy changes in this release.
+3. The next visual priorities are softer building and road transitions, richer shopfronts, better contact shading and more natural vegetation variation. Distances live in graphicsTiers. Buildings switch meshes at 620 to 1100 m and terrain at 900 to 1500 m, where the change is under a few pixels. Traffic has three levels of detail and expeditionView skips objects behind the camera. The reflection probe is captured once at entry. The original West Coast and campaign renderer remains separate. No career or economy changes in this release.
 
 ## Code and assets
 

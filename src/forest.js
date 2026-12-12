@@ -253,10 +253,10 @@ function expeditionGrass(scene,drive,open){
     ctx.quadraticCurveTo(x,y+12,tip,y);ctx.lineTo(x+2,128);ctx.fill();
   }
   const map=new _s(canvas);map.colorSpace=en;
-  const mat=new Kt({map,alphaTest:.34,side:Ut});
+  const mat=lt(0xffffff,0,.95,{map,alphaTest:.34,side:Ut});
   const eye={value:[0,0]};
   mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{eye,extent:{value:profile.grass},time:drive.time,night:drive.light});
+    Object.assign(s.uniforms,{eye,extent:{value:profile.grass},time:drive.time});
     s.vertexShader='uniform vec2 eye;uniform float time,extent;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec2 root=instanceMatrix[3].xz;
@@ -264,14 +264,15 @@ function expeditionGrass(scene,drive,open){
       transformed.y*=fade;
       transformed.x+=transformed.y*.23*sin(root.x+root.y*.37+time*2.);
     `);
-    s.fragmentShader='uniform float night;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      diffuseColor.rgb*=mix(vec3(.94,.96,.9),vec3(.105,.16,.28),night);
+    // Light every blade like the turf it stands on.
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
     `);
   };
   const card=new mn(1,.5);card.translate(0,.206,0);
   const span=16,r=Math.ceil(profile.grass/span),n=2*r+1,density=60;
-  const grass=new on(card,mat,n*n*density);grass.frustumCulled=false;scene.add(grass);
+  const grass=new on(card,mat,n*n*density);grass.frustumCulled=false;grass.receiveShadow=true;scene.add(grass);
   const m=new Ze(),scale=Wt(0,0,0),cells=[];
   let px,pz;
   return (x,z)=>{

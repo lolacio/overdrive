@@ -88,7 +88,7 @@ function canyonGround(scene,w,shade,drive){
   }
   return (x,z)=>{
     for(const tile of tiles){
-      const index=(tile.x-x)**2+(tile.z-z)**2<785**2?high:low;
+      const index=(tile.x-x)**2+(tile.z-z)**2<(drive.profile?.ground||1200)**2?high:low;
       if(tile.g.index!==index)tile.g.setIndex(index);
     }
   };
@@ -443,8 +443,11 @@ function canyonScene(drive,model){
   sun.castShadow=he.quality>0;
   const shadowSize=drive.profile?.shadow||2048;
   sun.shadow.mapSize.set(shadowSize,shadowSize);
-  Object.assign(sun.shadow.camera,{left:-56,right:56,top:56,bottom:-56,near:.1,far:285});
-  sun.shadow.normalBias=.035;sun.shadow.bias=-.00014;
+  // Cover the road ahead. Shadows used to start 56 m in front of the car.
+  const spread=105,lead=62,sunDir=Wt(-64,72,-112).normalize();
+  const sunRight=Wt(sunDir.z,0,-sunDir.x).normalize(),sunUp=sunDir.clone().cross(sunRight),focus=Wt(0,0,0);
+  Object.assign(sun.shadow.camera,{left:-spread,right:spread,top:spread,bottom:-spread,near:.1,far:540});
+  sun.shadow.normalBias=.06;sun.shadow.bias=-.00009;
   const fill=new br(0xc8e1ff,region?0xa59684:0xeeb394,1.34);
   scene.add(sun,sun.target,fill);
   if(region)frontierHorizon(scene,w,drive);
@@ -452,8 +455,13 @@ function canyonScene(drive,model){
   const cull=canyonScenery(scene,drive),s=drive.state;
   sky.position.set(s.x,s.y,s.z);
   cull(s.x,s.z);
-  const env=Wf(li,scene,Wt(s.x,s.y+2,s.z),he.quality===2?256:128);
+  // Filter the probe here. The renderer never frees the copy it makes itself.
+  const probe=Wf(li,scene,Wt(s.x,s.y+2,s.z),he.quality===2?256:128),filter=new Po(li);
+  const env=filter.fromCubemap(probe.texture);
+  scene.environment=env.texture;
+  filter.dispose();probe.dispose();
   scene.environmentIntensity=.59;
+  if(sun.castShadow)softShadowEdge(scene);
   scene.add(model.root);
   const axle=model.wheels.map(w=>w.position.y);
   let fitted;
@@ -503,7 +511,16 @@ function canyonScene(drive,model){
     Wn.lookAt(s.x+fx*look,s.y+(hood?.87:.75)+pe(Math.tan(s.pitch),-.38,.38)*look*.77,s.z+fz*look);
     Wn.fov=60+as.fov;Wn.updateProjectionMatrix();
     sky.position.copy(Wn.position);
-    sun.position.set(s.x-64,s.y+72,s.z-112);sun.target.position.set(s.x,s.y,s.z);
+    focus.set(s.x+Math.sin(heading)*lead,0,s.z-Math.cos(heading)*lead);
+    focus.y=(s.y+world.sample(focus.x,focus.z))/2;
+    // Move the shadow map in whole texels so edges don't crawl at speed.
+    const texel=2*spread/shadowSize;
+    for(const axis of [sunRight,sunUp]){
+      const at=axis.dot(focus);
+      focus.addScaledVector(axis,Math.round(at/texel)*texel-at);
+    }
+    sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(sunDir,270);
+    Wn.updateMatrixWorld();drive.live=true;
     cull(s.x,s.z);
     trail(s,dt,model.root,false,0,0,as.kick);
     sg(scene,Wn,0,s.v,he.quality,0,nr);

@@ -163,22 +163,27 @@ function frontierScenery(scene,drive,kit){
         mesh.castShadow=shadow;mesh.receiveShadow=shadow;mesh.frustumCulled=false;
         scene.add(mesh);return mesh;
       };
-      return {...k,close:make(k.high,true),far:make(k.low,false)};
+      return {...k,close:make(k.high,true),mid:make(k.high,false),far:make(k.low,false)};
     });
-    let lastX=Infinity,lastZ=Infinity;
+    let lastX=Infinity,lastZ=Infinity,lastYaw=Infinity,live;
+    const gaze=Wt(0,0,0);
     return (x,z)=>{
       drawForest(x,z);drawGrass(x,z);
-      if((x-lastX)**2+(z-lastZ)**2<11**2)return;
-      lastX=x;lastZ=z;
-      for(const {items,range,close,far} of sets){
-        close.count=far.count=0;
+      if(drive.live)Wn.getWorldDirection(gaze);
+      const yaw=Math.atan2(gaze.x,gaze.z),turn=Math.abs(Math.atan2(sin(yaw-lastYaw),cos(yaw-lastYaw)));
+      if((x-lastX)**2+(z-lastZ)**2<11**2&&turn<.09&&live===drive.live)return;
+      lastX=x;lastZ=z;lastYaw=yaw;live=drive.live;
+      const seen=expeditionView(drive,210,45);
+      for(const {items,range,close,mid,far} of sets){
+        close.count=mid.count=far.count=0;
+        const detail=min(profile.building,range*profile.building/255);
         for(const p of items){
           const d=(x-p.x)**2+(z-p.z)**2;
-          if(d>profile.reach**2)continue;
-          const mesh=d<(range*profile.building/255)**2?close:far;
+          if(d>profile.reach**2||!seen(p.x,p.z,d))continue;
+          const mesh=d>detail**2?far:d>210**2?mid:close;
           mesh.setMatrixAt(mesh.count++,p.m);
         }
-        for(const mesh of [close,far]){
+        for(const mesh of [close,mid,far]){
           mesh.visible=!!mesh.count;mesh.instanceMatrix.needsUpdate=true;
         }
       }

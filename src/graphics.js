@@ -2,10 +2,46 @@
 // Load them only when entering an expedition. The player model stays separate.
 const expeditionModels=[36,37,38,42];
 const graphicsTiers=[
-  {tree:68,building:174,reach:2400,car:52,traffic:480,grass:38,aniso:2,shadow:0},
-  {tree:117,building:270,reach:3350,car:85,traffic:680,grass:69,aniso:4,shadow:2048},
-  {tree:174,building:370,reach:5100,car:132,traffic:940,grass:104,aniso:8,shadow:3072}
+  {tree:100,building:620,reach:9000,car:52,mid:150,traffic:1800,grass:80,ground:900,aniso:2,shadow:0},
+  {tree:140,building:850,reach:9000,car:85,mid:230,traffic:1800,grass:115,ground:1200,aniso:4,shadow:2048},
+  {tree:185,building:1100,reach:9000,car:132,mid:320,traffic:1800,grass:150,ground:1500,aniso:8,shadow:3072}
 ];
+// Distances reach past the point where an object is a pixel or two wide, so
+// nothing appears in view. Skipping what is behind the camera pays for it.
+// Keep nearby objects in every direction, because their shadows can be seen.
+function expeditionView(drive,keep,margin){
+  // Draw everything until the first frame, including into the reflection probe.
+  if(!drive.live)return ()=>true;
+  const dir=Wt(0,0,0);
+  Wn.getWorldDirection(dir);
+  const len=Math.hypot(dir.x,dir.z)||1,fx=dir.x/len,fz=dir.z/len;
+  const ox=Wn.position.x,oz=Wn.position.z,wide=Math.tan(Wn.fov*Math.PI/360)*Wn.aspect*1.25;
+  return (x,z,d)=>{
+    if(d<keep*keep)return true;
+    const u=x-ox,v=z-oz,front=u*fx+v*fz;
+    return front>-margin&&Math.abs(u*fz-v*fx)<Math.max(0,front)*wide+margin;
+  };
+}
+// Ease dynamic shadows out before the edge of their map.
+function softShadowEdge(scene){
+  const seen=new Set();
+  scene.traverse(obj=>{
+    const mat=obj.material;
+    if(!obj.receiveShadow||!mat?.isMeshStandardMaterial||seen.has(mat))return;
+    seen.add(mat);
+    const compile=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+    mat.customProgramCacheKey=()=>key+'-soft-edge';
+    mat.onBeforeCompile=(shader,renderer)=>{
+      compile.call(mat,shader,renderer);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',
+        rt.shadowmap_pars_fragment.replace('shadowCoord.z += shadowBias;',`
+          vec2 border=abs(shadowCoord.xy-.5);
+          shadowIntensity*=1.-smoothstep(.36,.498,max(border.x,border.y));
+          shadowCoord.z+=shadowBias;`));
+    };
+    mat.needsUpdate=true;
+  });
+}
 async function prepareExpedition(drive,quality){
   const w=drive.world,files=['tar','normal','rough','trail','rock','wall'];
   if(w.region)files.push('bark',w.ice?'snow':'grass');
@@ -26,8 +62,9 @@ async function prepareExpedition(drive,quality){
 }
 const trafficPaint=[0xdbb779,0xdbdfe8,0x2f4151,0x4489b8,0xb12a22,0xb3b5be,0x19191f,0x2d6153,0x912820,0x303963,0xc16523,0x767986];
 
-// Pack the generator's material groups once per body style. A second pass
-// welds vertices on a coarse grid for distant cars, preserving each finish.
+// Pack the generator's material groups once per body style. Further passes
+// weld vertices on a coarse grid for distant cars, preserving each finish.
+// compact is the number of grid cells per metre, or 0 for full detail.
 // Wheel vertices keep their hub coordinates so one draw can animate every car.
 function fleetGeometry(model,compact){
   const pts=[],norm=[],color=[],metal=[],wheel=[],indices=[];
@@ -43,7 +80,7 @@ function fleetGeometry(model,compact){
     const smooth=glass||paint;
     for(let i=0;i<attr.position.count;i++){
       vertex.fromBufferAttribute(attr.position,i).applyMatrix4(mesh.matrixWorld);
-      const cell=compact?Math.round(vertex.x*10)+64*Math.round(vertex.y*10)+4096*Math.round(vertex.z*10):i;
+      const cell=compact?Math.round(vertex.x*compact)+64*Math.round(vertex.y*compact)+4096*Math.round(vertex.z*compact):i;
       if(compact&&seen.has(cell)){map.push(seen.get(cell));continue}
       const index=pts.length/3;
       if(compact)seen.set(cell,index);
@@ -91,7 +128,7 @@ function expeditionFleet(scene,drive){
           if(finishV.x==2.)totalEmissiveRadiance=vec3(1.9,.009,.008)*(1.+stopV*3.);
           if(finishV.x==3.)totalEmissiveRadiance=vec3(.93,1.,1.09)*(.87+twilight*4.);`);
     };
-    return [false,true].map(compact=>{
+    return [0,10,2.6].map(compact=>{
       const geo=fleetGeometry(body,compact);
       geo.setAttribute('motion',new Bi(new Float32Array(cars.length*2),2));
       const mesh=new on(geo,material,cars.length);
@@ -110,13 +147,14 @@ function expeditionFleet(scene,drive){
   let clock=0;
   return (x,z)=>{
     const now=drive.state.clock,dt=Math.min(.2,now-clock);clock=now;
-    for(const pair of fleet)for(const mesh of pair)mesh.count=0;
+    for(const set of fleet)for(const mesh of set)mesh.count=0;
     shadows.count=0;
+    const seen=expeditionView(drive,60,12);
     for(const c of cars){
       const d=(c.x-x)**2+(c.z-z)**2;
-      if(d>profile.traffic**2)continue;
-      const far=d>profile.car**2;
-      const id=c.paint%fleet.length,mesh=fleet[id][+far],slot=mesh.count++;
+      if(d>profile.traffic**2||!seen(c.x,c.z,d))continue;
+      const level=d>profile.mid**2?2:d>profile.car**2?1:0;
+      const id=c.paint%fleet.length,mesh=fleet[id][level],slot=mesh.count++;
       const r=Math.cos(c.h),t=Math.sin(c.h),y=c.y??w.sample(c.x,c.z);
       const slope=(a,b)=>c.y!=null?0:Math.atan((w.sample(c.x+a,c.z+b)-w.sample(c.x-a,c.z-b))*.5);
       anchor.position.set(c.x,y+.021,c.z);
@@ -124,7 +162,7 @@ function expeditionFleet(scene,drive){
       mesh.setMatrixAt(slot,anchor.matrix);mesh.setColorAt(slot,paint[c.paint%paint.length]);
       c.spin=((c.spin||0)-(c.hold?0:c.v||0)*dt/je[expeditionModels[id]].z[9])%zn;
       mesh.geometry.attributes.motion.setXY(slot,c.spin,c.hold?1:0);
-      if(d<220**2)shadows.setMatrixAt(shadows.count++,matrix.multiplyMatrices(anchor.matrix,contact.matrix));
+      if(d<450**2)shadows.setMatrixAt(shadows.count++,matrix.multiplyMatrices(anchor.matrix,contact.matrix));
     }
     shadows.instanceMatrix.needsUpdate=true;
     for(const group of fleet)for(const mesh of group){

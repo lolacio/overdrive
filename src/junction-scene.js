@@ -336,7 +336,7 @@ function dustMoving(scene,drive){
     fleet(x,z);
     const s=drive.state;
     cards.forEach((m,i)=>{
-      m.visible=!(Math.floor(s.cards/2**i)%2)&&(m.position.x-x)**2+(m.position.z-z)**2<115**2;
+      m.visible=!(Math.floor(s.cards/2**i)%2)&&(m.position.x-x)**2+(m.position.z-z)**2<500**2;
       if(m.visible)m.rotation.y=s.clock*1.65;
     });
     gate.visible=!!s.trial;
