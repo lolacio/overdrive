@@ -33,6 +33,7 @@ function canyonGround(scene,w,shade){
       tar=mix(tar,vec3(.94,.54,.066),yellow*fade);
       tar=mix(tar,vec3(.85,.80,.665),white*fade*smoothstep(4.1,5.1,trail));
       diffuseColor.rgb=mix(tar,dirt,smoothstep(6.68,6.91,road+.13*grit));
+      ${dustPaint()}
       diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.48,.60),biome.z);
     `);
   };
@@ -168,7 +169,7 @@ function canyonScenery(scene,drive){
     const r=(1450+jitter+width*1.57)/Math.max(Math.abs(Math.sin(a)),Math.abs(Math.cos(a)));
     mesa(Math.sin(a)*r,Math.cos(a)*r,width,112+rand()*245,true);
   }
-  const safe=(x,z,r)=>w.paths.every(path=>path.every(p=>(p.x-x)**2+(p.z-z)**2>(r+13)**2));
+  const safe=(x,z,r)=>dustDistance(x,z)>r+28&&!dustTown(x,z)&&w.paths.every(path=>path.every(p=>(p.x-x)**2+(p.z-z)**2>(r+13)**2));
   for(const [x,z,r,h] of [[-730,680,37,77],[-575,545,78,135],[-967,560,74,161],[-1070,364,65,111],[-1192,-493,52,87],[708,-936,80,162],[957,419,75,99],[455,666,49,106],[-70,-125,91,124],[566,-641,55,133],[-511,-791,101,144],[-383,715,56,133]]){
     if(safe(x,z,r*1.3))mesa(x,z,r,h);
   }
@@ -211,7 +212,7 @@ function canyonScenery(scene,drive){
   // Desert scrub, agave, cacti and angular talus. No plants in driving lanes.
   function scatter(x,z,near){
     const road=offset(x,z,0),trail=offset(x,z,2);
-    if(road<10||trail<6||Math.hypot(x+420,z-1060)<65)return;
+    if(dustTown(x,z)||dustDistance(x,z)<12||road<10||trail<6||Math.hypot(x+420,z-1060)<65)return;
     at(x,z);
     const y=sample(x,z),choice=rand(),k=.5+rand()*1.13;
     if(choice<.10&&w.dune(x,z)<.6){
@@ -263,14 +264,14 @@ function canyonScenery(scene,drive){
         scatter(p.x+sx*r,p.z+sz*r,true);
         if(j%(id?12:6))continue;
         const x=p.x+sign*sx*(id?5.8:8),z=p.z+sign*sz*(id?5.8:8),y=sample(x,z);
-        if(offset(x,z,0)<7.5||offset(x,z,2)<5.3)continue;
+        if(dustTown(x,z)||dustDistance(x,z)<9||offset(x,z,0)<7.5||offset(x,z,2)<5.3)continue;
         at(x,z);
         box(x,y-.2,z,.135,1.13,.135,id?0x613b25:0xf5e3ba);
         box(x,y+.69,z,.154,.15,.154,id?0xffae27:0x291f1e);
       }
       if(id||j%10)continue;
       const x=p.x-13*sx,z=p.z-13*sz,y=sample(x,z);
-      if(offset(x,z,2)<6.2)continue;
+      if(dustDistance(x,z)<10||offset(x,z,2)<6.2)continue;
       at(x,z);
       box(x,y-.36,z,.21,8.1,.21,0x55362a);
       box(x,y+7.2,z,3.3,.17,.19,0x513830);
@@ -301,13 +302,13 @@ function canyonScenery(scene,drive){
     for(const k of [-.32,.32])box(x+k*width*Math.cos(angle),y-1,z+k*width*Math.sin(angle),.14,height+1,.14,0x665045);
     box(x,y+height-.16,z-.13,.3,.3,.3,0x352c24);
   }
-  for(const stop of w.stops){
-    const a=ahead(stop,stop===w.stops[0]?88:45);
+  for(const stop of w.stops.slice(1)){
+    const a=ahead(stop,45);
     const r=stop.road?9:11.5;
     sign(stop.name,a.x+r*Math.cos(a.h),a.z+r*Math.sin(a.h),a.h,3.2,6.4);
   }
   // Painted fuel canopy and a row of pumps on the right of the starting grid.
-  const camp=w.stops[0];
+  const camp=w.paths[0][0];
   const right=(p,r,d)=>[p.x+Math.cos(p.h)*r+Math.sin(p.h)*d,p.z+Math.sin(p.h)*r-Math.cos(p.h)*d];
   const {x:fx,z:fz}=w.station,fy=sample(fx,fz);
   at(fx,fz);
@@ -355,6 +356,7 @@ function canyonScenery(scene,drive){
       }
     }
   }
+  dustDistrict(scene,drive,{at,box,face,beam,shadow});
   const near=[];
   for(const b of chunks.values()){
     const g=new bt();
@@ -365,13 +367,22 @@ function canyonScenery(scene,drive){
     mesh.castShadow=mesh.receiveShadow=true;
     if(!b.far)near.push({mesh,x:b.x,z:b.z});
   }
+  const templates=[];
+  for(const paint of [0xe4b84f,0xefefed,0x30424f,0x4e8da5,0xb7312a,0xbabdc3,0x232731,0x376854,0x8d3d2e,0x333e77,0xfc8e43,0x6d767b]){
+    batch={p:[],c:[],indices:[]};
+    dustVehicle({face,beam,box},0,0,0,paint,templates.length%3);
+    templates.push(batch);
+  }
+  const moving=dustMoving(scene,drive,templates,lt(0xffffff,.24,.42,{vertexColors:true,side:Ut}));
   canyonGround(scene,w,shade);
   return (x,z)=>{
+    moving(x,z);
     for(const part of near)part.mesh.visible=(x-part.x)**2+(z-part.z)**2<840**2;
   };
 }
 
 function canyonScene(drive,model){
+  drive.state.cards=he.dustCards||0;
   const scene=new vs(),sky=_y(scene,{sky:0x3885bf,haze:0xffd5a0,sun:0xffe1a8,dir:[-.48,.44,-.76]},true);
   scene.background=new we(0xffd1a1);
   scene.fog=new _a(0xffd1a1,.00096);
@@ -387,12 +398,8 @@ function canyonScene(drive,model){
   const env=Wf(li,scene,Wt(s.x,s.y+2,s.z),128);
   scene.environmentIntensity=.59;
   scene.add(model.root);
-  if(drive.kit){
-    for(const wheel of model.wheels){
-      wheel.scale.set(1.105,1.09,1.09);
-      wheel.position.y*=1.09;
-    }
-  }
+  const axle=model.wheels.map(w=>w.position.y);
+  let fitted;
   const trail=Ym(scene,model,drive.car,he.id);
   let heading=s.h;
   return {scene,render(dt){
@@ -400,6 +407,14 @@ function canyonScene(drive,model){
     const speed=s.v*3.6/car.speed;
     Ja(model.root,{x:s.x,y:s.y,z:s.z,g:s.pitch,h:s.body},.024);
     model.root.rotation.z=s.roll;
+    if(fitted!==drive.kit){
+      fitted=drive.kit;
+      model.wheels.forEach((wheel,i)=>{
+        const scale=fitted?1.09:1;
+        wheel.scale.set(fitted?1.105:1,scale,scale);
+        wheel.position.y=axle[i]*scale;
+      });
+    }
     if(drive.kit)model.body.position.y+=.079;
     model.tail.emissive.setRGB(s.braking?9:2.5,s.braking?.106:.012,.01);
     for(const wheel of model.wheels){

@@ -1,7 +1,7 @@
 // Red Canyon coordinates are metres east/south. Terrain, tyres and the relief
 // map all use this grid. Build it only when entering the Frontier.
 const canyonStops=[
-  ['Dust Junction',-398,1060,0,'Trading post · canyon highway'],
+  ['Dust Junction',-250,955,0,'Main Street · shops, motel & time trial'],
   ['Split Arch',-855,340,0,'Stone arch · narrow pass'],
   ['Eagle Point',-1040,-984,0,'High rim · hairpin descent'],
   ['Copper Mine',286,-1070,0,'Headframe · gravel switchbacks'],
@@ -76,9 +76,17 @@ function canyonWorld(){
   const stone=(x,z)=>fade((-x-305)/480)*fade((-z+465)/680);
   // Follow the longitudinal profile while grading the highway across its width.
   // Gravel tracks retain the natural cross slope.
-  const profile=(x,z)=>96+114*gauss((x+975)/720,(z+941)/702)+71*gauss((x-404)/652,(z+1127)/663)
+  const naturalProfile=(x,z)=>96+114*gauss((x+975)/720,(z+941)/702)+71*gauss((x-404)/652,(z+1127)/663)
     +32*gauss((x+695)/430,(z-852)/419)-53*gauss((x-172)/625,(z-160)/590)
     +12*sin(x/198+z/293)+9*cos(z/125-x/320)+4.7*sin(z/67+x/92)+2.1*cos(x/45-z/76);
+  // Blend the street grid into the rim before grading across each lane.
+  // This avoids a sharp lip where the downtown streets join the highway.
+  const townWeight=(x,z)=>fade(1-Math.max(-332-x,x-162,832-z,z-1120)/134);
+  function profile(x,z){
+    const y=naturalProfile(x,z);
+    return y+(98-.032*x-y)*townWeight(x,z);
+  }
+  const streets=dustStreets();
   const station={x:-412,z:1017};
   const pad=profile(station.x,station.z);
   for(let j=0;j<=size;j++)for(let i=0;i<=size;i++){
@@ -95,6 +103,9 @@ function canyonWorld(){
     height[k]=base+rough*((1-sand)*(2.8+rock*4.6)*folds+sand*dunes)
       +bank*(74+15*cos(x/36)*sin(z/49));
     const padRadius=Math.max(Math.abs(x-station.x+4),Math.abs(z-station.z-5));
+    const town=townWeight(x,z);
+    const street=fade((24-dustDistance(x,z))/14);
+    height[k]+=(base-height[k])*Math.max(street,town);
     height[k]+=(pad-height[k])*fade((26-padRadius)/10)*fade((paved-11)/7);
   }
   // Match the exact triangle diagonal used by the rendered mesh.
@@ -106,7 +117,7 @@ function canyonWorld(){
   }
   const offset=(x,z,ch)=>Math.max(Math.abs(sample(x,z,lanes,ch)),sample(x,z,lanes,ch+1)-3);
   function surface(x,z){
-    if(offset(x,z,0)<6.8)return 0;
+    if(offset(x,z,0)<6.8||dustDistance(x,z)<6.8)return 0;
     if(offset(x,z,2)<4.6)return 1;
     return dune(x,z)>.42?2:stone(x,z)>.42?3:4;
   }
@@ -119,16 +130,22 @@ function canyonWorld(){
         if(d<best){best=d;spot=p;}
       }
     });
+    if(only<0)for(const path of streets)for(const p of path){
+      const d=(x-p.x)**2+(z-p.z)**2;
+      if(d<best){best=d;spot=p}
+    }
     return spot;
   }
   const stops=canyonStops.map(([name,x,z,road,desc])=>({name,desc,road,...nearest(x,z,road),y:sample(x,z)}));
-  canyonCache={size,stride,step,span,edge,height,lanes,sample,offset,surface,paths,nearest,stops,station,dune,stone};
+  Object.assign(stops[0],{x:-250,z:955,h:Math.PI/2});
+  canyonCache={streets,size,stride,step,span,edge,height,lanes,sample,offset,surface,paths,nearest,stops,station,dune,stone};
   return canyonCache;
 }
 function canyonDrive(car,start=0,kit=true){
   const world=canyonWorld(), {sample,surface}=world;
-  const state={clock:0,v:0,s:0,distance:0,accel:0,turn:0,wheelAngle:0,drift:0,reverse:false,
+  const state={cards:0,clock:0,v:0,s:0,distance:0,accel:0,turn:0,wheelAngle:0,drift:0,reverse:false,
     braking:false,boost:0,nitro:car.tank,skills:{total:0,timer:0},count:0,smack:0,meters:0,condition:1};
+  const traffic=dustTraffic(world);
   const walls=new Map();
   const hash=(x,z)=>Math.floor(x/40)+256*Math.floor(z/40);
   function block(x,z,r){
@@ -149,6 +166,9 @@ function canyonDrive(car,start=0,kit=true){
   }
   function warp(point){
     velocity=yawRate=slide=vert=reverseDelay=0;
+    s.trial=null;
+    for(const c of traffic.cars)if(Math.hypot(point.x-c.x,point.z-c.z)<6)c.s=Tt(c.s+12*c.dir,c.length);
+    traffic.tick(0);
     s.wheelAngle=s.accel=s.edgeTime=0;s.braking=false;
     Object.assign(s,{x:point.x,z:point.z,h:point.h,body:point.h,v:0,smack:0,reverse:false,boost:0,turn:0,drift:0,air:false});
     tilt();s.y=s.floor;s.pitch=Math.atan(s.grade);s.roll=Math.atan(s.cross);
@@ -191,6 +211,20 @@ function canyonDrive(car,start=0,kit=true){
     s.body=s.h+slide;
     const distance=velocity*dt/Math.hypot(1,s.grade);
     s.x+=Math.sin(s.h)*distance;s.z-=Math.cos(s.h)*distance;
+    traffic.tick(dt,s);
+    for(const c of traffic.cars){
+      const dx=s.x-c.x,dz=s.z-c.z;
+      if(dx*dx+dz*dz>23||s.y-s.floor>2)continue;
+      const along=pe(dx*Math.sin(c.h)-dz*Math.cos(c.h),-1.3,1.3);
+      const u=dx-along*Math.sin(c.h),v=dz+along*Math.cos(c.h),r=car.z[0]+1;
+      const d=Math.hypot(u,v);
+      if(d>=r||d<.001)continue;
+      c.hold=.8;s.x+=u/d*(r-d+.03);s.z+=v/d*(r-d+.03);
+      if(Math.abs(velocity)>3){
+        s.hitX=0;s.hitZ=-Math.sign(velocity)*car.z[1];
+        s.smack=pe(Math.abs(velocity)/26);s.count++;velocity*=-.16;
+      }
+    }
     const obstacles=walls.get(hash(s.x,s.z));
     if(obstacles)for(const o of obstacles){
       const dx=s.x-o.x,dz=s.z-o.z,r=o.r+car.z[0],d2=dx*dx+dz*dz;
@@ -209,6 +243,7 @@ function canyonDrive(car,start=0,kit=true){
     }
     s.v=Math.abs(velocity);s.reverse=velocity<-.08;
     s.s+=distance;s.distance+=Math.abs(distance);
+    dustActivities(s);
     tilt();
     const groundRate=velocity*s.grade/Math.hypot(1,s.grade);
     vert-=9.81*dt;
@@ -219,6 +254,7 @@ function canyonDrive(car,start=0,kit=true){
     s.pitch=nt(s.pitch,Math.atan(s.air?vert/Math.max(6,s.v):s.grade),dt*14);
     s.roll=nt(s.roll,Math.atan(s.cross),dt*13);
   }
-  return {canyon:true,car,world,state,step,block,kit,warp,zone:()=>0,opponents:[],
+  return {canyon:true,car,world,traffic,state,step,block,get kit(){return kit},
+    switchKit(){kit=!kit},warp,zone:()=>0,opponents:[],
     reset:()=>warp(world.nearest(s.x,s.z)),target:null};
 }

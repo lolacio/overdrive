@@ -6,9 +6,17 @@
 
 Take a starter coupe from the coast to Neon City. Build a garage of 18 starter cars, tune each one and race 60 events against four West Coast bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
 
-### Red Canyon · 1.6
+### Dust Junction · 1.7
 
-Choose **Play → Red Canyon** and pick one of eight starting locations. This free-roam area is open from the start. It has a 9.2 km paved rim highway and seven connecting gravel trails totalling 11.7 km. The roads climb from 43 m in the wash to 202 m on the rim.
+Select **Play → Red Canyon → Dust Junction**. Start on Main Street between the rim highway and the backcountry. The ten new streets add 3.3 km to Red Canyon. Two traffic loops serve downtown and through traffic follows the rim in both directions.
+
+- Cross under the welcome sign and stop in the yellow service bay at **Junction Auto** on the left, opposite Cactus Court Motel. Tap **Tires** or press **E** to switch between road and off-road setups for free.
+- Open **Map → Main Street time trial**. Follow the green route through 14 gates. The game saves your fastest time locally. Resetting, travelling, or setting a waypoint ends the run.
+- Look for eight gold diamonds on the map. Drive close to each postcard to collect it. The map remembers your collection and hides the ones you found. These activities have no effect on career progression or credit balances.
+
+### Red Canyon
+
+Choose **Play → Red Canyon** and pick one of eight starting locations. This free-roam area is open from the start. Beyond town there is a 9.2 km paved rim highway and seven connecting gravel trails totalling 11.7 km. The roads climb from 43 m in the wash to 202 m on the rim.
 
 - Start at Split Arch for a drive through the Narrows. Choose Sunset Bend for the steep paved descent or Dune Sea to head off the track into soft sand.
 - **Road** gives your current car the best performance on asphalt. **Off-road** raises the suspension and adds all-terrain tires for gravel, sand, slickrock and hardpack. Neither setup changes your garage or costs credits.

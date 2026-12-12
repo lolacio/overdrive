@@ -157,8 +157,8 @@ replace('if(A=T.count,T.drift>.22&&T.v>7)', 'A=T.count;if(T.terrain>0&&!T.air&&T
 replace('s(v,r-.12,a,T.drift>.27&&T.v>7,P)', 's(v,r-.12,a,!T.air&&!T.terrain&&T.drift>.27&&T.v>7,P)');
 
 // Red Canyon is isolated from career, highway and city simulation.
-replace('var wt=i=>document.getElementById',read('src/canyon.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.6")');
+replace('var wt=i=>document.getElementById',read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/canyon.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
+replace('At("Version","1.5.1")','At("Version","1.7")');
 section('c("city","', '+(kt?ke("events"',`'<div class="worldModes">'+c("city","◇","West Coast","Open world")+
   ke("canyon",'<div><div class="title">Red Canyon</div><div class="sub">Open world · Off-road</div></div>',"mode canyonMode")+'</div>'`);
 replace('function dn(i){var e;', 'function dn(i){var e;if(ir.hidden&&canyonAction(i))return;');
@@ -171,7 +171,7 @@ replace('if(Wy(e,i),Vy(e),kt)return Gy(i);','Wy(e,i);Vy(e);if(me.canyon)return M
 replace('TouchCtl.rebuilt()}function St(',`TouchCtl.rebuilt();if(me.canyon){
   Gn.querySelector(".topleft .label").textContent="Terrain";
   Gn.querySelector(".topright .label").textContent="Elevation";
-  Gn.querySelector("[data-do=street]").remove();
+  const shop=Gn.querySelector("[data-do=street]");shop.id="pitService";shop.textContent="Tires";shop.hidden=true;
 }}function St(`);
 replace('if(kt)return ci("Paused",','if(me.canyon)return ci("Red Canyon",At("Distance",Dn(me.state.distance))+ke("resume","Resume","action")+ke("map","Map & travel","secondary")+ke("reset","Reset car","secondary")+ke("options","Settings","secondary")+ke("exit","Back to menu","secondary"),"pause");if(kt)return ci("Paused",');
 

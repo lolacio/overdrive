@@ -30,7 +30,7 @@ def run(page, url):
         page.set_viewport_size(dict(width=width, height=height))
         sizes = page.locator('.dialog').evaluate('d=>[d.scrollWidth,d.clientWidth,d.scrollHeight,d.clientHeight]')
         print(width, height, sizes, flush=True)
-        assert sizes[0] == sizes[1]
+        assert sizes[0] == sizes[1] and sizes[2] == sizes[3]
     click('kit0')
     assert page.locator('[data-do=kit0]').get_attribute('aria-pressed') == 'true'
     click('kit1')
@@ -40,6 +40,11 @@ def run(page, url):
     page.keyboard.down('w')
     page.wait_for_function("Number(document.getElementById('speed').textContent)>2")
     page.keyboard.up('w')
+    page.keyboard.press('m')
+    click('dustRun')
+    assert '1/14' in text('#message')
+    page.keyboard.press('m')
+    click('endTrial')
     page.keyboard.press('m')
     click('outpost2')
     click('navigate')

@@ -1,0 +1,114 @@
+// Dust Junction. Street centrelines are also used for the road paint,
+// the atlas, recovery and testing clearance along the new streets.
+const dustGrid=[
+  [-535,952,190,952],[-371,1038,166,1038],[-169,866,166,866],[-200,1114,10,1114],
+  [-308,982,-308,1104],[-220,905,-220,1139],[-132,844,-132,1156],
+  [-44,813,-44,1140],[44,798,44,1100],[132,866,132,1054]
+];
+const dustTrial=[[-176,952],[2,952],[108,952],[132,895],[78,866],[-105,866],
+  [-132,910],[-132,1010],[-65,1038],[44,1038],[112,1038],[132,983],[76,952],[-176,952]];
+const dustBends={3:[132,952],4:[132,866],6:[-132,866],8:[-132,1038],11:[132,1038],12:[132,952]};
+const dustCards=[
+  [-174,971,'Cactus Court'],[96,858,'Radio Hill'],[-254,1047,'Motor Row'],
+  [-871,245,'The Narrows'],[312,-1102,'Copper Works'],[902,711,'The Dunes'],
+  [-93,144,'Cinder Wash'],[-239,-560,'Windmill Flats']
+];
+function dustDistance(x,z){
+  if(x< -555||x>210||z<775||z>1175)return Infinity;
+  let best=Infinity;
+  for(const [a,b,c,d] of dustGrid){
+    const u=x-pe(x,a,c),v=z-pe(z,b,d);
+    best=Math.min(best,u*u+v*v);
+  }
+  return Math.sqrt(best);
+}
+function dustTown(x,z){
+  return x>=-331&&x<=158&&z>=835&&z<=1070||x>=-227&&x<=47&&z>1070&&z<=1120;
+}
+function dustStreets(){
+  return dustGrid.map(([x,z,b,d])=>{
+    const n=Math.ceil(Math.hypot(b-x,d-z)/4),h=Math.atan2(b-x,z-d);
+    return Array.from({length:n+1},(_,i)=>({x:x+(b-x)*i/n,z:z+(d-z)*i/n,h}));
+  });
+}
+// Rounded corners keep traffic inside its lane at each junction.
+function dustLoop(left,north,right,south){
+  const points=[],r=12;
+  for(const [x,z,angle] of [[left+r,north+r,Math.PI],[right-r,north+r,1.5*Math.PI],
+    [right-r,south-r,0],[left+r,south-r,Math.PI/2]]){
+    for(let j=0;j<=10;j++){
+      const a=angle+j*Math.PI/20;
+      points.push({x:x+r*Math.cos(a),z:z+r*Math.sin(a)});
+    }
+  }
+  points.push({...points[0]});
+  let len=0;
+  points.forEach((p,i)=>{
+    const q=points[i+1];
+    p.s=len;
+    if(q){p.h=Math.atan2(q.x-p.x,p.z-q.z);len+=Math.hypot(q.x-p.x,q.z-p.z)}
+  });
+  points.at(-1).h=points[0].h;
+  return points;
+}
+function dustTraffic(w){
+  const cars=[];
+  function add(path,dir,count,v,phase){
+    const length=path.at(-1).s,start=cars.length;
+    for(let i=0;i<count;i++){
+      const s=length*(i+phase)/count;
+      cars.push({next:start+(i+dir+count)%count,path,dir,s,length,v,index:0,paint:(cars.length*7+3)%12,hold:0});
+    }
+  }
+  // Clockwise around adjacent blocks so the shared avenue has one flow
+  // per direction. Faster through traffic stays on the rim highway.
+  add(dustLoop(-220,952,132,1038),1,12,10.8,.31);
+  add(dustLoop(-132,866,132,952),1,9,9.3,.64);
+  for(const dir of [-1,1])add(w.paths[0],dir,18,19,dir>0?.28:.71);
+  function tick(dt,player){
+    for(const c of cars){
+      const path=c.path;
+      if(player){
+        const dx=player.x-c.x,dz=player.z-c.z;
+        const ahead=dx*Math.sin(c.h)-dz*Math.cos(c.h);
+        c.hold=Math.max(0,c.hold-dt);
+        if(ahead>0&&ahead<6&&Math.abs(dx*Math.cos(c.h)+dz*Math.sin(c.h))<1.96)c.hold=.25;
+      }
+      const gap=Tt((cars[c.next].s-c.s)*c.dir,c.length);
+      if(gap<6)c.hold=.18;
+      if(c.hold===0)c.s=Tt(c.s+c.dir*c.v*dt,c.length);
+      if(path[c.index].s>c.s){
+        if(c.index===0)c.index=path.length-2;
+        while(c.index>0&&path[c.index].s>c.s)c.index--;
+      }
+      while(path[c.index+1].s<=c.s)c.index++;
+      const p=path[c.index],q=path[c.index+1],t=(c.s-p.s)/(q.s-p.s);
+      const angle=p.h+Math.atan2(Math.sin(q.h-p.h),Math.cos(q.h-p.h))*t;
+      c.h=angle+(c.dir===1?0:Math.PI);
+      c.x=p.x+(q.x-p.x)*t+Math.cos(c.h)*3.05;
+      c.z=p.z+(q.z-p.z)*t+Math.sin(c.h)*3.05;
+    }
+  }
+  tick(0);
+  return {cars,tick};
+}
+function dustActivities(s){
+  if(s.trial){
+    const [x,z]=dustTrial[s.trial.gate];
+    if(Math.hypot(s.x-x,s.z-z)<8){
+      if(++s.trial.gate===dustTrial.length){
+        s.finish=s.clock-s.trial.start;s.trial=null;
+      }
+    }
+  }
+  for(let i=0;i<dustCards.length;i++){
+    const [x,z]=dustCards[i],bit=1<<i;
+    if(!(s.cards&bit)&&(s.x-x)**2+(s.z-z)**2<42){
+      s.cards|=bit;s.pickup=i;
+    }
+  }
+}
+
+function dustService(s){
+  return s.x>=-188&&s.x<=-167&&s.z>=930&&s.z<=944&&s.v<1.8;
+}
