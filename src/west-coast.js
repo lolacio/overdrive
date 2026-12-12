@@ -14,7 +14,7 @@ const yh = {
   circuit:'Circuit', knockout:'Eliminator', traffic:'Close passes',
   distance:'Survival', duel:'Boss duel', drift:'Drift trial',
   delivery:'Clean delivery', trial:'Time trial', loop:'Street circuit',
-  terrain:'Open ground', stunt:'Big air'
+  terrain:'Cross-country race', stunt:'Big air'
 };
 function street(name,format,path,loan,goal) {
   const stops=path.split(' ');
@@ -104,15 +104,15 @@ const Ds = [
     canyon('First Gravel','sprint','0:1-3 1:0-5',[45,'Forgiving on your first loose corners'],{loan:45}),
     canyon('Water Run','delivery','2:0-2 6:1-3 1:4-3 4:0-3',[46,'Steady over long, rough gravel'],{loan:46}),
     canyon('Wash Circuit','circuit','1:6-8 7:0-4',[45,'Quick to turn in on a tight lap'],{laps:2}),
-    canyon('Loose Surface','drift','4:4-0 1:3-6',[47,'Holds long slides and is easy to catch'],{loan:47,goal:110}),
+    canyon('Loose Surface','drift','4:4-0 1:3-6',[47,'Holds long slides and is easy to catch'],{loan:47,goal:600}),
     canyon('The Narrows','trial','0:5-9 3:0-4',[48,'Fast on asphalt and on gravel']),
     canyon('Dune Crossing','terrain',[[576,489],[735,540],[860,470],[985,560],[900,690],[985,820],[1100,800],[1195,916]],[48,'Keeps its power in soft sand']),
     canyon('Copper Night','sprint','0:15-19 4:7-3',[48,'Strong brakes for the mine descent'],{night:true}),
     canyon('Outlaw Road','chase','0:28-24 5:5-0 1:6-4',[48,'Quick enough to close the gap'],{loan:48}),
     canyon('Eagle Climb','trial','1:3-5 6:3-5 4:4-3 3:4-0 0:9-14',[49,'The most power for a long climb']),
     canyon('Mine Loop','circuit','4:3-7 0:19-18 3:6-4',[48,'All-wheel drive out of the switchbacks'],{laps:2}),
-    canyon('Rock Garden','terrain',[[-754,-1125],[-637,-1015],[-727,-840],[-627,-788],[-450,-690],[-380,-570],[-260,-515]],[48,'Climbs rock without losing speed'],{}),
-    canyon('Long Slide','drift','5:5-0 7:4-0 0:27-25',[47,'Made for big, smooth slides'],{goal:160,night:true}),
+    canyon('Rock Garden','terrain',[[-754,-1125],[-815,-1010],[-790,-870],[-775,-750],[-745,-640],[-640,-585],[-500,-578],[-380,-548],[-260,-515]],[48,'Climbs rock without losing speed'],{}),
+    canyon('Long Slide','drift','5:5-0 7:4-0 0:27-25',[47,'Made for big, smooth slides'],{goal:1000,night:true}),
     canyon('Dune Flight','stunt',[[1195,916],[1060,860],[945,730],[800,690],[690,590],[576,489]],[49,'Speed off the crests means longer jumps'],{goal:70}),
     canyon('Canyon Rally','sprint','2:0-4 7:2-4 5:0-5 0:24-19',[46,'Stable for five kilometres of mixed roads']),
     canyon('Dez’s Last Word','duel','0:1-3 1:0-3 4:0-7 0:19-22',[49,'Dez is quick. Bring the fastest car you have'])
@@ -130,13 +130,13 @@ function advice(event){
 }
 const os=Ds.flat();
 function isTimed(event) {
-  return ['rush','drift','delivery','trial','terrain','stunt'].includes(event.format);
+  return ['rush','drift','delivery','trial','stunt'].includes(event.format);
 }
 // Density is a property of the route. Highway events already have their own
 // rolling traffic and spacing tuned to the required number of close passes.
 function trafficLevel(event,rivals) {
   if(rivals>1)return 0;
-  if(event.canyon)return ['drift','delivery','terrain','stunt'].includes(event.format)?1:2;
+  if(event.canyon)return ['drift','delivery','stunt'].includes(event.format)?1:2;
   if(event.meters)return event.passes?3:2;
   if(['delivery','drift'].includes(event.format))return 1;
   if(event.format==='rush'||event.format==='trial')return event.chapter===0?2:3;
@@ -343,7 +343,7 @@ function el(event,car){
   if(event.canyon)switch(event.format){
     case 'drift':return 'Bank '+event.goalPoints+' drift points before time runs out. Hold DRIFT into a bend, then straighten to score.';
     case 'trial':return 'Beat the clock through every gate. Cutting across open ground is allowed.';
-    case 'terrain':return 'No road here. Find your own line from gate to gate and beat the clock.';
+    case 'terrain':return 'No road here. Beat '+event.rivals+' rivals'+(event.laps>1?' over '+event.laps+' laps':'')+' and find your own line from gate to gate.';
     case 'stunt':return 'Fly '+event.goalPoints+' m in total over the dunes and reach the finish in time.';
     case 'delivery':return 'Bring the load in on time. Any impact or reset ends the run.';
     case 'circuit':return 'Win '+event.laps+' laps of gravel and dirt against '+event.rivals+' rivals.';

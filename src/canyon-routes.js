@@ -40,7 +40,8 @@ const canyonSplines=canyonRoutes.map((control,id)=>canyonSpline(control,id===0))
 function canyonCourse(spec,laps=1,spacing=230){
   const free=Array.isArray(spec),roads=new Set(),sealed=[];
   let path=[],stops;
-  if(free)({points:path,marks:stops}=canyonSpline(spec,false));
+  // An open-ground loop repeats its points and ends where it began.
+  if(free)({points:path,marks:stops}=canyonSpline(laps>1?[...Array.from({length:laps},()=>spec).flat(),spec[0]]:spec,false));
   else for(const leg of spec.split(' ')){
     const [,id,from,way,to]=leg.match(/^(\d):(\d+)([->])(\d+)$/).map((v,i)=>i===3?v:+v);
     const {points,marks}=canyonSplines[id];
@@ -51,7 +52,7 @@ function canyonCourse(spec,laps=1,spacing=230){
     roads.add(id);
     path.push(...(path.length?part.slice(1):part).map(p=>({x:p.x,z:p.z,sealed:id===0})));
   }
-  if(laps>1){const lap=path.slice(1);for(let i=1;i<laps;i++)path.push(...lap.map(p=>({...p})))}
+  if(laps>1&&!free){const lap=path.slice(1);for(let i=1;i<laps;i++)path.push(...lap.map(p=>({...p})))}
   // Round the corner where two roads join, inside the width of the trail.
   for(let pass=0;pass<3;pass++)path=path.map((p,i)=>{
     const a=path[i-1],b=path[i+1];

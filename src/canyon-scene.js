@@ -465,6 +465,7 @@ function canyonScene(drive,model){
   scene.add(sun,sun.target,fill);
   if(region)frontierHorizon(scene,w,drive);
 
+  if(!drive.mission&&!region)desertArches(scene,w);
   const cull=canyonScenery(scene,drive),s=drive.state;
   sky.position.set(s.x,s.y,s.z);
   cull(s.x,s.z);

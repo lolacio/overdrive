@@ -35,7 +35,7 @@ function coursePace(course,car,world,skill=1){
   limit[n-1]=Math.min(v,limit[n-1]);
   return {limit,time};
 }
-const courseSlack={trial:1.32,terrain:1.75,delivery:1.5,drift:1.9,stunt:2};
+const courseSlack={trial:1.32,delivery:1.5,drift:1.9,stunt:2};
 function canyonMission(event,car){
   const {course}=event,{path,gates,length}=course,world=canyonWorld();
   const drive=canyonDrive(car,0,true,null,event.traffic?course.roads.filter(Boolean):[]);
@@ -46,8 +46,9 @@ function canyonMission(event,car){
   for(const c of traffic.cars)if(Math.hypot(c.x-start.x,c.z-start.z)<70)c.s=Tt(c.s+90,c.length);
   warp(start);
   const own=coursePace(course,car,world);
-  // Rivals mostly match the player's car, so a better car still helps.
-  const skill=[.74,.83,.885,.93][event.level]+event.slot*.002+(event.finale?.015:0);
+  // Rivals mostly match the player's car, so a better car still helps. They
+  // never leave the ground, so they give up some pace over dunes and rock.
+  const skill=[.74,.83,.885,.93][event.level]+event.slot*.002+(event.finale?.015:0)-(course.free?.045:0);
   const ids=[45,48,46,47,49],rivals=Array.from({length:event.rivals},(_,i)=>{
     const id=event.finale||event.format==='chase'?event.driver:ids[(event.id+i*2)%5],model=Go(id);
     const mixed={...model};
@@ -128,7 +129,7 @@ function canyonMission(event,car){
     }
     score(dt);
     state.place=1+rivals.filter(r=>r.finish||r.s>progress).length;
-    if(away<(course.free?20:12)){
+    if(away<(course.free?25:12)){
       state.gate++;
       if(state.gate===gates.length)done=true;
       else{
@@ -176,7 +177,7 @@ function missionHUD(drive,speed){
 }
 function missionGoal(event){
   return {drift:'Bank '+event.goalPoints+' drift points',stunt:'Fly '+event.goalPoints+' m in total',delivery:'No impacts or resets',
-    trial:'Beat the clock',terrain:'Pick your own line between the gates',chase:'Catch '+event.boss,duel:'Beat '+event.boss}[event.format]||'Finish first';
+    trial:'Beat the clock',terrain:'Finish first. Pick your own line between the gates',chase:'Catch '+event.boss,duel:'Beat '+event.boss}[event.format]||'Finish first';
 }
 function missionMap(drive){
   Ei=true;tr(null);rr();

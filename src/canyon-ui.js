@@ -116,6 +116,13 @@ function canyonChart(canvas,w,s,selection,full,race=null){
       ctx.beginPath();ctx.arc(r.x,r.z,full?26:9,0,zn);ctx.fill();ctx.stroke();
     }
   }
+  // Race starts outside the career.
+  if(!w.region&&!race)for(const {course:{gates:[g]}} of desertRaces){
+    const r=full?44:15;
+    ctx.save();ctx.translate(g.x,g.z);if(!full)ctx.rotate(s.h);
+    ctx.beginPath();ctx.arc(0,0,r,0,zn);ctx.fillStyle='#0e6f70';ctx.fill();ctx.lineWidth=full?8:3;ctx.strokeStyle='#eafffa';ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='bold '+r*1.3+'px sans-serif';ctx.textAlign='center';ctx.fillText('R',0,r*.46);ctx.restore();
+  }
   const dest=w.stops[selection];
   if(s&&dest){
     ctx.strokeStyle='#deff46';ctx.setLineDash(full?[22,18]:[12,7]);ctx.lineWidth=full?9:4;
@@ -173,7 +180,7 @@ function canyonMenu(){
     <div class="legend"><i></i>Paved<i></i>Trail<span>${region?region.size/1000+' km × '+region.size/1000+' km · G Tires':'Contours · 12 m'}</span></div></div>
     <section><div class="caption">The Frontier &nbsp; / &nbsp; ${drive?'Waypoints':'Start location'}</div>
     <div class="outposts">${places}</div><div class="heading">${stop.name}</div>
-    <div class="sub">${stop.desc} · ${Math.round(stop.y)} m</div>${kit}${actions}${activity}
+    <div class="sub">${stop.desc} · ${Math.round(stop.y)} m</div>${kit}${actions}${region?'':ke('desert','Races · 8 events →','secondary')}${activity}
     <div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div></section></div>`,drive?'map':'canyon');
   const canvas=wt('canyonChart');
   canyonChart(canvas,w,drive?.state,canyonStart,true);
@@ -185,6 +192,7 @@ function canyonMenu(){
   };
 }
 function canyonAction(action){
+  if(desertAction(action))return true;
   if(action==='worlds'&&!me){openWorlds();return true}
   if($t==='canyon'&&action==='close'&&!me){openWorlds();return true}
   if(!me&&/^world[0-4]$/.test(action)){
@@ -260,6 +268,11 @@ function canyonHUD(drive,speed){
       const arrow=['↑','↗','→','↘','↓','↙','←','↖'][Tt(Math.round(angle*4/tt),8)];
       hint=arrow+'  '+goal.name+' · '+Dn(d);
     }
+  }
+  if(!w.region){
+    const near=desertNear(s),button=Gn.querySelector('[data-do=desert]'),text=near<0?'Races':'Start race';
+    if(button.textContent!==text)button.textContent=text;
+    if(near>=0&&!s.trial&&!goal){const race=desertRaces[near];hint=race.name+' · '+race.kind+' · '+Dn(race.length)}
   }
   const service=!drive.car.terrain&&(w.service||dustService)(s);
   wt('pitService').hidden=!service;

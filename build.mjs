@@ -182,8 +182,8 @@ replace('s(v,r-.12,a,T.drift>.27&&T.v>7,P)', 's(v,r-.12,a,!T.air&&!T.terrain&&T.
 const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
-replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/frontier.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.11.0")');
+replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/frontier.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
+replace('At("Version","1.5.1")','At("Version","1.12.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">5 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&/^section[01]$/.test(i)){if(offRoad(ft)!==(i==="section1")){ft=Ps.find(id=>offRoad(id)===(i==="section1"));Hn()}return}`);
@@ -191,18 +191,27 @@ replace('kt=!!Je.street,jn=-1','kt=!!(Je.street||Je.canyon),jn=-1');
 replace('let e=i.street?.path||','let e=i.course?.path||i.street?.path||');
 replace('(i.street?.gates||[]).map(h=>l','((i.course||i.street)?.gates||[]).map(h=>l');
 replace('function Eh(){if(kr()', 'function Eh(){if(canyonLaunch){({kt,ht,jn}=canyonLaunch);canyonLaunch=null}if(kr()');
-replace('Je?.name||sn[i].name','canyonLaunch?(frontierChoice?.name||"Red Canyon"):Je?.name||sn[i].name');
-replace('n=Je?Wm(Je,t):kt?', 'n=canyonLaunch?canyonDrive(t,canyonStart,canyonKit,frontierChoice):Je?Wm(Je,t):kt?');
+replace('Je?.name||sn[i].name','canyonLaunch?(canyonLaunch.race?.name||frontierChoice?.name||"Red Canyon"):Je?.name||sn[i].name');
+replace('n=Je?Wm(Je,t):kt?', 'n=canyonLaunch?expedition(t):Je?Wm(Je,t):kt?');
+replace('return Uy();let e=me.state','return Uy();if(me.mission)return desertResult();let e=me.state');
 replace('if(kt)for(let r of[0,1,6,7])','if(kt&&!canyonLaunch)for(let r of[0,1,6,7])');
 replace('try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0))])}', 'if(n.canyon)for(const id of expeditionModels)s.add(id);try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0)),n.canyon?prepareExpedition(n,he.quality):null])}');
 replace('function ky(){ag(),Os=me.zone(),','function ky(){ag();Os=me.zone();if(me.canyon){Wn.far=me.world.region?11500:3200;Wn.updateProjectionMatrix();li.toneMappingExposure=.97;Mn=canyonScene(me,bn);return;}');
 replace('if(Wy(e,i),Vy(e),kt)return Gy(i);','Wy(e,i);Vy(e);if(me.canyon)return Mn.render(i);if(kt)return Gy(i);');
-replace('TouchCtl.rebuilt()}function St(',`TouchCtl.rebuilt();if(me.mission)Gn.querySelector("[data-do=street]").remove();else if(me.canyon){
+replace('TouchCtl.rebuilt()}function St(',`TouchCtl.rebuilt();if(me.mission){
+  Gn.querySelector("[data-do=street]").remove();
+  if(me.mission.desert){
+    const timed=isTimed(me.mission);
+    Gn.querySelector(".topleft .label").textContent=timed?"Gates":"Position";
+    Gn.querySelector(".topright .label").textContent=timed?"Time left":"Race time";
+  }
+}else if(me.canyon){
   Gn.querySelector(".topleft .label").textContent="Terrain";
   Gn.querySelector(".topright .label").textContent="Elevation";
   const shop=Gn.querySelector("[data-do=street]");shop.id="pitService";shop.textContent="Tires";shop.hidden=true;
+  if(!me.world.region)shop.insertAdjacentHTML("beforebegin",ke("desert","Races","streetBtn"));
 }}function St(`);
-replace('if(kt)return ci("Paused",','if(me.canyon)return ci(me.world.region?.name||"Red Canyon",At("Distance",Dn(me.state.distance))+ke("resume","Resume","action")+ke("map","Map & travel","secondary")+ke("reset","Reset car","secondary")+ke("options","Settings","secondary")+ke("exit","Back to menu","secondary"),"pause");if(kt)return ci("Paused",');
+replace('if(kt)return ci("Paused",','if(me.mission)return desertPause();if(me.canyon)return ci(me.world.region?.name||"Red Canyon",At("Distance",Dn(me.state.distance))+ke("resume","Resume","action")+ke("map","Map & travel","secondary")+ke("reset","Reset car","secondary")+ke("options","Settings","secondary")+ke("exit","Back to menu","secondary"),"pause");if(kt)return ci("Paused",');
 
 code=code.replace(/[ \t]+$/gm,"");
 new Function(code);

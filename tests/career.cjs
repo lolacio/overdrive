@@ -80,6 +80,18 @@ for(const [level,pay] of [750,1000,1250,1500].entries()){
 assert.equal(sweepScores[0].level,3);
 const idle={turn:0,gas:0,brake:0,hand:false,nitro:false};
 const previousTimes=new Map();
+// Desert races run on the same missions and never touch the career.
+assert.equal(game.desertRaces.length,8);
+for(const event of game.desertRaces){
+  assert(!os.includes(event)&&event.reward<os[60].baseReward*.8&&event.reward>0);
+  const race=game.canyonMission(event,game.Go(0)),s=race.state;
+  assert.equal(race.opponents.length,event.goalPoints?0:3);
+  s.clock=.01;if(event.goalPoints)s.points=event.goalPoints;
+  for(const gate of event.course.gates.slice(1)){race.warp(gate);race.step(.001,{turn:0,gas:0,brake:0,hand:false,nitro:false})}
+  assert(race.result().won,event.name);
+}
+assert.deepEqual(os.filter(e=>e.canyon&&e.format==='terrain').map(e=>e.rivals),[3,3]);
+assert.deepEqual(os.filter(e=>e.canyon&&e.format==='drift').map(e=>e.goal),[600,1000]);
 const streets=os.filter(e=>!e.canyon),frontier=os.filter(e=>e.canyon);
 for(let level=0;level<4;level++){
   os.forEach(e=>configureMission(e,level));

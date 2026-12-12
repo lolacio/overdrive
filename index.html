@@ -322,6 +322,10 @@ nav button[data-do=career]{color:var(--lime)}
 .outpost small{margin-left:auto;color:#b7b7ba}
 .outpost[aria-pressed=true],.kit button[aria-pressed=true]{border-color:#f7a565;background:#f7944826;color:#ffbd81}
 .expedition section>.action{width:100%}
+.rally{display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin-top:.8em}
+.dialog:has(.rally){width:min(60rem,94vw)}
+.rally .card{margin:0}
+@media(max-width:640px){.rally{grid-template-columns:1fr}}
 @media(max-aspect-ratio:11/10){
   .expedition{grid-template-columns:1fr;gap:.6rem}
   .dialog:has(.expedition){padding:1rem}
@@ -367,4 +371,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-75d114a92a8b34.js"></script></body></html>
+</script><script src="game-627aca9eaff9dc.js"></script></body></html>
