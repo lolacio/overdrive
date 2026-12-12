@@ -99,6 +99,55 @@ const os=Ds.flat();
 function isTimed(event) {
   return ['rush','drift','delivery','trial'].includes(event.format);
 }
+// Density is a property of the route. Highway events already have their own
+// rolling traffic and spacing tuned to the required number of close passes.
+function trafficLevel(event,rivals) {
+  if(rivals>1)return 0;
+  if(event.meters)return event.passes?3:2;
+  if(['delivery','drift'].includes(event.format))return 1;
+  if(event.format==='rush'||event.format==='trial')return event.chapter===0?2:3;
+  return event.chapter===3&&!event.finale?3:2;
+}
+function addStreetTraffic(event,cars,at) {
+  if(!event?.traffic)return;
+  const spacing=[0,255,165,108][event.traffic];
+  // Leave room for the grid and chase head start. Flow on the outer lanes
+  // keeps the racing line and both sides of a checkpoint passable.
+  for(let i=0,start=130;start<event.length-65;i++,start+=spacing){
+    const direction=i%3===1?-1:1;
+    const lane=direction<0?-5.65:event.rivals?5.5:3.6;
+    const cruise=11+event.id%4;
+    const car={traffic:true,id:Oo[(event.id+i)%Oo.length],color:i%8,
+      s:start,v:cruise,lane,...at(start,lane)};
+    if(direction<0)car.h=Pn(car.h+tt);
+    car.update=(vehicle,dt)=>{
+      vehicle.v+=pe(cruise-vehicle.v,-5*dt,2*dt);
+      vehicle.s+=direction*vehicle.v*dt;
+      if(vehicle.s < -35 || vehicle.s > event.length+40){
+        vehicle.out=true;
+        return;
+      }
+      const point=at(Math.max(0,vehicle.s),lane);
+      Object.assign(vehicle,vehicle.s<0?be(point,0,vehicle.s):point);
+      if(direction<0)vehicle.h=Pn(vehicle.h+tt);
+    };
+    cars.push(car);
+  }
+}
+function addCircuitTraffic(event,cars,length) {
+  if(!event?.traffic)return;
+  const count=Math.floor(length/185);
+  for(let i=0;i<count;i++){
+    const lane=i%2?4.7:-4.7;
+    cars.push({traffic:true,id:Oo[i%Oo.length],color:i%8,s:(i+.75)*length/count,
+      x:lane,lane,lat:0,v:18,yaw:0,spin:0});
+  }
+}
+function moveCircuitTraffic(car,dt){
+  car.v+=pe(18-car.v,-5*dt,2*dt);
+  car.lat+=dt*(4*(car.lane-car.x)-4*car.lat);
+  car.x=pe(car.x+dt*car.lat,-6.1,6.1);
+}
 const rewardPercent = [75,100,125,150];
 function configureMission(event,level) {
   const {chapter,finale,baseReward}=event;
@@ -118,7 +167,7 @@ Ds.forEach((events,chapter)=>{
     const rivals=event.meters||isTimed(event)?0:finale||event.format==='chase'?1:event.street||knock?3:5;
     const length=event.meters||event.street?.length||Ls(event.zone,false,event.reverse).len*event.laps;
     Object.assign(event,{
-      id:chapter*chapterSize+slot,chapter,slot,title,boss,driver,tint,finale,knock,rivals,length,
+      id:chapter*chapterSize+slot,chapter,slot,title,boss,driver,tint,finale,knock,rivals,length,traffic:trafficLevel(event,rivals),
       baseReward:finale?prize:Math.round((low+(high-low)*slot/13)/50)*50
     });
     configureMission(event,1);
@@ -215,7 +264,7 @@ function Wm(event,car) {
   let limit=event.meters?Kf(event,car):0;
   if(isTimed(event)){
     const slack=event.format==='drift'?1.55:event.format==='delivery'?1.22:1;
-    race.splits=race.splits.map(seconds=>seconds*event.timeScale*slack);
+    race.splits=race.splits.map(seconds=>seconds*event.timeScale*slack*(1+.04*event.traffic));
     limit=rush?race.splits[0]:race.splits.at(-1);
   }
   race.step=(dt,input)=>{

@@ -87,7 +87,12 @@ for(let level=0;level<4;level++){
     const car=bh(event,profile);
     const race=Wm(event,car);
     assert(event.length>0&&Number.isFinite(event.length));
-    if(!event.meters)assert.equal(race.opponents.length,event.rivals);
+    assert.equal(!!event.traffic,event.rivals<=1);
+    const traffic=race.opponents.filter(car=>event.meters||car.traffic);
+    assert.equal(traffic.length>0,event.rivals<=1,event.name);
+    assert.equal(race.opponents.length-traffic.length,event.rivals);
+    const start=traffic.map(car=>car.s);
+    if(!event.meters)assert(traffic.every(car=>car.s>=120));
     if(event.street){
       const gates=event.street.gates;
       const chain=[gates[0].id];
@@ -99,6 +104,8 @@ for(let level=0;level<4;level++){
     }
     for(let tick=0;tick<390;tick++)race.step(1/120,{...idle,gas:1});
     assert(!race.result().done&&Number.isFinite(race.state.v)&&race.state.v>0,event.name);
+    assert(traffic.every((car,i)=>Number.isFinite(car.s)&&car.s!==start[i]),event.name);
+    if(!event.meters)assert(race.state.place>=1&&race.state.place<=event.rivals+1,event.name);
     if(isTimed(event)||event.meters){
       const limit=race.status(race.state).left;
       assert(limit>0&&Number.isFinite(limit),event.name);

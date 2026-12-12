@@ -35,7 +35,7 @@ function rg(canvas,zone,state=null) {
     ctx.lineWidth=width*.007;
     ctx.stroke();
   }
-  for(const rival of me.opponents)if(!rival.out)dot(rival.s,.019,'#eee');
+  for(const rival of me.opponents)if(!rival.out)dot(rival.s,rival.traffic?.011:.019,rival.traffic?'#aaa':'#eee');
   dot(0,.02,'#10141b');
   dot(state.s,.037,'#d2ff29');
 }

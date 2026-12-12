@@ -47,6 +47,21 @@ replace('s=Je.format==="rush",r=','s=isTimed(Je),r=');
 replace('s?"Checkpoint rush":Je.passes','s?Je.format==="drift"?"Drift "+i.skills.total+" / "+Je.goalPoints:yh[Je.format]:Je.passes');
 replace('s?"Gates add time":o','s?Je.format==="rush"?"Gates add time":Je.format==="drift"?"Bank "+Je.goalPoints+" drift points":Je.format==="delivery"?"No impacts or resets":"Beat the clock":o');
 
+// Append civilian vehicles after the rivals so the duel HUD still follows
+// the actual rival. Share rendering and collision response, never standings.
+replace('y.place=p.length+1;function X()', 'y.place=p.length+1;addStreetTraffic(n,p,h);function X()');
+replace('if(!r)Y.update(Y,z,y.clock,p);', 'if(Y.out)continue;if(!r||Y.traffic)Y.update(Y,z,y.clock,p);');
+replace('if(r&&Y.s>y.s&&q++','if(Y.out)continue;if(r&&!Y.traffic&&Y.s>y.s&&q++');
+replace('p.filter(Ce=>Ce.finish)', 'p.filter(Ce=>!Ce.traffic&&Ce.finish)');
+replace('F.root.visible=qt(x,P)<','F.root.visible=!P.out&&qt(x,P)<');
+replace('for(let p of e.opponents)x(p,t?7:4,t?', 'for(let p of e.opponents)if(!p.out)x(p,t&&!p.traffic?7:4,t&&!p.traffic?');
+replace('function ge(Re,Ge=8){','if(!e)addCircuitTraffic(s,l,a);function ge(Re,Ge=8){');
+replace('if(xh(te,Re),e){','xh(te,Re);if(te.traffic)moveCircuitTraffic(te,Re);else if(e){');
+replace('!e&&te.s>=h*a','!e&&!te.traffic&&te.s>=h*a');
+replace('l.filter(at=>!at.out&&(at.s>x||at.finish))','l.filter(at=>!at.traffic&&!at.out&&(at.s>x||at.finish))');
+replace('f=(n?.headStart?.885:.918)+.062*l','f=(n?.headStart?.885:.918)+.062*l-(n?.traffic?.025:0)');
+replace('ce=s.difficulty,Me=1-', 'ce=s.difficulty-(s.traffic?.35:0),Me=1-');
+
 // Prices, standalone race multipliers, and challenge cars with a buy-now alternative.
 replace('Am(je);var Fo=', 'Am(je);\n'+read('src/economy.js')+'\nvar Fo=');
 replace('D:1,C:1.25,B:1.75,A:3,S:6,X:14','D:1,C:1.1,B:1.25,A:1.5,S:1.75,X:2');
@@ -158,7 +173,7 @@ replace('s(v,r-.12,a,T.drift>.27&&T.v>7,P)', 's(v,r-.12,a,!T.air&&!T.terrain&&T.
 
 // Red Canyon is isolated from career, highway and city simulation.
 replace('var wt=i=>document.getElementById',read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/canyon.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.7")');
+replace('At("Version","1.5.1")','At("Version","1.7.1")');
 section('c("city","', '+(kt?ke("events"',`'<div class="worldModes">'+c("city","◇","West Coast","Open world")+
   ke("canyon",'<div><div class="title">Red Canyon</div><div class="sub">Open world · Off-road</div></div>',"mode canyonMode")+'</div>'`);
 replace('function dn(i){var e;', 'function dn(i){var e;if(ir.hidden&&canyonAction(i))return;');

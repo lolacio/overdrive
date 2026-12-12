@@ -32,7 +32,7 @@ function qm(save,event,{btn,nf,km,time}) {
       <section class="brief">
         <div class="course">${Ey(event)}</div>
         <div class="split"><span class="small">${course}</span><b>${km(event.length)}</b></div>
-        <div class="heading">${event.name}</div><p>${el(event,car)}</p>
+        <div class="heading">${event.name}</div><p>${event.traffic?['','Light','Moderate','Heavy'][event.traffic]+' traffic · ':''}${el(event,car)}</p>
         <div class="tiers" role="group" aria-label="Mission difficulty">${choices}</div>
         <div class="split detail"><span>${event.loan!=null?'Loan car':'Equipped'} · ${car.name}</span>
           <strong>${record?.win?'Replay 75% · ':''}${nf(Qf(event,scores))} CR</strong></div>
