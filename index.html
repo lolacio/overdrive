@@ -229,6 +229,14 @@ nav button[data-do=career]{color:var(--lime)}
 #hud.touch #gear{font-size:1.55rem}
 @media(max-width:1250px){.bottomright{width:19%}#hud.touch .bottomright{width:18%;right:41%}}
 @media(max-aspect-ratio:11/10){#hud.touch .bottomright,.bottomright{width:32%}#hud.touch .bottomright{right:34%}}
+#pad [data-key=hand]{position:absolute;right:2.5vw;bottom:16.7vw;height:8vw}
+#hud.touch #charge{bottom:26vw}
+#hud.touch #slideReadout{left:50%;bottom:21vw;transform:translateX(-50%);white-space:nowrap}
+@media(max-aspect-ratio:11/10){
+ #pad [data-key=hand]{bottom:22.7vw;height:11vw}
+ #hud.touch #charge{bottom:35vw}
+ #hud.touch #slideReadout{bottom:35vw}
+}
 #offline{position:fixed;left:50%;bottom:max(3.7%,env(safe-area-inset-bottom));transform:translateX(-50%);font:800 .78em B;letter-spacing:.09em;color:var(--lime);background:#080e17cb;padding:.44em .88em;text-transform:uppercase;border-radius:.4em;white-space:nowrap;opacity:1}
 @media(max-aspect-ratio:11/10){#offline{top:16.6%;bottom:auto;left:5%;transform:none}}
 </style></head>
@@ -264,4 +272,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-7c773b064df7ce.js"></script></body></html>
+</script><script src="game-8c0e4dfa4d50e1.js"></script></body></html>
