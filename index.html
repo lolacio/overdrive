@@ -156,11 +156,17 @@ h2{font-size:2.2rem}
 @media(min-aspect-ratio:2/1){.panel:has(.model){font-size:min(1rem,2.2vh)}.model h1{font-size:5.4vh}}
 @media(max-aspect-ratio:11/10){.model h1{font-size:5.3vw}.panel:has(.model) .stat{margin:0}.panel:has(.model) .swatches{margin:.34em 0}.panel>.specs.sub{grid-column:auto;font-size:.8em}.panel:has(.model){gap:.55em}.carousel{gap:.65em}}
 .dialog:has(.season){width:min(73rem,95vw);background:linear-gradient(138deg,#1d2632,#0b1019);padding:1.6rem 2rem}
-.chapters{display:grid;grid-template-columns:repeat(4,1fr);gap:.35em;margin:1.3em 0 0}
+.chapters{display:grid;grid-template-columns:repeat(5,1fr);gap:.35em;margin:1.3em 0 0}
 .chapters button{display:block;text-align:left;padding:1em .89em;border-top:3px solid #626977;border-radius:.17em}
 .chapters button.active{background:var(--tint);color:#080f18;border-color:transparent}
 .chapters .heading{font-size:1.42em;margin-top:.27em}
 .active .small{color:#121826}
+.garageTabs{display:grid;grid-template-columns:1fr 1fr;gap:.3em;margin:0 0 1.1em}
+.garageTabs button{padding:.62em .4em;border:1px solid var(--rule);background:#0c121ccc;text-align:center;justify-content:center;font-size:.95em}
+.garageTabs button[aria-pressed=true]{background:var(--lime);color:#0b1119;border-color:transparent}
+.terrain{display:grid;grid-template-columns:repeat(3,1fr);gap:1.1em}
+.brief .pick{margin:.75em 0 0}.brief .pick b{color:var(--tint)}
+@media(max-aspect-ratio:11/10){.garageTabs,.terrain{grid-column:1/-1;margin:0}}
 .mission{padding:1em .1em;color:var(--tint);font-weight:800}
 .schedule{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
 .stages,.rounds{display:grid;gap:.5rem;min-width:0}
@@ -197,7 +203,7 @@ nav button[data-do=career]{color:var(--lime)}
 @media(min-aspect-ratio:11/10) and (max-width:1100px){nav{gap:1.35vw}}
 @media(max-aspect-ratio:11/10){
 .dialog:has(.season){padding:1rem}
-.chapters{grid-template-columns:repeat(2,1fr);margin-top:.75rem}
+.chapters{grid-template-columns:repeat(3,1fr);margin-top:.75rem}
 .chapters button{padding:.56rem}
 .chapters .heading{font-size:1.12rem}
 .schedule{grid-template-columns:1fr;gap:.7em}
@@ -361,4 +367,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-f9fb3e94b1e330.js"></script></body></html>
+</script><script src="game-75d114a92a8b34.js"></script></body></html>

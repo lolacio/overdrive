@@ -8,7 +8,12 @@
     "cars/elden-54081c00d4d39d.bin",
     "cars/ridge-a9c23b37e4197a.bin",
     "cars/torvik-b1ad82de4c6a8b.bin",
-    "cars/senka-0b71630bb2f58e.bin"
+    "cars/senka-0b71630bb2f58e.bin",
+    "cars/pika-rally-51853eb144bf2e.bin",
+    "cars/norr-rally-496b53badb7c20.bin",
+    "cars/vela-rally-92111d6e510866.bin",
+    "cars/torvik-rally-5842380f300742.bin",
+    "cars/kuro-rally-725fc06c95c080.bin"
   ],
   [
     "cars/nami-grid-f337be152eb218.bin",
@@ -19,6 +24,11 @@
     "cars/elden-grid-382a658bab04fa.bin",
     "cars/ridge-grid-47c3d1211e4728.bin",
     "cars/torvik-grid-3530ca5096c5a1.bin",
-    "cars/senka-grid-672843b9a180b0.bin"
+    "cars/senka-grid-672843b9a180b0.bin",
+    "cars/pika-rally-grid-c3b6f272d10586.bin",
+    "cars/norr-rally-grid-bac7dfeb62e2ca.bin",
+    "cars/vela-rally-grid-87ac2e01b621e3.bin",
+    "cars/torvik-rally-grid-65884fbfc2374d.bin",
+    "cars/kuro-rally-grid-44845a2d4284b9.bin"
   ]
 ]

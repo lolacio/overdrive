@@ -10,17 +10,6 @@ const canyonStops=[
   ['Dry River',-100,184,1,'Gravel wash · rock gardens'],
   ['Windmill Flats',-260,-515,3,'Trail junction · water tower']
 ];
-const canyonRoutes=[
-  // Clockwise highway, its two ends meet at the trading post.
-  [[-398,1060],[-535,951],[-679,754],[-828,522],[-855,340],[-914,186],[-1158,85],[-1250,-144],[-1211,-338],[-985,-420],[-876,-513],[-948,-601],[-1168,-611],[-1234,-741],[-1040,-984],[-754,-1125],[-473,-1150],[-208,-994],[42,-977],[286,-1070],[476,-1232],[749,-1215],[913,-1025],[901,-845],[1060,-550],[1288,-345],[1232,-92],[1041,79],[1104,294],[1240,559],[1195,916],[995,1120],[681,1173],[458,1030],[210,1025],[-113,1156]],
-  [[-828,522],[-685,418],[-554,243],[-302,280],[-100,184],[79,197],[268,87],[552,165],[778,5],[1041,79]],
-  [[-398,1060],[-135,845],[121,764],[260,542],[576,489],[735,665],[945,730],[1195,916]],
-  [[-985,-420],[-788,-351],[-632,-532],[-410,-455],[-260,-515],[-141,-716],[42,-977]],
-  [[-302,280],[-228,10],[-342,-198],[-260,-515],[47,-414],[321,-530],[423,-775],[286,-1070]],
-  [[268,87],[461,-146],[633,-264],[557,-504],[779,-638],[1060,-550]],
-  [[210,1025],[121,764],[-70,595],[-100,184],[122,-68],[47,-414]],
-  [[778,5],[753,288],[576,489],[427,340],[268,87]]
-];
 const canyonSurfaces=['Asphalt','Gravel','Sand','Slickrock','Hardpack'];
 let canyonCache;
 function canyonWorld(region=null){
@@ -34,19 +23,7 @@ function canyonWorld(region=null){
   lanes.fill(25);
   const projection=new Float32Array(height.length*2);
   const paths=routes.map((control,id)=>{
-    const asphalt=paved(id),loop=id===0, n=control.length, points=[];
-    const at=i=>control[loop?(i+n)%n:pe(i,0,n-1)];
-    const cubic=(a,b,c,d,t)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
-    for(let i=0;i<n-(loop?0:1);i++){
-      const [a,b,c,d]=[at(i-1),at(i),at(i+1),at(i+2)];
-      const count=Math.ceil(Math.hypot(b[0]-c[0],b[1]-c[1])/6);
-      for(let j=0;j<count;j++){
-        const x=cubic(a[0],b[0],c[0],d[0],j/count),z=cubic(a[1],b[1],c[1],d[1],j/count);
-        points.push({x,z});
-      }
-    }
-    const last=at(loop?0:n-1);
-    points.push({x:last[0],z:last[1]});
+    const asphalt=paved(id),{points}=canyonSpline(control,id===0);
     let distance=0;
     for(let i=1;i<points.length;i++){
       const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
@@ -149,12 +126,28 @@ function canyonWorld(region=null){
   canyonCache={streets,size,stride,step,span,edge,height,lanes,sample,offset,surface,paths,nearest,stops,station,dune,stone};
   return canyonCache;
 }
-function canyonDrive(car,start=0,kit=true,region=null){
+// How a car copes with each surface. Rally cars are built for loose ground and
+// give up some pace on asphalt. Everything else depends on the fitted tires.
+function surfaceFeel(car,type,kit,ice){
+  const t=car.terrain;
+  if(t){
+    const {dirt,sand,climb}=t;
+    return {grip:ice&&type===2?.58:[.9,1+.02*dirt,.8+.03*sand,.9+.012*climb,.93+.018*dirt][type],
+      drive:ice&&type===2?.86:[.9,.98+.014*dirt,.82+.024*sand,.96+.01*climb,.95+.013*dirt][type],
+      resist:[.23,.4-.014*dirt,.82-.05*sand,.45,.55-.02*dirt][type],
+      top:type===0?.92:type===2?.94:1,climb:1-.035*climb};
+  }
+  return {grip:ice&&type===2?(kit?.56:.23):(kit?[.92,1,.80,.88,.91]:[1,.70,.38,.62,.56])[type],
+    drive:ice&&type===2?(kit?.84:.54):(kit?[.93,.98,.82,.96,.95]:[1,.78,.34,.65,.58])[type],
+    resist:(kit?[.23,.4,.79,.45,.55]:[.2,.65,1.22,.93,.86])[type],top:kit?.94:1,climb:1};
+}
+function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
   const world=canyonWorld(region), {sample,surface}=world;
   const boundary=region?world.edge-36:1425;
   const state={cards:0,clock:0,v:0,s:0,distance:0,accel:0,turn:0,wheelAngle:0,drift:0,reverse:false,
     braking:false,boost:0,nitro:car.tank,skills:{total:0,timer:0},count:0,smack:0,meters:0,condition:1};
-  const traffic=dustTraffic(world);
+  if(car.terrain)kit=true;
+  const traffic=dustTraffic(world,trails);
   const walls=new Map();
   const hash=(x,z)=>Math.floor(x/40)+256*Math.floor(z/40);
   function block(x,z,r){
@@ -165,7 +158,7 @@ function canyonDrive(car,start=0,kit=true,region=null){
         walls.get(key).push({x,z,r});
       }
   }
-  let velocity=0,yawRate=0,slide=0,vert=0,reverseDelay=0;
+  let velocity=0,yawRate=0,slide=0,vert=0,reverseDelay=0,topSpeed=car.terrain?1:kit?.94:1;
   const s=state;
   function tilt(){
     const x=s.x,z=s.z,fx=Math.sin(s.h),fz=-Math.cos(s.h);
@@ -187,12 +180,37 @@ function canyonDrive(car,start=0,kit=true,region=null){
     tilt();s.y=s.floor;s.pitch=Math.atan(s.grade);s.roll=Math.atan(s.cross);
   }
   warp(world.stops[start]);
+  // Push the player off another car. Rivals move with the race, so only a real
+  // difference in speed counts as a hit against them.
+  function strike(c,rival=false){
+    const dx=s.x-c.x,dz=s.z-c.z;
+    if(dx*dx+dz*dz>23||s.y-s.floor>2)return false;
+    const along=pe(dx*Math.sin(c.h)-dz*Math.cos(c.h),-1.3,1.3);
+    const u=dx-along*Math.sin(c.h),v=dz+along*Math.cos(c.h),r=car.z[0]+1;
+    const d=Math.hypot(u,v);
+    if(d>=r||d<.001)return false;
+    s.x+=u/d*(r-d+.03);s.z+=v/d*(r-d+.03);
+    if(rival){
+      const closing=velocity-c.v*Math.cos(s.h-c.h);
+      const end=Math.abs(along)>1.29;
+      if(end&&Math.abs(closing)>5){
+        s.hitX=0;s.hitZ=-Math.sign(closing)*car.z[1];
+        s.smack=pe(Math.abs(closing)/26);s.count++;
+      }
+      velocity=end?velocity-closing*.9:velocity*.996;
+      return true;
+    }
+    c.hold=.8;
+    if(Math.abs(velocity)>3){
+      s.hitX=0;s.hitZ=-Math.sign(velocity)*car.z[1];
+      s.smack=pe(Math.abs(velocity)/26);s.count++;velocity*=-.16;
+    }
+    return true;
+  }
   function step(dt,input){
     s.clock+=dt;s.smack*=Math.exp(-dt*5);
     const type=s.terrain,rough=type!==0,hand=input.hand;
-    const grip=world.ice&&type===2?(kit?.56:.23):(kit?[.92,1,.80,.88,.91]:[1,.70,.38,.62,.56])[type];
-    const drive=world.ice&&type===2?(kit?.84:.54):(kit?[.93,.98,.82,.96,.95]:[1,.78,.34,.65,.58])[type];
-    const resistance=(kit?[.23,.4,.79,.45,.55]:[.2,.65,1.22,.93,.86])[type];
+    const {grip,drive,resist:resistance,top:pace,climb}=surfaceFeel(car,type,kit,world.ice);
     if(input.brake&&velocity<.1&&!input.gas)reverseDelay+=dt;else reverseDelay=0;
     const reverse=reverseDelay>.27||velocity<-.1;
     const braking=reverse?input.gas:input.brake;
@@ -201,10 +219,11 @@ function canyonDrive(car,start=0,kit=true,region=null){
     const boost=input.nitro&&s.nitro>0&&gas&&!reverse&&!s.air;
     s.nitro=pe(s.nitro+(boost?-1:car.refill)*dt,0,car.tank);
     s.boost=nt(s.boost,boost?1:0,dt*10);
-    const top=reverse?10:car.speed/3.6*(kit?.94:1);
+    topSpeed+=(pace-topSpeed)*Math.min(1,dt*1.5);
+    const top=reverse?10:car.speed/3.6*topSpeed;
     const load=pe(s.v/top,0,1.4);
     const power=gas*(car.acc*drive*car.traction*(1-.85*load**2.4)+(boost?car.thrust:0));
-    const force=s.air?0:(reverse?-1:1)*power-9.81*s.grade/Math.hypot(1,s.grade);
+    const force=s.air?0:(reverse?-1:1)*power-9.81*(s.grade>0?climb:1)*s.grade/Math.hypot(1,s.grade);
     const drag=s.air?0:resistance+.48*load**2+(braking*14*car.brakes+(hand?5.8:0))*grip;
     const prev=velocity;
     velocity+=force*dt;
@@ -219,25 +238,13 @@ function canyonDrive(car,start=0,kit=true,region=null){
     yawRate=nt(yawRate,s.air?0:yaw,dt*(hand?6:10)*car.response);
     s.h+=yawRate*dt;
     s.turn=pe(yawRate*velocity/(car.grip*1.8),-1,1);
-    s.drift=nt(s.drift,pe(Math.abs(s.turn)*(hand?1.2:rough?.32:.09)),dt*6);
+    s.drift=nt(s.drift,pe(Math.abs(s.turn)*(hand?1.2:rough?.32*(car.loose||1):.09)),dt*6);
     slide=nt(slide,Math.sign(s.turn)*s.drift*.48,dt*6);
     s.body=s.h+slide;
     const distance=velocity*dt/Math.hypot(1,s.grade);
     s.x+=Math.sin(s.h)*distance;s.z-=Math.cos(s.h)*distance;
     traffic.tick(dt,s);
-    for(const c of traffic.cars){
-      const dx=s.x-c.x,dz=s.z-c.z;
-      if(dx*dx+dz*dz>23||s.y-s.floor>2)continue;
-      const along=pe(dx*Math.sin(c.h)-dz*Math.cos(c.h),-1.3,1.3);
-      const u=dx-along*Math.sin(c.h),v=dz+along*Math.cos(c.h),r=car.z[0]+1;
-      const d=Math.hypot(u,v);
-      if(d>=r||d<.001)continue;
-      c.hold=.8;s.x+=u/d*(r-d+.03);s.z+=v/d*(r-d+.03);
-      if(Math.abs(velocity)>3){
-        s.hitX=0;s.hitZ=-Math.sign(velocity)*car.z[1];
-        s.smack=pe(Math.abs(velocity)/26);s.count++;velocity*=-.16;
-      }
-    }
+    for(const c of traffic.cars)strike(c);
     const obstacles=walls.get(hash(s.x,s.z));
     if(obstacles)for(const o of obstacles){
       const dx=s.x-o.x,dz=s.z-o.z,r=o.r+car.z[0],d2=dx*dx+dz*dz;
@@ -256,7 +263,7 @@ function canyonDrive(car,start=0,kit=true,region=null){
     }
     s.v=Math.abs(velocity);s.reverse=velocity<-.08;
     s.s+=distance;s.distance+=Math.abs(distance);
-    if(region)frontierActivities(world,s);else dustActivities(s);
+    if(!s.mission){if(region)frontierActivities(world,s);else dustActivities(s)}
     tilt();
     const groundRate=velocity*s.grade/Math.hypot(1,s.grade);
     vert-=9.81*dt;
@@ -268,6 +275,6 @@ function canyonDrive(car,start=0,kit=true,region=null){
     s.roll=nt(s.roll,Math.atan(s.cross),dt*13);
   }
   return {canyon:true,car,world,traffic,state,step,block,get kit(){return kit},
-    switchKit(){kit=!kit},warp,zone:()=>0,opponents:[],
+    switchKit(){if(!car.terrain)kit=!kit},warp,strike,zone:()=>0,opponents:[],
     reset:()=>warp(world.nearest(s.x,s.z)),target:null};
 }

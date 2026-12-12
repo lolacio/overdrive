@@ -1,10 +1,5 @@
 // Dust Junction. Street centrelines are also used for the road paint,
 // the atlas, recovery and testing clearance along the new streets.
-const dustGrid=[
-  [-535,952,190,952],[-371,1038,166,1038],[-169,866,166,866],[-200,1114,10,1114],
-  [-308,982,-308,1104],[-220,905,-220,1139],[-132,844,-132,1156],
-  [-44,813,-44,1140],[44,798,44,1100],[132,866,132,1054]
-];
 const dustTrial=[[-176,952],[2,952],[108,952],[132,895],[78,866],[-105,866],
   [-132,910],[-132,1010],[-65,1038],[44,1038],[112,1038],[132,983],[76,952],[-176,952]];
 const dustBends={3:[132,952],4:[132,866],6:[-132,866],8:[-132,1038],11:[132,1038],12:[132,952]};
@@ -51,13 +46,13 @@ function dustLoop(left,north,right,south){
   points.at(-1).h=points[0].h;
   return points;
 }
-function dustTraffic(w){
+function dustTraffic(w,trails=[]){
   const cars=[];
-  function add(path,dir,count,v,phase){
+  function add(path,dir,count,v,phase,lane=3.05){
     const length=path.at(-1).s,start=cars.length;
     for(let i=0;i<count;i++){
       const s=length*(i+phase)/count;
-      cars.push({next:start+(i+dir+count)%count,path,dir,s,length,v,index:0,paint:(cars.length*7+3)%12,hold:0});
+      cars.push({next:start+(i+dir+count)%count,path,dir,s,length,v,index:0,lane,paint:(cars.length*7+3)%12,hold:0});
     }
   }
   // Clockwise around adjacent blocks so the shared avenue has one flow
@@ -71,6 +66,15 @@ function dustTraffic(w){
   add(dustLoop(-220,952,132,1038),1,12,10.8,.31);
   add(dustLoop(-132,866,132,952),1,9,9.3,.64);
   for(const dir of [-1,1])add(w.paths[0],dir,18,19,dir>0?.28:.71);
+  }
+  // Trail traffic drives out on one side and comes back on the other.
+  for(const id of trails){
+    const out=w.paths[id].slice(1,-1).map(({x,z,h})=>({x,z,h}));
+    const path=[...out,...out.map(p=>({...p,h:p.h+Math.PI})).reverse()];
+    path.push({...path[0],h:path[0].h+2*Math.PI});
+    let s=0;
+    path.forEach((p,i)=>{if(i)s+=Math.max(.5,Math.hypot(p.x-path[i-1].x,p.z-path[i-1].z));p.s=s});
+    add(path,1,Math.max(2,Math.round(s/330)),9+id%3,.37,2.15);
   }
   function tick(dt,player){
     for(const c of cars){
@@ -92,8 +96,8 @@ function dustTraffic(w){
       const p=path[c.index],q=path[c.index+1],t=(c.s-p.s)/(q.s-p.s);
       const angle=p.h+Math.atan2(Math.sin(q.h-p.h),Math.cos(q.h-p.h))*t;
       c.h=angle+(c.dir===1?0:Math.PI);
-      c.x=p.x+(q.x-p.x)*t+Math.cos(c.h)*3.05;
-      c.z=p.z+(q.z-p.z)*t+Math.sin(c.h)*3.05;
+      c.x=p.x+(q.x-p.x)*t+Math.cos(c.h)*c.lane;
+      c.z=p.z+(q.z-p.z)*t+Math.sin(c.h)*c.lane;
     }
   }
   tick(0);

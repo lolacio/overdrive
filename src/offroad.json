@@ -1,0 +1,12 @@
+[
+  {"name":"Pika R2","type":"Rally hatch","grade":"B","price":110000,"speed":184,"acc":7.1,"grip":11.1,"armor":132,"color":1,"family":8,"engine":"1.6 I4 turbo","drive":"AWD","base":10,"scale":[0.97,1.03,0.97],"lift":0.075,"tyre":1.06,
+   "terrain":{"dirt":6.2,"sand":4.2,"climb":5.4},"job":"Easy to control. A good first rally car"},
+  {"name":"Norr 240 Rally","type":"Rally estate","grade":"B","price":145000,"speed":191,"acc":7.0,"grip":10.9,"armor":178,"color":3,"family":8,"engine":"2.3 I4 turbo","drive":"AWD","base":9,"scale":[0.985,1.01,0.95],"lift":0.085,"tyre":1.05,
+   "terrain":{"dirt":7.0,"sand":5.2,"climb":6.4},"job":"Stable on long gravel roads"},
+  {"name":"Vela S","type":"Classic rally coupe","grade":"A","price":185000,"speed":199,"acc":7.9,"grip":10.5,"armor":124,"color":0,"family":8,"engine":"2.4 V6","drive":"RWD","base":18,"scale":[0.93,1.02,0.86],"lift":0.08,"tyre":1.04,
+   "terrain":{"dirt":7.4,"sand":4.6,"climb":5.8},"job":"Big slides. Made for drift events"},
+  {"name":"Torvik RX","type":"Turbo rally wagon","grade":"A","price":240000,"speed":208,"acc":8.7,"grip":11.5,"armor":166,"color":2,"family":8,"engine":"2.5 I5 turbo","drive":"AWD","base":22,"scale":[0.957,1.06,0.94],"lift":0.075,"tyre":1.03,
+   "terrain":{"dirt":8.3,"sand":6.4,"climb":7.6},"job":"The best all-rounder"},
+  {"name":"Kuro B6","type":"Wide-body rally","grade":"A","price":320000,"speed":219,"acc":10.4,"grip":11.0,"armor":140,"color":4,"family":8,"engine":"2.1 I4 twin-charged","drive":"AWD","base":11,"scale":[1.03,0.97,0.98],"lift":0.065,"tyre":1.06,
+   "terrain":{"dirt":9.4,"sand":6.9,"climb":8.6},"job":"Fastest on dirt, hard to control"}
+]

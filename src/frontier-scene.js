@@ -1,3 +1,10 @@
+// Headlamps on the ground in front of the player at night.
+const driverLamps=`
+  vec2 delta=p-driver.xy;
+  float front=dot(delta,driver.zw),across=abs(dot(delta,vec2(-driver.w,driver.z)));
+  float lamp=smoothstep(0.,3.,front)*(1.-smoothstep(12.,68.,front))*(1.-smoothstep(1.7+.14*front,3.+.29*front,across));
+  diffuseColor.rgb*=1.+night*lamp*4.;
+`;
 // The daytime ground and the night sprint use the same surface coordinates
 // as the tyre model. The city grid is painted separately at intersections.
 function frontierPaint(w){
@@ -44,10 +51,6 @@ function frontierPaint(w){
     tar=mix(vec3(.092,.102,.117),vec3(.95),max(step(dist,.38)*step(.43,fract(p.x/24.)),step(15.,dist)*step(dist,15.32)));
   }`:''}
   diffuseColor.rgb=mix(tar,meadow,smoothstep(6.66,6.91,road+.15*grit));
-  vec2 delta=p-driver.xy;
-  float front=dot(delta,driver.zw),across=abs(dot(delta,vec2(-driver.w,driver.z)));
-  float lamp=smoothstep(0.,3.,front)*(1.-smoothstep(12.,68.,front))*(1.-smoothstep(1.7+.14*front,3.+.29*front,across));
-  diffuseColor.rgb*=1.+night*lamp*4.;
   `;
 }
 function frontierSky(sky,drive){

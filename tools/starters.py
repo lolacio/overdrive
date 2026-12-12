@@ -1,9 +1,52 @@
 """Build new starter bodies and lightweight grid models from shared platforms.
 The original numbered assets are read-only. Requires Python 3 and numpy.
+Run without arguments to build cars that have no model yet, or name the cars
+to rebuild. Other finished models keep their bytes and their download.
 """
 from pathlib import Path
-import json, gzip, struct, hashlib
+import json, gzip, struct, hashlib, sys
 import numpy as np
+sys.path.insert(0,str(Path(__file__).parent))
+from rally import dress
+
+def fitRally(car,doc,blob,nodes,body,parts,colors,spec,attach,primitive,array,bounds):
+    """Add the rally parts, then raise the body over taller tyres."""
+    names={nodes[n].get('name') for n in body}
+    for mat,(verts,norms,tris) in parts.items():
+        # The light traffic model has no separate finish for every small part.
+        if mat not in names and mat not in colors:mat='Trim'
+        if mat not in names:
+            doc['materials'].append(dict(name=mat,doubleSided=True,pbrMetallicRoughness=dict(
+                baseColorFactor=[*colors[mat],1],metallicFactor=.08,roughnessFactor=.34)))
+            ids=[]
+            for kind,comp in (('VEC3',5126),('VEC3',5126),('SCALAR',5123)):
+                doc['bufferViews'].append(dict(buffer=0,byteOffset=0,byteLength=0))
+                ids.append(len(doc['accessors']))
+                doc['accessors'].append(dict(bufferView=len(doc['bufferViews'])-1,componentType=comp,count=0,type=kind,
+                    **({'min':[0,0,0],'max':[0,0,0]} if kind=='VEC3' else {})))
+            doc['meshes'].append(dict(primitives=[dict(attributes=dict(POSITION=ids[0],NORMAL=ids[1]),indices=ids[2],material=len(doc['materials'])-1)]))
+            nodes.append(dict(name=mat,mesh=len(doc['meshes'])-1))
+            body.append(len(nodes)-1);names.add(mat)
+        attach(primitive(mat),verts,norms,tris)
+    for mat in doc['materials']:
+        if mat['name']=='Alloy':mat['pbrMetallicRoughness'].update(baseColorFactor=[*spec['rim'],1],metallicFactor=.35,roughnessFactor=.33)
+    lifted={nodes[n]['mesh'] for n in body if 'matrix' not in nodes[n]}
+    used={n['mesh'] for n in nodes if 'mesh' in n}
+    calipers={nodes[n]['mesh'] for n in body if 'matrix' in nodes[n]}
+    for m in used:
+        idx=doc['meshes'][m]['primitives'][0]['attributes']['POSITION']
+        pts=array(idx)
+        if m in lifted:pts+=np.array([0,car['lift'],0],'<f4')
+        elif m not in calipers:pts*=np.array([1.04,car['tyre'],car['tyre']],'<f4')
+        bounds(idx,pts)
+        del pts
+    for n in nodes:
+        if (n.get('name') or '').startswith('Wheel_'):
+            n['matrix'][12]+=np.sign(n['matrix'][12])*spec['flare']*.75
+            n['matrix'][13]*=car['tyre']
+        elif nodes.index(n) in body and 'matrix' in n:
+            n['matrix'][12]+=np.sign(n['matrix'][12])*spec['flare']*.75
+            n['matrix'][13]*=car['tyre']
 
 def make(car, fleet):
     source = car['base'] + (36 if fleet else 0)
@@ -50,10 +93,13 @@ def make(car, fleet):
         bounds(attr['NORMAL'],normal)
         del pts, normal
     by_name = {mat['name']:mat['pbrMetallicRoughness'] for mat in doc['materials']}
-    by_name['Alloy']['baseColorFactor'] = dict(silver=[.52,.54,.6,1],black=[.05,.06,.085,1],bronze=[.41,.225,.085,1])[car['rim']]
-    by_name['Smoke']['baseColorFactor'] = [.013,.029,.046,.42 if car['rim']=='black' else .32]
+    rally = 'terrain' in car
+    tyres = next(i for i,n in enumerate(doc['meshes']) if any(
+        x.get('mesh')==i and x.get('name')=='Rubber' for x in nodes) and not any(nodes[b].get('mesh')==i for b in body))
+    if not rally:by_name['Alloy']['baseColorFactor'] = dict(silver=[.52,.54,.6,1],black=[.05,.06,.085,1],bronze=[.41,.225,.085,1])[car['rim']]
+    by_name['Smoke']['baseColorFactor'] = [.013,.029,.046,.42 if car.get('rim')=='black' else .32]
     if 'Leather' in by_name:
-        by_name['Leather']['baseColorFactor'] = [.057,.062,.078,1] if car['rim']!='bronze' else [.205,.085,.029,1]
+        by_name['Leather']['baseColorFactor'] = [.057,.062,.078,1] if car.get('rim')!='bronze' else [.205,.085,.029,1]
 
     # Fit stripes and mouldings to the body, batching them into the existing
     # black trim. Evaluate each surface once here, never during gameplay.
@@ -94,7 +140,7 @@ def make(car, fleet):
             if not hits.any(): return None
             return (depths[hits]*bary[hits]).sum(1).max()+.004
         return project
-    pattern=car['livery']
+    pattern=car.get('livery')
     step=9 if fleet else 23
     hood_stripes = dict(offset=[(-.24,.064),(-.32,.012)],twin=[(-.125,.095),(.125,.095)],
         rally=[(-.29,.035),(.29,.035)],blade=[(.20,.11),(.335,.009)],
@@ -112,7 +158,7 @@ def make(car, fleet):
     line=dict(offset=[(.32,.022)],twin=[(.31,.067)],sill=[(.30,.09),(.42,.015)],
               rally=[(.35,.045),(.42,.026)],blade=[(.30,.04)],pinstripe=[(.66,.013),(.69,.008)],
               cowl=[(.37,.02)],touring=[(.32,.072),(.41,.015)],wide=[(.35,.042)])
-    for y,thick in line[pattern]:
+    for y,thick in line.get(pattern,[]):
         rows=[]
         for z in np.linspace(-axle+.52,axle-.52,step):
             slope=max(0,z-.35)*(.28 if pattern in ('rally','blade','sill') else 0)
@@ -122,6 +168,9 @@ def make(car, fleet):
         if len(rows)>1:
             ribbon(rows)
             ribbon(np.array(rows)*[-1,1,1])
+    if rally:
+        radius = doc['accessors'][doc['meshes'][tyres]['primitives'][0]['attributes']['POSITION']]['max'][1]
+        parts,colors,spec=dress(car,fleet,side,projection(1),length,width,axle*size,radius)
     del a,f
     def extend(idx,data,kind):
         acc=doc['accessors'][idx]
@@ -136,20 +185,38 @@ def make(car, fleet):
         if 'min' in acc:
             if kind=='<f4':bounds(idx,array(idx))
             else:acc['max']=[int(extra.max())]
-    start=doc['accessors'][trim['attributes']['POSITION']]['count']
-    extend(trim['attributes']['POSITION'],newverts,'<f4')
-    extend(trim['attributes']['NORMAL'],newnorms,'<f4')
-    extend(trim['indices'],np.array(newfaces)+start,'<u2')
+    def attach(pr,verts,norms,tris):
+        start=doc['accessors'][pr['attributes']['POSITION']]['count']
+        assert start+len(verts)<65536
+        extend(pr['attributes']['POSITION'],verts,'<f4')
+        extend(pr['attributes']['NORMAL'],norms,'<f4')
+        extend(pr['indices'],np.array(tris).ravel()+start,'<u2')
+    if newverts:attach(trim,newverts,newnorms,newfaces)
+    if rally:
+        fitRally(car,doc,blob,nodes,body,parts,colors,spec,attach,primitive,array,bounds)
     blob.extend(bytes(-len(blob)%4))
     doc['buffers'][0]['byteLength']=len(blob)
     meta=json.dumps(doc,separators=(',',':')).encode()
     meta+=b' '*(-len(meta)%4)
     glb=struct.pack('<4sIIII',b'glTF',2,len(meta)+len(blob)+28,len(meta),0x4e4f534a)+meta+struct.pack('<I4s',len(blob),b'BIN\0')+blob
     packed=gzip.compress(glb,compresslevel=6,mtime=0)
-    path='cars/'+car['name'].split()[0].lower()+('-grid-' if fleet else '-')+hashlib.sha256(packed).hexdigest()[:14]+'.bin'
+    path='cars/'+key(car)+('-grid-' if fleet else '-')+hashlib.sha256(packed).hexdigest()[:14]+'.bin'
     Path(path).write_bytes(packed)
     return path
 
-cars=json.loads(Path('src/starters.json').read_text())
-paths=[[make(car,fleet) for car in cars] for fleet in (False,True)]
-Path('src/models.json').write_text(json.dumps(paths,indent=2)+'\n')
+def key(car):
+    words=car['name'].split()
+    # Rally versions share a first name with their road car.
+    return words[0].lower()+('-rally' if 'terrain' in car else '')
+
+if __name__=='__main__':
+    cars=[c for name in ('starters','offroad') for c in json.loads(Path(f'src/{name}.json').read_text())]
+    old=json.loads(Path('src/models.json').read_text())
+    for fleet in (0,1):
+        old[fleet]+=[None]*(len(cars)-len(old[fleet]))
+        for i,car in enumerate(cars):
+            if old[fleet][i] is None or car['name'] in sys.argv[1:]:
+                if old[fleet][i] and 'terrain' in car:Path(old[fleet][i]).unlink(missing_ok=True)
+                old[fleet][i]=make(car,bool(fleet))
+                print(old[fleet][i],Path(old[fleet][i]).stat().st_size)
+    Path('src/models.json').write_text(json.dumps(old,indent=2)+'\n')

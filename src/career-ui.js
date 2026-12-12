@@ -7,7 +7,9 @@ function qm(save,event,{btn,nf,km,time}) {
     !unlocked?'Win '+(requirement(event)-wins)+' more to enter':
     scores[final.id]?.win?'Chapter complete':wins>=11?'Boss duel open':(11-wins)+' wins to '+event.boss;
   const sweep=jf(scores,chapter)?'Sweep earned':'Win all 15 for '+(save.levels[event.driver]?nf(Jf(event.driver))+' CR':je[event.driver].name);
-  const course=event.street?No(event.street.origin).name+' · '+(event.street.gates.length-1)+' gates':
+  const [pick,why]=advice(event);
+  const surface=event.course?.free?'Open ground':event.course?.sealed>.98?'Asphalt':event.course?.sealed<.02?'Gravel':'Asphalt '+Math.round(100*(event.course?.sealed||0))+'% · Gravel';
+  const course=event.canyon?'Red Canyon · '+surface+(event.laps>1?' · '+event.laps+' laps':'')+(event.night?' · Night':''):event.street?No(event.street.origin).name+' · '+(event.street.gates.length-1)+' gates':
     event.meters?sn[event.zone].name+' · Highway':sn[event.zone].circuit+(event.reverse?' · Reverse':'')+' · '+event.laps+' lap'+(event.laps>1?'s':'');
   const chapters=Nr.map(([name],index)=>{
     const won=Ds[index].filter(item=>scores[item.id]?.win).length;
@@ -20,12 +22,12 @@ function qm(save,event,{btn,nf,km,time}) {
     const result=scores[item.id];
     const label=result?.perfect?'Perfect':result?.clean?'Clean':result?.win?'Won':qo(scores,item)?nf(item.reward)+' CR':'Locked';
     return btn('entry'+item.id,`<span class="roundno">${result?.win?'✓':Xm(item.slot+1)}</span>
-      <div class="info"><div class="small">${yh[item.format]}</div><div class="heading">${item.name}</div></div>
+      <div class="info"><div class="small">${item.canyon&&item.format==='sprint'?'Rally sprint':yh[item.format]}</div><div class="heading">${item.name}</div></div>
       <span class="small">${label}</span>`,'card '+(event===item?'selected ':'')+(item.finale?'boss':''));
   }).join('');
   return `<div class="season" style="--tint:${event.tint}">
     <div class="chapters">${chapters}</div>
-    <div class="split mission"><span>${status}</span><span class="small">${sweep} · ${os.filter(item=>scores[item.id]?.win).length} / 60 wins</span></div>
+    <div class="split mission"><span>${status}</span><span class="small">${sweep} · ${os.filter(item=>scores[item.id]?.win).length} / ${os.length} wins</span></div>
     <div class="schedule"><div class="stages">
       <div class="stage-tabs">${stages.map((stage,index)=>btn('stage'+index,stage+' <span>'+Ds[chapter].slice(index*5,index*5+5).filter(item=>scores[item.id]?.win).length+'/5</span>',index===page?'current':'')).join('')}</div>
       <div class="rounds">${rounds}</div></div>
@@ -34,6 +36,7 @@ function qm(save,event,{btn,nf,km,time}) {
         <div class="split"><span class="small">${course}</span><b>${km(event.length)}</b></div>
         <div class="heading">${event.name}</div><p>${event.traffic?['','Light','Moderate','Heavy'][event.traffic]+' traffic · ':''}${el(event,car)}</p>
         <div class="tiers" role="group" aria-label="Mission difficulty">${choices}</div>
+        <div class="sub pick">${event.loan!=null?'Why this car':'Recommended · <b>'+je[pick].name+'</b>'} · ${why}</div>
         <div class="split detail"><span>${event.loan!=null?'Loan car':'Equipped'} · ${car.name}</span>
           <strong>${record?.win?'Replay 75% · ':''}${nf(Qf(event,scores))} CR</strong></div>
         <div class="sub">${record?.best?'Best '+time(record.best)+' · ':''}${record?.clean?'Clean ✓':'Clean +20%'} · ${record?.perfect?'Perfect ✓':'Perfect +10% on Hard or Extreme'}</div>
@@ -43,7 +46,7 @@ function qm(save,event,{btn,nf,km,time}) {
 }
 function al(event=Ns) {
   Ns=event;
-  const heading=Fs[os.at(-1).id]?.win?'West Coast champion':'West Coast / Career';
+  const heading=event.chapter>3?'Frontier / Career':Fs[59]?.win?'West Coast champion':'West Coast / Career';
   ci(heading,qm(he,event,{btn:ke,nf:qi,km:Dn,time:Xi}),'career');
 }
 function Uy(){
@@ -52,18 +55,20 @@ function Uy(){
   he.total+=state.distance;
   he.money+=total;
   Hi();
-  const champion=Je===os.at(-1)&&first;
+  const champion=Je.finale&&first&&(Je.chapter===3||Je===os.at(-1));
   const next=Fr(Fs);
-  const message=!won?el(Je,me.car):champion?'All four West Coast bosses defeated':
-    first&&Je.finale?Nr[Je.chapter+1][0]+' unlocked':jf(Fs,Je.chapter)&&os.every(item=>Fs[item.id]?.win)?'West Coast complete':
+  const message=!won?el(Je,me.car):champion?(Je.chapter===3?'All four West Coast bosses defeated · '+Nr[4][0]+' unlocked':'Red Canyon is yours'):
+    first&&Je.finale?Nr[Je.chapter+1][0]+' unlocked':jf(Fs,Je.chapter)&&os.every(item=>Fs[item.id]?.win)?'Career complete':
     'Next · '+next.name;
-  const title=!won?reason:champion?'West Coast champion':perfect?'Perfect win':bonus?'Clean victory':'Victory';
+  const title=!won?reason:champion?(Je.chapter===3?'West Coast champion':Je.title+' champion'):perfect?'Perfect win':bonus?'Clean victory':'Victory';
   const summary=Je.meters?At('Distance',Dn(state.distance))+At('Close passes',state.bonus/120):
+    Je.canyon&&Je.goalPoints?At(Je.format==='drift'?'Drift points':'Metres in the air',state.points+' / '+Je.goalPoints):
     Je.format==='drift'?At('Drift points',state.skills.total+' / '+Je.goalPoints):
-    isTimed(Je)?At('Gates cleared',(state.gate-1)+' / '+(Je.street.gates.length-1)):
+    isTimed(Je)?At('Gates cleared',(state.gate-1)+' / '+((Je.course||Je.street).gates.length-1)):
     At('Position','P'+state.place+' / '+(Je.rivals+1));
   ci(title,'<p>'+Je.name+' · '+me.car.name+' · '+difficulties[Je.level]+' · '+rewardPercent[Je.level]+'%</p>'+summary+
     At('Time',Xi(state.clock))+At('Impacts / Resets',state.count+' / '+(state.reset||0))+
+    (Je.canyon&&state.skills.total?At('Slides and near misses',ls(state.skills.total)):'')+
     At(first?'Win reward':won?'Replay · 75%':'Credits earned',ls(prize))+
     (bonus?At('Clean bonus',ls(bonus)):'')+(perfect?At('Perfect bonus',ls(perfect)):'')+
     (gift?At('Won all 15 · New car',gift):credit?At('Won all 15 · Car owned',ls(credit)):'')+

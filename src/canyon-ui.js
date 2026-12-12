@@ -74,7 +74,7 @@ function canyonAtlas(w){
   canyonRelief={world:w,atlas};
   return atlas;
 }
-function canyonChart(canvas,w,s,selection,full){
+function canyonChart(canvas,w,s,selection,full,race=null){
   const ctx=canvas.getContext('2d'),size=canvas.width;
   ctx.save();ctx.fillStyle='#331f1c';ctx.fillRect(0,0,size,size);
   const scale=size/(full?w.span:540);
@@ -102,6 +102,19 @@ function canyonChart(canvas,w,s,selection,full){
     }
     ctx.lineWidth=full?12:5;ctx.strokeStyle='#bbff19';ctx.stroke();
     ctx.fillStyle='#ccff18';ctx.beginPath();ctx.arc(...route[0],full?30:13,0,zn);ctx.fill();
+  }
+  if(race){
+    const {path,gates}=race.mission.course,next=gates[Math.min(s.gate,gates.length-1)];
+    ctx.beginPath();ctx.moveTo(s.x,s.z);ctx.lineTo(next.x,next.z);
+    for(const p of path)if(p.s>next.s&&p.s<next.s+(full?1e5:500))ctx.lineTo(p.x,p.z);
+    ctx.lineWidth=full?14:6;ctx.strokeStyle='#bbff19';ctx.stroke();
+    ctx.fillStyle='#ccff18';ctx.beginPath();ctx.arc(next.x,next.z,full?30:13,0,zn);ctx.fill();
+    const end=gates.at(-1);
+    if(full){ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(end.x,end.z,34,0,zn);ctx.fill()}
+    for(const r of race.opponents){
+      ctx.fillStyle='#ff5a3c';ctx.strokeStyle='#24150f';ctx.lineWidth=full?8:3;
+      ctx.beginPath();ctx.arc(r.x,r.z,full?26:9,0,zn);ctx.fill();ctx.stroke();
+    }
   }
   const dest=w.stops[selection];
   if(s&&dest){
@@ -148,7 +161,8 @@ function canyonMenu(){
   const places=w.stops.map((p,i)=>ke('outpost'+i,
     '<b>'+(i+1)+'</b><span>'+p.name+'</span><small>'+Math.round(p.y)+' m</small>',
     'outpost','aria-pressed="'+(i===canyonStart)+'"')).join('');
-  const kit=drive?'':`<div class="kit">${ke('kit0','Road','', 'aria-pressed="'+!canyonKit+'"')}${ke('kit1',region?.tires||'Off-road','', 'aria-pressed="'+canyonKit+'"')}</div>
+  const rally=!!je[he.id].terrain;
+  const kit=drive?'':rally?'<div class="sub">'+je[he.id].name+' runs its own rally suspension and tires.</div>':`<div class="kit">${ke('kit0','Road','', 'aria-pressed="'+!canyonKit+'"')}${ke('kit1',region?.tires||'Off-road','', 'aria-pressed="'+canyonKit+'"')}</div>
     <div class="sub">${canyonKit?(w.ice?'Studded tires. More grip on ice and snow.':'Raised suspension and all-terrain tires. More grip on loose ground.'):'Standard ride height and tires. Best for paved roads.'}</div>`;
   const activity=drive?(drive.state.trial?ke('endTrial','End time trial','secondary'):
     ke('dustRun',region?region.trial+' · Night sprint →':'Main Street time trial →','secondary')):'';
@@ -200,6 +214,11 @@ function canyonAction(action){
     }
   }
   if(!me?.canyon)return false;
+  if(me.mission){
+    if(action==='map'||action==='events'){missionMap(me);return true}
+    if(action==='reset'){me.reset();me.mapTime=0;fg(0);if(Ei)ol();Kn('Back at the last gate');return true}
+    return action==='street';
+  }
   if(action==='street'&&(me.world.service||dustService)(me.state)){
     me.switchKit();canyonKit=me.kit;Kn(canyonKit?(me.world.region?.tires||'Off-road')+' setup fitted':'Road setup fitted');return true;
   }
@@ -208,11 +227,12 @@ function canyonAction(action){
   return false;
 }
 function canyonHUD(drive,speed){
+  if(drive.mission)return missionHUD(drive,speed);
   const s=drive.state,w=drive.world,goal=w.stops[drive.target],book=frontierBook(w),cards=w.cards||dustCards,trial=w.trial||dustTrial;
   const place=w.region?.name||(dustTown(s.x,s.z)?'Dust Junction':'Red Canyon');
   St('gear',s.reverse?'R':Math.min(6,1+Math.floor(5.65*speed)));
   St('speed',String(Math.round(s.v*3.6)));
-  St('rank',(w.region?.ground||canyonSurfaces)[s.terrain]);St('lap',drive.kit?(w.region?.tires||'Off-road'):'Road tires');
+  St('rank',(w.region?.ground||canyonSurfaces)[s.terrain]);St('lap',drive.car.terrain?'Rally setup':drive.kit?(w.region?.tires||'Off-road'):'Road tires');
   St('clock',Math.round(s.y)+' m');St('region',Math.round(s.grade*100)+'% grade');
   St('condition',Dn(s.distance)+' · '+place);
   St('cue','');
@@ -241,7 +261,7 @@ function canyonHUD(drive,speed){
       hint=arrow+'  '+goal.name+' · '+Dn(d);
     }
   }
-  const service=(w.service||dustService)(s);
+  const service=!drive.car.terrain&&(w.service||dustService)(s);
   wt('pitService').hidden=!service;
   if(service&&!s.trial)hint='Garage · E or Tires to switch setup';
   St('message',s.edgeTime>s.clock?'Off route · Returned to road':hint);

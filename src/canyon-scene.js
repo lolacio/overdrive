@@ -5,11 +5,9 @@ function canyonGround(scene,w,shade,drive){
   const ground=lt(0xffffff,0,.92);
   ground.customProgramCacheKey=()=>w.region?.name||'red';
   ground.onBeforeCompile=shader=>{
-    if(w.region){
-      shader.uniforms.driver=drive.driver;
-      shader.uniforms.night=drive.light;
-      shader.fragmentShader='uniform vec4 driver;uniform float night;\n'+shader.fragmentShader;
-    }
+    shader.uniforms.driver=drive.driver;
+    shader.uniforms.night=drive.light;
+    shader.fragmentShader='uniform vec4 driver;uniform float night;\n'+shader.fragmentShader;
     shader.vertexShader='attribute vec4 routes;attribute vec4 climate;varying vec4 lane;varying vec4 biome;varying vec3 land;\n'+
       shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlane=routes;biome=climate;land=position;');
     shader.fragmentShader='varying vec4 lane;varying vec4 biome;varying vec3 land;\n'+er+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -41,7 +39,7 @@ function canyonGround(scene,w,shade,drive){
       tar=mix(tar,vec3(.94,.54,.066),yellow*fade);
       tar=mix(tar,vec3(.85,.80,.665),white*fade*smoothstep(4.1,5.1,trail));
       diffuseColor.rgb=mix(tar,dirt,smoothstep(6.68,6.91,road+.13*grit));
-      ${w.region?frontierPaint(w):dustPaint()}
+      ${w.region?frontierPaint(w):dustPaint()}${driverLamps}
       // SURFACE_SCANS
       diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.48,.60),biome.z);
     `);
@@ -448,9 +446,10 @@ function canyonScenery(scene,drive){
 function canyonScene(drive,model){
   const w=drive.world,region=w.region;
   drive.time={value:0};drive.light={value:0};drive.driver={value:[0,0,0,0]};
-  drive.state.cards=frontierBook(w).dustCards||0;
+  if(!drive.mission)drive.state.cards=frontierBook(w).dustCards||0;
   const scene=new vs(),sky=_y(scene,{sky:region?.sky||0x3885bf,haze:region?.haze||0xffd5a0,sun:0xffe1a8,dir:[-.48,.44,-.76]},!region);
-  if(region)frontierSky(sky,drive);
+  const dusk=region||drive.night;
+  if(dusk)frontierSky(sky,drive);
   scene.background=new we(0xffd1a1);
   scene.fog=new _a(region?.haze||0xffd1a1,region?.00044:.00096);
   const sun=new Qi(0xffebc3,2.46);
@@ -479,13 +478,19 @@ function canyonScene(drive,model){
   scene.add(model.root);
   const axle=model.wheels.map(w=>w.position.y);
   let fitted;
-  const trail=Ym(scene,model,drive.car,he.id);
+  const trail=Ym(scene,model,drive.car,Je?.loan??he.id);
+  const fitKit=!drive.car.terrain;
+  const pack=drive.opponents.map((r,i)=>{
+    scene.add(Vr[i].root);
+    for(const wheel of Vr[i].wheels)wheel.rotation.order='YXZ';
+    return Vr[i];
+  });
   let heading=s.h,night=null;
   return {scene,render(dt){
     drive.time.value=s.clock;
     const {world,car}=drive;
-    if(region){
-      const dark=!!s.trial;
+    if(dusk){
+      const dark=!!(s.trial||drive.night);
       if(night!==dark){
         night=dark;drive.light.value=dark?1:0;
         scene.fog.color.set(dark?0x192340:region.haze);
@@ -500,7 +505,7 @@ function canyonScene(drive,model){
     const speed=s.v*3.6/car.speed;
     Ja(model.root,{x:s.x,y:s.y,z:s.z,g:s.pitch,h:s.body},.024);
     model.root.rotation.z=s.roll;
-    if(fitted!==drive.kit){
+    if(fitKit&&fitted!==drive.kit){
       fitted=drive.kit;
       model.wheels.forEach((wheel,i)=>{
         const scale=fitted?1.09:1;
@@ -508,7 +513,7 @@ function canyonScene(drive,model){
         wheel.position.y=axle[i]*scale;
       });
     }
-    if(drive.kit)model.body.position.y+=.079;
+    if(fitKit&&drive.kit)model.body.position.y+=.079;
     model.tail.emissive.setRGB(s.braking?9:2.5,s.braking?.106:.012,.01);
     for(const wheel of model.wheels){
       wheel.rotation.order='YXZ';
@@ -534,6 +539,14 @@ function canyonScene(drive,model){
       focus.addScaledVector(axis,Math.round(at/texel)*texel-at);
     }
     sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(sunDir,270);
+    drive.opponents.forEach((r,i)=>{
+      const car=pack[i];
+      car.root.visible=(r.x-s.x)**2+(r.z-s.z)**2<520**2;
+      if(!car.root.visible)return;
+      Ja(car.root,{x:r.x,y:r.y,z:r.z,g:r.pitch,h:r.h},.024);
+      car.root.rotation.z=r.roll;
+      for(const wheel of car.wheels)wheel.rotation.x-=r.v*dt/je[r.id].z[9];
+    });
     Wn.updateMatrixWorld();drive.live=true;
     cull(s.x,s.z);
     trail(s,dt,model.root,false,0,0,as.kick);

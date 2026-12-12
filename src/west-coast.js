@@ -1,4 +1,4 @@
-// West Coast career. The engine supplies df (street routes), Ls (tracks) and Go (car stats).
+// Career. Chapters 1 to 4 are the West Coast, then the Frontier. The engine supplies df (street routes), Ls (tracks) and Go (car stats).
 const difficulties = ['Easy', 'Normal', 'Hard', 'Extreme'];
 const chapterSize = 15;
 const Nr = [
@@ -6,13 +6,15 @@ const Nr = [
   ['Breakwater',    'Mara',  10, 1000, 2000,  5000, '#45e4ce'],
   ['Iron District', 'Knox',  42, 2000, 3500, 10000, '#ff955a'],
   ['High Country',  'Yuna',  40, 3500, 6000, 20000, '#bbdf70'],
-  ['After Hours',   'Silas', 44, 6000, 9000, 35000, '#c695ff']
+  ['After Hours',   'Silas', 44, 6000, 9000, 35000, '#c695ff'],
+  ['Red Canyon',    'Dez',   46, 8000, 14145, 55000, '#ffb04f']
 ];
 const yh = {
   sprint:'Street sprint', rush:'Checkpoint rush', chase:'Pursuit',
   circuit:'Circuit', knockout:'Eliminator', traffic:'Close passes',
   distance:'Survival', duel:'Boss duel', drift:'Drift trial',
-  delivery:'Clean delivery', trial:'Time trial', loop:'Street circuit'
+  delivery:'Clean delivery', trial:'Time trial', loop:'Street circuit',
+  terrain:'Open ground', stunt:'Big air'
 };
 function street(name,format,path,loan,goal) {
   const stops=path.split(' ');
@@ -23,6 +25,11 @@ function track(name,zone,laps,reverse=false,loan,format='circuit') {
 }
 function highway(name,zone,meters,passes,impacts,loan) {
   return {name,zone,meters,passes,impacts,loan,format:passes?'traffic':'distance'};
+}
+// Frontier missions run on open-world terrain. rec is [car, reason].
+function canyon(name,format,route,rec,options={}) {
+  const course=canyonCourse(route,options.laps,options.spacing);
+  return {name,format,canyon:true,course,length:course.length,rec,...options};
 }
 function loopRace(name,path,loan) {
   const start=path.split(' ')[0];
@@ -93,16 +100,43 @@ const Ds = [
     street('Green Wave','rush','00 04 arc south slip 44 40 arena plaza town museum library square 00'),
     track('Night Shift',3,3,true),
     track('Silas at Midnight',3,2,false,undefined,'duel')
+  ],[
+    canyon('First Gravel','sprint','0:1-3 1:0-5',[45,'Forgiving on your first loose corners'],{loan:45}),
+    canyon('Water Run','delivery','2:0-2 6:1-3 1:4-3 4:0-3',[46,'Steady over long, rough gravel'],{loan:46}),
+    canyon('Wash Circuit','circuit','1:6-8 7:0-4',[45,'Quick to turn in on a tight lap'],{laps:2}),
+    canyon('Loose Surface','drift','4:4-0 1:3-6',[47,'Holds long slides and is easy to catch'],{loan:47,goal:110}),
+    canyon('The Narrows','trial','0:5-9 3:0-4',[48,'Fast on asphalt and on gravel']),
+    canyon('Dune Crossing','terrain',[[576,489],[735,540],[860,470],[985,560],[900,690],[985,820],[1100,800],[1195,916]],[48,'Keeps its power in soft sand']),
+    canyon('Copper Night','sprint','0:15-19 4:7-3',[48,'Strong brakes for the mine descent'],{night:true}),
+    canyon('Outlaw Road','chase','0:28-24 5:5-0 1:6-4',[48,'Quick enough to close the gap'],{loan:48}),
+    canyon('Eagle Climb','trial','1:3-5 6:3-5 4:4-3 3:4-0 0:9-14',[49,'The most power for a long climb']),
+    canyon('Mine Loop','circuit','4:3-7 0:19-18 3:6-4',[48,'All-wheel drive out of the switchbacks'],{laps:2}),
+    canyon('Rock Garden','terrain',[[-754,-1125],[-637,-1015],[-727,-840],[-627,-788],[-450,-690],[-380,-570],[-260,-515]],[48,'Climbs rock without losing speed'],{}),
+    canyon('Long Slide','drift','5:5-0 7:4-0 0:27-25',[47,'Made for big, smooth slides'],{goal:160,night:true}),
+    canyon('Dune Flight','stunt',[[1195,916],[1060,860],[945,730],[800,690],[690,590],[576,489]],[49,'Speed off the crests means longer jumps'],{goal:70}),
+    canyon('Canyon Rally','sprint','2:0-4 7:2-4 5:0-5 0:24-19',[46,'Stable for five kilometres of mixed roads']),
+    canyon('Dez’s Last Word','duel','0:1-3 1:0-3 4:0-7 0:19-22',[49,'Dez is quick. Bring the fastest car you have'])
   ]
 ];
+// Credits for near misses and slides in Frontier missions rise every chapter.
+const creditRate=chapter=>1.5+.35*Math.max(0,chapter-4);
+// A suggestion for each mission, never a requirement.
+function advice(event){
+  if(event.rec)return event.rec;
+  const byFormat={drift:[36,'Slides easily'],sprint:[37,'Launches hard'],delivery:[38,'Calm and predictable'],circuit:[41,'Balanced in fast bends'],
+    loop:[41,'Balanced in fast bends'],trial:[40,'Sharp in hairpins'],chase:[42,'Built to run others down'],knockout:[40,'Holds its line in traffic'],
+    distance:[43,'Tough enough to survive'],traffic:[44,'High top speed'],rush:[37,'Launches hard out of slow gates'],duel:[44,'Speed for the boss']};
+  return event.chapter===2&&event.format!=='drift'?[39,'All-wheel grip in the mountains']:byFormat[event.format];
+}
 const os=Ds.flat();
 function isTimed(event) {
-  return ['rush','drift','delivery','trial'].includes(event.format);
+  return ['rush','drift','delivery','trial','terrain','stunt'].includes(event.format);
 }
 // Density is a property of the route. Highway events already have their own
 // rolling traffic and spacing tuned to the required number of close passes.
 function trafficLevel(event,rivals) {
   if(rivals>1)return 0;
+  if(event.canyon)return ['drift','delivery','terrain','stunt'].includes(event.format)?1:2;
   if(event.meters)return event.passes?3:2;
   if(['delivery','drift'].includes(event.format))return 1;
   if(event.format==='rush'||event.format==='trial')return event.chapter===0?2:3;
@@ -164,8 +198,8 @@ Ds.forEach((events,chapter)=>{
   const [title,boss,driver,low,high,prize,tint]=Nr[chapter];
   events.forEach((event,slot)=>{
     const finale=event.format==='duel', knock=event.format==='knockout';
-    const rivals=event.meters||isTimed(event)?0:finale||event.format==='chase'?1:event.street||knock?3:5;
-    const length=event.meters||event.street?.length||Ls(event.zone,false,event.reverse).len*event.laps;
+    const rivals=event.meters||isTimed(event)?0:finale||event.format==='chase'?1:event.street||event.canyon||knock?3:5;
+    const length=event.meters||event.course?.length||event.street?.length||Ls(event.zone,false,event.reverse).len*event.laps;
     Object.assign(event,{
       id:chapter*chapterSize+slot,chapter,slot,title,boss,driver,tint,finale,knock,rivals,length,traffic:trafficLevel(event,rivals),
       baseReward:finale?prize:Math.round((low+(high-low)*slot/13)/50)*50
@@ -258,6 +292,7 @@ function Kf(event,car) {
     event.meters/(53+6*event.difficulty)+5)+event.passes*.38)*event.timeScale);
 }
 function Wm(event,car) {
+  if(event.canyon)return canyonMission(event,car);
   const race=event.street?_h(-1,car,null,event):vh(event.zone,!!event.meters,car,event.zone,event);
   const step=race.step, rush=event.format==='rush';
   let done=false,reason='',notice='',until=0,gate=1,remaining=event.rivals;
@@ -305,6 +340,15 @@ function Wm(event,car) {
   return race;
 }
 function el(event,car){
+  if(event.canyon)switch(event.format){
+    case 'drift':return 'Bank '+event.goalPoints+' drift points before time runs out. Hold DRIFT into a bend, then straighten to score.';
+    case 'trial':return 'Beat the clock through every gate. Cutting across open ground is allowed.';
+    case 'terrain':return 'No road here. Find your own line from gate to gate and beat the clock.';
+    case 'stunt':return 'Fly '+event.goalPoints+' m in total over the dunes and reach the finish in time.';
+    case 'delivery':return 'Bring the load in on time. Any impact or reset ends the run.';
+    case 'circuit':return 'Win '+event.laps+' laps of gravel and dirt against '+event.rivals+' rivals.';
+    case 'sprint':return 'Finish first against '+event.rivals+' rivals. Pass every gate, shortcuts are fair game.';
+  }
   switch(event.format){
     case 'traffic':case 'distance':return (event.passes?'Make '+event.passes+' close passes. ':'')+
       'Finish in '+Kf(event,car)+'s with at most '+event.impacts+' impact'+(event.impacts===1?'':'s')+'.';
@@ -315,7 +359,7 @@ function el(event,car){
     case 'knockout':return 'Last place drops out each lap. Be the last driver standing.';
     case 'rush':return 'Race the clock. Every blue gate adds time. Bank seconds for the tight turns.';
     case 'chase':return 'Catch a rival with a '+event.headStart+' m lead and finish first.';
-    case 'duel':return 'Beat '+event.boss+' in the '+je[event.driver].name+' to '+(event===os.at(-1)?'win the West Coast.':'unlock '+Nr[event.chapter+1][0]+'.');
+    case 'duel':return 'Beat '+event.boss+' in the '+je[event.driver].name+' to '+(event.chapter===3?'win the West Coast and open ':Nr[event.chapter+1]?'unlock ':'win ')+(Nr[event.chapter+1]||Nr[event.chapter])[0]+'.';
     default:return 'Finish first against '+event.rivals+' rivals. '+(event.street?'Hit every blue gate in order.':'Brake early and cut inside on the bends.');
   }
 }

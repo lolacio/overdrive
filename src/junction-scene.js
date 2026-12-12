@@ -333,9 +333,11 @@ function dustMoving(scene,drive){
     for(let i=0;i<4;i++)Xt(gate,new Ct(.38,.33,.38),new Kt({color:0x151628}),s*6.5,.55+i*.75,0);
   }
   Xt(gate,new Ct(13.32,.41,.39),un(0xc6ff27,2),0,5.16,0);
+  const arches=drive.mission&&missionArches(gate,drive);
   return (x,z)=>{
     fleet(x,z);
     const s=drive.state;
+    if(arches){arches();for(const m of cards)m.visible=false;return}
     cards.forEach((m,i)=>{
       m.visible=!(Math.floor(s.cards/2**i)%2)&&(m.position.x-x)**2+(m.position.z-z)**2<500**2;
       if(m.visible)m.rotation.y=s.clock*1.65;

@@ -1,0 +1,196 @@
+// Career missions on the open-world terrain. A mission wraps canyonDrive with a
+// course, gates, rivals and a result. The world itself is the free-roam one.
+const creditCap=.15;
+// Highest safe speed at every sample of a course for a given car, including the
+// run from a standstill. Target times and rivals both use it.
+function coursePace(course,car,world,skill=1){
+  const {path}=course,n=path.length,top=car.speed/3.6;
+  const limit=new Float32Array(n),feel=path.map(p=>surfaceFeel(car,world.surface(p.x,p.z),true,world.ice));
+  const climb=path.map((p,i)=>{
+    const q=path[Math.min(n-1,i+1)],o=path[Math.max(0,i-1)];
+    return (world.sample(q.x,q.z)-world.sample(o.x,o.z))/Math.max(1,q.s-o.s);
+  });
+  for(let i=0;i<n;i++){
+    let v=top*feel[i].top;
+    const bend=Math.abs(path[i].bend);
+    // The grip limit rises with speed, as it does for the player.
+    for(let k=0,w=v;k<4&&bend>.0005;k++){
+      w=Math.min(v,Math.sqrt(.5*car.grip*feel[i].grip*(1.24+.038*Math.min(32,w))/bend));
+      if(k===3)v=w;
+    }
+    // Crests launch the car. Lift slightly before a sharp drop.
+    const drop=climb[i]-climb[Math.min(n-1,i+2)];
+    limit[i]=v*(1-pe(drop-.12,0,.3)*.7)*skill;
+  }
+  for(let i=n-2;i>=0;i--)
+    limit[i]=Math.min(limit[i],Math.sqrt(limit[i+1]**2+2*8*car.brakes*feel[i].grip*(path[i+1].s-path[i].s)));
+  let v=1.5,time=0;
+  for(let i=0;i<n-1;i++){
+    v=Math.min(v,limit[i]);limit[i]=v;
+    const d=path[i+1].s-path[i].s,load=v/top,f=feel[i];
+    const push=car.acc*f.drive*car.traction*(1-.85*load**2.4)-f.resist-.48*load*load-9.81*climb[i]*(climb[i]>0?f.climb:1);
+    const next=Math.sqrt(Math.max(4,v*v+2*push*d));
+    time+=d/Math.max(1.2,(v+Math.min(next,limit[i+1]))/2);v=next;
+  }
+  limit[n-1]=Math.min(v,limit[n-1]);
+  return {limit,time};
+}
+const courseSlack={trial:1.32,terrain:1.75,delivery:1.5,drift:1.9,stunt:2};
+function canyonMission(event,car){
+  const {course}=event,{path,gates,length}=course,world=canyonWorld();
+  const drive=canyonDrive(car,0,true,null,event.traffic?course.roads.filter(Boolean):[]);
+  const {state,traffic}=drive,base=drive.step,warp=drive.warp;
+  if(!event.traffic)traffic.cars.length=0;
+  const start=gates[0];
+  Object.assign(state,{mission:true,gate:1,lap:1,place:event.rivals+1,reset:0,cards:255,done:false,points:0,air:false,clock:-3.2,course:path});
+  for(const c of traffic.cars)if(Math.hypot(c.x-start.x,c.z-start.z)<70)c.s=Tt(c.s+90,c.length);
+  warp(start);
+  const own=coursePace(course,car,world);
+  // Rivals mostly match the player's car, so a better car still helps.
+  const skill=[.74,.83,.885,.93][event.level]+event.slot*.002+(event.finale?.015:0);
+  const ids=[45,48,46,47,49],rivals=Array.from({length:event.rivals},(_,i)=>{
+    const id=event.finale||event.format==='chase'?event.driver:ids[(event.id+i*2)%5],model=Go(id);
+    const mixed={...model};
+    for(const key of ['speed','acc','grip','traction','brakes'])mixed[key]=nt(model[key],car[key],.72);
+    if(!car.terrain&&model.terrain)mixed.terrain=null;
+    const pace=coursePace(course,mixed,world,1).limit;
+    return {id,color:(event.id*5+i*4+2)%12,model,pace,skill:skill-.022*i,
+      s:event.format==='chase'?event.headStart:(event.rivals-i)*9,lane:event.rivals===1?(event.finale?2.1:0):i%2?-1.9:1.9,v:0,finish:0,pitch:0,roll:0};
+  });
+  const place=r=>{
+    const point=coursePoint(path,Math.min(length,r.s),r.lane);
+    r.x=point.x;r.z=point.z;r.h=point.h;r.index=point.index;
+    const a=Math.sin(r.h),b=-Math.cos(r.h),at=world.sample;
+    r.y=at(r.x,r.z);
+    r.pitch=Math.atan((at(r.x+a*1.4,r.z+b*1.4)-at(r.x-a*1.4,r.z-b*1.4))/2.8);
+    r.roll=Math.atan((at(r.x-b,r.z+a)-at(r.x+b,r.z-a))/2);
+  };
+  rivals.forEach(place);
+  const time=event.timeScale*(courseSlack[event.format]||1);
+  const limit=isTimed(event)?own.time*time:0;
+  const splits=limit?gates.slice(1).map(g=>limit*g.s/length):[];
+  let done=false,reason='',notice='',until=0,slide=0,jump=0,still=0;
+  const cap=Math.round(event.baseReward*creditCap),credit=creditRate(event.chapter),passed=new Map();
+  function award(label,points,money){
+    const pay=Math.min(Math.round(money*credit),cap-state.skills.total);
+    if(pay>0)state.skills.total+=pay;
+    state.skills.label=label+(points?' '+points:'')+(pay>0?' +'+pay+' CR':'');state.skills.timer=1.65;
+  }
+  drive.reset=()=>{
+    const gate=gates[state.gate-1],{clock,count,nitro}=state;
+    warp(gate);state.reset++;slide=jump=0;
+    Object.assign(state,{clock,count,nitro});
+  };
+  function score(dt){
+    state.skills.timer=Math.max(0,state.skills.timer-dt);
+    const sliding=state.drift>.2&&state.v>8&&!state.air;
+    if(sliding){slide+=2*dt*state.v*state.drift;still=0;state.meters+=dt*state.v}
+    else if(slide&&(still+=dt)>.35){
+      const points=Math.round(slide);slide=0;state.meters=0;
+      if(points>=8){state.points+=event.format==='drift'?points:0;award('DRIFT',points,points*.9)}
+    }
+    if(state.air)jump+=dt*state.v;
+    else if(jump){
+      const far=Math.round(jump);jump=0;
+      if(far>=6){if(event.format==='stunt')state.points+=far;award('JUMP '+far+' M',0,far*1.5)}
+    }
+    for(const c of [...traffic.cars,...rivals]){
+      const dx=c.x-state.x,dz=c.z-state.z;
+      if(dx*dx+dz*dz>200){passed.delete(c);continue}
+      const along=dx*Math.sin(state.h)-dz*Math.cos(state.h),side=Math.abs(dx*Math.cos(state.h)+dz*Math.sin(state.h));
+      const before=passed.get(c);
+      if(before>0&&along<=0&&side<3.3&&side>1.7&&state.v-c.v*Math.cos(state.h-c.h)>7&&state.smack<.1)award('NEAR MISS',0,120);
+      passed.set(c,along);
+    }
+  }
+  drive.step=(dt,input)=>{
+    if(done)return;
+    if(state.clock<0){
+      state.clock+=dt;state.skills.timer=0;traffic.tick(dt,state);
+      if(state.clock<0)return;
+    }
+    const edge=state.edgeTime;
+    base(dt,input);
+    if(state.edgeTime>edge)drive.reset();
+    const gate=gates[state.gate],away=Math.hypot(state.x-gate.x,state.z-gate.z);
+    const from=gates[state.gate-1].s,progress=pe(gate.s-away,from,gate.s);
+    for(const r of rivals){
+      if(r.s<length){
+        // A little give keeps the field in sight without deciding the race.
+        const help=1+pe((progress-r.s)/900,-.05,.06);
+        const want=r.pace[r.index||0]*r.skill*help;
+        r.v+=pe(want-r.v,-14*dt,9*dt);
+        r.s+=r.v*dt;
+        if(r.s>=length)r.finish=state.clock;
+      }else r.v=0;
+      place(r);
+      if(r.s<length)drive.strike(r,true);
+    }
+    score(dt);
+    state.place=1+rivals.filter(r=>r.finish||r.s>progress).length;
+    if(away<(course.free?20:12)){
+      state.gate++;
+      if(state.gate===gates.length)done=true;
+      else{
+        state.lap=1+Math.floor((state.gate-1)*course.laps/(gates.length-1));
+        if(limit){notice=splits[state.gate-2]>state.clock?'Ahead of target':'Behind target';until=state.clock+1.5}
+      }
+    }
+    if(done){
+      if(slide>=8&&event.format==='drift')state.points+=Math.round(slide);
+      if(jump>=6&&event.format==='stunt')state.points+=Math.round(jump);
+    }
+    if(limit&&state.clock>limit)reason='Out of time';
+    else if(event.format==='delivery'&&(state.count||state.reset))reason='Delivery damaged';
+    else if(done&&event.goalPoints&&state.points<event.goalPoints)reason=event.format==='drift'?'Drift target missed':'Jump target missed';
+    else if(done&&event.rivals&&state.place>1)reason=event.finale?event.boss+' won':'Finished P'+state.place;
+    done=done||!!reason;state.done=done;
+  };
+  return Object.assign(drive,{mission:event,opponents:rivals,night:!!event.night,splits,pace:own,event:null,
+    result:()=>({done,reason,won:done&&!reason}),
+    status:s=>({left:limit-Math.max(0,s.clock),notice:s.clock<until?notice:'',field:event.rivals+1})});
+}
+function missionHUD(drive,speed){
+  const s=drive.state,event=drive.mission,{gates,laps}=event.course,timed=isTimed(event);
+  const {left,notice,field}=drive.status(s),gate=gates[Math.min(s.gate,gates.length-1)];
+  St('gear',s.reverse?'R':Math.min(6,1+Math.floor(5.65*speed)));
+  St('speed',String(Math.round(s.v*3.6)));
+  St('rank',timed?s.gate-1+' / '+(gates.length-1):s.place+' / '+field);
+  St('lap',event.goalPoints?(event.format==='drift'?'Drift ':'Air ')+s.points+' / '+event.goalPoints+(event.format==='stunt'?' m':''):
+    timed?yh[event.format]:laps>1?'Lap '+Math.min(laps,s.lap)+' / '+laps:'Gate '+Math.min(s.gate,gates.length-1)+' / '+(gates.length-1));
+  St('clock',Xi(Math.max(0,timed?left:s.clock)));
+  wt('clock').style.color=timed&&left<8?'#ff754c':'';
+  const rival=event.rivals===1&&drive.opponents[0];
+  const gap=rival?Math.round(rival.s-Math.max(gates[s.gate-1]?.s||0,gate.s-Math.hypot(gate.x-s.x,gate.z-s.z))):0;
+  St('region',rival?(gap>0?event.boss+' ahead ':event.boss+' behind ')+Math.abs(gap)+' m':event.name);
+  St('condition',s.count||s.reset?'Impacts '+s.count+' · Resets '+s.reset:'Clean run');
+  const cue=s.clock<0?Math.ceil(-s.clock):s.clock<.8?'GO':'';
+  if(cue!==hl){if(cue)Us(cue==='GO'?960:540,.2);hl=cue;St('cue',String(cue))}
+  if(s.gate!==drive.heard){if(drive.heard)Us(980,.09);drive.heard=s.gate}
+  const d=Math.hypot(gate.x-s.x,gate.z-s.z),a=Math.atan2(gate.x-s.x,s.z-gate.z)-s.h;
+  const arrow=['↑','↗','→','↘','↓','↙','←','↖'][Tt(Math.round(a*4/tt),8)];
+  St('message',s.clock<0?missionGoal(event):notice||arrow+' '+Math.round(d)+' m'+(s.gate===gates.length-1?' · Finish':''));
+  if(!drive.mapTime||Math.abs(s.clock-drive.mapTime)>.055){
+    drive.mapTime=s.clock;canyonChart(wt('map'),drive.world,s,null,false,drive);
+  }
+}
+function missionGoal(event){
+  return {drift:'Bank '+event.goalPoints+' drift points',stunt:'Fly '+event.goalPoints+' m in total',delivery:'No impacts or resets',
+    trial:'Beat the clock',terrain:'Pick your own line between the gates',chase:'Catch '+event.boss,duel:'Beat '+event.boss}[event.format]||'Finish first';
+}
+function missionMap(drive){
+  Ei=true;tr(null);rr();
+  ci(drive.mission.name,'<canvas id="fullmap" width="848" height="848"></canvas><p>'+missionGoal(drive.mission)+'. The line shows the way to the finish.</p>'+ke('resume','Resume','action'),'map');
+  canyonChart(wt('fullmap'),drive.world,drive.state,null,true,drive);
+}
+// Two arches at a time: the next gate and the one after it.
+function missionArches(gate,drive){
+  const second=gate.clone(),{sample}=drive.world,{gates}=drive.mission.course;
+  gate.parent.add(second);
+  second.traverse(o=>{if(o.isMesh)o.material=o.material.clone(),o.material.color?.multiplyScalar(.55)});
+  return ()=>[gate,second].forEach((arch,i)=>{
+    const g=gates[drive.state.gate+i];
+    arch.visible=!!g;
+    if(g){arch.position.set(g.x,sample(g.x,g.z)-.2,g.z);arch.rotation.y=-g.h}
+  });
+}
