@@ -7,7 +7,9 @@ const Nr = [
   ['Iron District', 'Knox',  42, 2000, 3500, 10000, '#ff955a'],
   ['High Country',  'Yuna',  40, 3500, 6000, 20000, '#bbdf70'],
   ['After Hours',   'Silas', 44, 6000, 9000, 35000, '#c695ff'],
-  ['Red Canyon',    'Dez',   46, 8000, 14145, 55000, '#ffb04f']
+  ['Red Canyon',    'Dez',   46, 8000, 14145, 55000, '#ffb04f'],
+  // The boss drives the Titan TT. The sweep car differs, so it comes last.
+  ['Badlands',      'Cole',  54, 12000, 21214, 82500, '#ff8a66', 51]
 ];
 const yh = {
   sprint:'Street sprint', rush:'Checkpoint rush', chase:'Pursuit',
@@ -29,7 +31,8 @@ function highway(name,zone,meters,passes,impacts,loan) {
 // Frontier missions run on open-world terrain. rec is [car, reason].
 function canyon(name,format,route,rec,options={}) {
   const course=canyonCourse(route,options.laps,options.spacing);
-  return {name,format,canyon:true,course,length:course.length,rec,...options};
+  // A fully sealed course is a road race. Cars keep their road tires for it.
+  return {name,format,canyon:true,course,road:course.sealed>.98,length:course.length,rec,...options};
 }
 function loopRace(name,path,loan) {
   const start=path.split(' ')[0];
@@ -116,6 +119,22 @@ const Ds = [
     canyon('Dune Flight','stunt',[[1195,916],[1060,860],[945,730],[800,690],[690,590],[576,489]],[49,'Speed off the crests means longer jumps'],{goal:70}),
     canyon('Canyon Rally','sprint','2:0-4 7:2-4 5:0-5 0:24-19',[46,'Stable for five kilometres of mixed roads']),
     canyon('Dez’s Last Word','duel','0:1-3 1:0-3 4:0-7 0:19-22',[49,'Dez is quick. Bring the fastest car you have'])
+  ],[
+    canyon('Blacktop','sprint','0:30>5',[2,'Easy to hold at speed on asphalt'],{loan:2}),
+    canyon('Sand School','terrain',[[590,505],[650,610],[760,680],[855,590],[960,630],[1020,760],[930,860],[820,900],[750,1010],[830,1110],[950,1130],[1070,1080],[1150,970]],[51,'Light enough to float over soft sand'],{loan:51}),
+    canyon('Rock Ladder','trial',[[-660,70],[-735,-20],[-770,-130],[-837,-224],[-890,-330],[-870,-450],[-960,-500],[-1010,-660],[-950,-750],[-935,-850],[-920,-940],[-960,-1015]],[50,'Climbs almost anything'],{loan:50}),
+    canyon('Main Street','circuit',{street:[[-90,1038],[-198,1038],[-220,1016],[-220,974],[-198,952],[-66,952],[-44,930],[-44,888],[-22,866],[110,866],[132,888],[132,1016],[110,1038],[0,1038]]},[12,'Quick out of tight street corners'],{laps:3}),
+    canyon('Heavy Load','delivery',[[300,-960],[230,-850],[120,-760],[25,-650],[-5,-540],[-5,-430],[-40,-310],[40,-210],[30,-90],[120,10],[110,130]],[52,'Tough, steady and hard to upset'],{loan:52}),
+    canyon('Rear View','chase','0:6-19',[18,'Enough top speed to run Cole down'],{loan:18}),
+    canyon('Crest Hopper','stunt',[[1180,1010],[1090,1060],[980,1000],[900,920],[800,960],[700,880],[655,775],[575,685],[540,600]],[51,'Jumps early and lands softly'],{goal:240,loan:51}),
+    canyon('Broken Ridge','terrain',[[-1010,-1010],[-900,-930],[-960,-830],[-890,-700],[-800,-640],[-830,-500],[-900,-420],[-820,-310],[-740,-210],[-800,-110],[-720,0],[-640,60]],[50,'Keeps its grip on broken rock']),
+    canyon('Full Throttle','trial','0:29-15',[18,'The highest top speed of the new cars']),
+    canyon('Sand Painter','drift',[[860,560],[960,680],[900,790],[1010,860],[1080,960],[960,1030],[850,960],[740,1010],[660,900],[720,790],[640,690]],[51,'Swings wide on sand and is easy to catch'],{goal:1200}),
+    canyon('Headlights','sprint','0:24-13',[12,'Calm and quick through dark bends'],{night:true}),
+    canyon('Dune Kings','terrain',[[620,700],[730,640],[850,700],[985,775],[1095,870],[1015,1000],[870,1020],[760,930],[640,860]],[54,'Flat out over every dune'],{laps:2}),
+    canyon('Coast to Crown','terrain',[[1100,640],[960,570],[850,520],[700,400],[590,375],[470,250],[330,160],[180,60],[85,-60],[55,-210],[-30,-310],[-190,-420],[-330,-560],[-380,-640]],[53,'Steady on every surface'],{loan:53}),
+    canyon('Long Haul','sprint','0:9>19',[18,'Seven kilometres of open highway']),
+    canyon('Cole’s Crown','duel',[[645,650],[730,590],[825,665],[925,832],[1050,900],[1120,1010],[1010,1060],[880,1090],[760,1150],[620,1080],[520,990],[510,885],[595,790]],[54,'Match his truck. Any quick 4×4 will do'],{laps:2})
   ]
 ];
 // Credits for near misses and slides in Frontier missions rise every chapter.
@@ -195,13 +214,13 @@ function configureMission(event,level) {
   });
 }
 Ds.forEach((events,chapter)=>{
-  const [title,boss,driver,low,high,prize,tint]=Nr[chapter];
+  const [title,boss,driver,low,high,prize,tint,sweep=driver]=Nr[chapter];
   events.forEach((event,slot)=>{
     const finale=event.format==='duel', knock=event.format==='knockout';
     const rivals=event.meters||isTimed(event)?0:finale||event.format==='chase'?1:event.street||event.canyon||knock?3:5;
     const length=event.meters||event.course?.length||event.street?.length||Ls(event.zone,false,event.reverse).len*event.laps;
     Object.assign(event,{
-      id:chapter*chapterSize+slot,chapter,slot,title,boss,driver,tint,finale,knock,rivals,length,traffic:trafficLevel(event,rivals),
+      id:chapter*chapterSize+slot,chapter,slot,title,boss,driver,sweep,tint,finale,knock,rivals,length,traffic:trafficLevel(event,rivals),
       baseReward:finale?prize:Math.round((low+(high-low)*slot/13)/50)*50
     });
     configureMission(event,1);
@@ -275,8 +294,8 @@ function Gm(event,scores,state,won,levels) {
   }
   let gift='',credit=0;
   if(first&&jf(scores,event.chapter)){
-    if(levels[event.driver])credit=Jf(event.driver);
-    else {levels[event.driver]=[0,0,0,0];gift=je[event.driver].name;}
+    if(levels[event.sweep])credit=Jf(event.sweep);
+    else {levels[event.sweep]=[0,0,0,0];gift=je[event.sweep].name;}
   }
   return {first,prize,bonus,perfect,gift,credit,total:prize+bonus+perfect+credit};
 }
@@ -342,11 +361,11 @@ function Wm(event,car) {
 function el(event,car){
   if(event.canyon)switch(event.format){
     case 'drift':return 'Bank '+event.goalPoints+' drift points before time runs out. Hold DRIFT into a bend, then straighten to score.';
-    case 'trial':return 'Beat the clock through every gate. Cutting across open ground is allowed.';
+    case 'trial':return event.road?'Beat the clock through every gate. Watch for traffic.':event.course.free?'Climb from gate to gate before time runs out. Pick your own line.':'Beat the clock through every gate. Cutting across open ground is allowed.';
     case 'terrain':return 'No road here. Beat '+event.rivals+' rivals'+(event.laps>1?' over '+event.laps+' laps':'')+' and find your own line from gate to gate.';
     case 'stunt':return 'Fly '+event.goalPoints+' m in total over the dunes and reach the finish in time.';
     case 'delivery':return 'Bring the load in on time. Any impact or reset ends the run.';
-    case 'circuit':return 'Win '+event.laps+' laps of gravel and dirt against '+event.rivals+' rivals.';
+    case 'circuit':return 'Win '+event.laps+(event.road?' laps of the town streets against ':' laps of gravel and dirt against ')+' '+event.rivals+' rivals.';
     case 'sprint':return 'Finish first against '+event.rivals+' rivals. Pass every gate, shortcuts are fair game.';
   }
   switch(event.format){

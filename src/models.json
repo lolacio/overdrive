@@ -13,7 +13,12 @@
     "cars/norr-rally-496b53badb7c20.bin",
     "cars/vela-rally-92111d6e510866.bin",
     "cars/torvik-rally-5842380f300742.bin",
-    "cars/kuro-rally-725fc06c95c080.bin"
+    "cars/kuro-rally-725fc06c95c080.bin",
+    "cars/tusk-4x4-d17132d04b86e2.bin",
+    "cars/dingo-4x4-5e2f116ea2d6d3.bin",
+    "cars/boulder-4x4-72735a0380d3b5.bin",
+    "cars/safar-4x4-8e78203c3dcc31.bin",
+    "cars/titan-4x4-e345901824c27b.bin"
   ],
   [
     "cars/nami-grid-f337be152eb218.bin",
@@ -29,6 +34,11 @@
     "cars/norr-rally-grid-bac7dfeb62e2ca.bin",
     "cars/vela-rally-grid-87ac2e01b621e3.bin",
     "cars/torvik-rally-grid-65884fbfc2374d.bin",
-    "cars/kuro-rally-grid-44845a2d4284b9.bin"
+    "cars/kuro-rally-grid-44845a2d4284b9.bin",
+    "cars/tusk-4x4-grid-eff12c271b08c3.bin",
+    "cars/dingo-4x4-grid-a052410bf38608.bin",
+    "cars/boulder-4x4-grid-0afa5a77f5257d.bin",
+    "cars/safar-4x4-grid-370cd6c4be6d5b.bin",
+    "cars/titan-4x4-grid-d29183bc9f77fa.bin"
   ]
 ]

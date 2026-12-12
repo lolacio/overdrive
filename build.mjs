@@ -143,24 +143,29 @@ replace('S.position.set(_*r*(T?.088:.745)', 'S.position.set(_*(n===0?.597:r*(T?.
 const extra=[...JSON.parse(read('src/starters.json')),...JSON.parse(read('src/offroad.json'))];
 const [players,grid]=JSON.parse(read('src/models.json'));
 const originalModels=JSON.parse(code.match(/var cy=(\[.*?\]);var ko=/)[1]);
-const rosterIds=[0,1,6,7,8,9,10,11,13,...extra.map((_,index)=>36+index)];
-const models=[...originalModels.slice(0,36),...players,...originalModels.slice(36),...grid];
+// 2, 12 and 18 are the first archived sports cars to return, in Chapter 6.
+const rosterIds=[0,1,2,6,7,8,9,10,11,12,13,18,...extra.map((_,index)=>36+index)];
+const faces=JSON.parse(read('src/sports.json'));
+const stored=originalModels.map((name,index)=>faces[index]||name);
+const models=[...stored.slice(0,36),...players,...stored.slice(36),...grid];
 const activeModels=rosterIds.flatMap(id=>[models[id],models[id+36+extra.length]]);
-for(const name of [...players,...grid]){
+for(const name of [...players,...grid,...Object.values(faces)]){
   const hash=createHash('sha256').update(readFileSync(name)).digest('hex').slice(0,14);
   if(!name.endsWith(hash+'.bin'))throw Error('Stale model '+name);
 }
 replace('var cy='+JSON.stringify(originalModels),'var cy='+JSON.stringify(models));
 replace('const priceList = [','const starterIds='+JSON.stringify(rosterIds)+';\nconst newStarters='+JSON.stringify(extra)+';\nconst priceList = [');
-replace('Ps=je.map((i,e)=>e).sort','Ps=starterIds.slice().sort');
+replace('Ps=je.map((i,e)=>e).sort((i,e)=>je[i].family-je[e].family||je[i].price-je[e].price),Oo=','Ps=starterIds.slice().sort((i,e)=>je[i].price-je[e].price),Oo=');
 replace('Oo=[0,6,7,1,9,10,3,8,21,12,16,22]','Oo=[0,6,7,1,9,10,38,8,41,39,11,13]');
 replace('for(let r of[0,1,2,3])s.add(r)','for(let r of[0,1,6,7])s.add(r)');
 replace('[1,0,3,2,0,1].map','[1,0,7,6,0,1].map');
 replace('"All "+je.length+" cars"','"All "+Ps.length+" cars"');
-replace('...pf].map','...pf.slice(0,5),"Rally"].map');
+replace('...pf].map','...pf.slice(0,5),"Rally","4×4 & Desert"].map');
 replace('"Hypercars","Legends"]','"Hypercars","Legends","Rally","4×4 & Desert"]');
-replace("'<option value=\"'+(t-2)+'\">'","'<option value=\"'+(t===7?8:t-2)+'\">'");
-replace('<div class="caption">${pf[e.family]} &nbsp; ${Ps.indexOf(ft)+1} / ${je.length}</div>','${garageSections(ft)}<div class="caption">${pf[e.family]} &nbsp; ${garageSet(ft).indexOf(ft)+1} / ${garageSet(ft).length}</div>');
+replace("'<option value=\"'+(t-2)+'\">'","'<option value=\"'+(t>6?t+1:t-2)+'\">'");
+replace('<div class="caption">${pf[e.family]} &nbsp; ${Ps.indexOf(ft)+1} / ${je.length}</div>','${garageSections(ft)}<div class="caption">${pf[e.family]}</div>');
+replace('(Ps.indexOf(ft)+1)+" / "+Ps.length','garagePlace(ft)');
+replace('wt("query").oninput=wt("family").onchange=i,i()','wt("query").oninput=wt("family").onchange=i,i(),wt("inventory").querySelector(".selected")?.scrollIntoView({block:"center"})');
 replace('ft=Ps[Tt(Ps.indexOf(ft)+(i==="prev"?-1:1),je.length)]','ft=garageSet(ft).at((garageSet(ft).indexOf(ft)+(i==="prev"?-1:1))%garageSet(ft).length)');
 replace('${c("Lateral grip"','${e.terrain?terrainBars(e):c("Lateral grip"');
 replace('${c("Durability",e.armor,e.armor+" HP",280)}','${e.terrain?"":c("Durability",e.armor,e.armor+" HP",280)}');
@@ -183,7 +188,7 @@ const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
 replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/frontier.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.12.0")');
+replace('At("Version","1.5.1")','At("Version","1.13.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">5 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&/^section[01]$/.test(i)){if(offRoad(ft)!==(i==="section1")){ft=Ps.find(id=>offRoad(id)===(i==="section1"));Hn()}return}`);

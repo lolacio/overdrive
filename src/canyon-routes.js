@@ -37,11 +37,14 @@ function canyonSpline(control,loop){
 const canyonSplines=canyonRoutes.map((control,id)=>canyonSpline(control,id===0));
 // A course is "road:from-to" legs, joined where the roads meet, or a list of
 // coordinates across open ground. '>' goes the long way round the highway.
+// {street:[...]} is a closed lap on the sealed streets of Dust Junction.
 function canyonCourse(spec,laps=1,spacing=230){
   const free=Array.isArray(spec),roads=new Set(),sealed=[];
+  const town=spec.street;
   let path=[],stops;
   // An open-ground loop repeats its points and ends where it began.
   if(free)({points:path,marks:stops}=canyonSpline(laps>1?[...Array.from({length:laps},()=>spec).flat(),spec[0]]:spec,false));
+  else if(town)path=canyonSpline(town,true).points.map(p=>({...p,sealed:true}));
   else for(const leg of spec.split(' ')){
     const [,id,from,way,to]=leg.match(/^(\d):(\d+)([->])(\d+)$/).map((v,i)=>i===3?v:+v);
     const {points,marks}=canyonSplines[id];

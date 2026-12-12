@@ -6,7 +6,7 @@ function qm(save,event,{btn,nf,km,time}) {
   const status=!chapterOpen?'Beat '+Nr[chapter-1][1]+' to enter':
     !unlocked?'Win '+(requirement(event)-wins)+' more to enter':
     scores[final.id]?.win?'Chapter complete':wins>=11?'Boss duel open':(11-wins)+' wins to '+event.boss;
-  const sweep=jf(scores,chapter)?'Sweep earned':'Win all 15 for '+(save.levels[event.driver]?nf(Jf(event.driver))+' CR':je[event.driver].name);
+  const sweep=jf(scores,chapter)?'Sweep earned':'Win all 15 for '+(save.levels[event.sweep]?nf(Jf(event.sweep))+' CR':je[event.sweep].name);
   const [pick,why]=advice(event);
   const surface=event.course?.free?'Open ground':event.course?.sealed>.98?'Asphalt':event.course?.sealed<.02?'Gravel':'Asphalt '+Math.round(100*(event.course?.sealed||0))+'% · Gravel';
   const course=event.canyon?'Red Canyon · '+surface+(event.laps>1?' · '+event.laps+' laps':'')+(event.night?' · Night':''):event.street?No(event.street.origin).name+' · '+(event.street.gates.length-1)+' gates':
@@ -22,7 +22,7 @@ function qm(save,event,{btn,nf,km,time}) {
     const result=scores[item.id];
     const label=result?.perfect?'Perfect':result?.clean?'Clean':result?.win?'Won':qo(scores,item)?nf(item.reward)+' CR':'Locked';
     return btn('entry'+item.id,`<span class="roundno">${result?.win?'✓':Xm(item.slot+1)}</span>
-      <div class="info"><div class="small">${item.canyon&&item.format==='sprint'?'Rally sprint':yh[item.format]}</div><div class="heading">${item.name}</div></div>
+      <div class="info"><div class="small">${item.canyon&&item.format==='sprint'?(item.road?'Highway sprint':'Rally sprint'):yh[item.format]}</div><div class="heading">${item.name}</div></div>
       <span class="small">${label}</span>`,'card '+(event===item?'selected ':'')+(item.finale?'boss':''));
   }).join('');
   return `<div class="season" style="--tint:${event.tint}">
@@ -48,6 +48,9 @@ function al(event=Ns) {
   Ns=event;
   const heading=event.chapter>3?'Frontier / Career':Fs[59]?.win?'West Coast champion':'West Coast / Career';
   ci(heading,qm(he,event,{btn:ke,nf:qi,km:Dn,time:Xi}),'career');
+  // Bring the open chapter into view. The row scrolls sideways.
+  const row=ll.querySelector('.chapters'),tile=row?.querySelector('.active');
+  if(tile)row.scrollLeft=tile.offsetLeft-row.offsetLeft-(row.clientWidth-tile.clientWidth)/2;
 }
 function Uy(){
   const state=me.state, {won,reason}=me.result();
@@ -57,7 +60,7 @@ function Uy(){
   Hi();
   const champion=Je.finale&&first&&(Je.chapter===3||Je===os.at(-1));
   const next=Fr(Fs);
-  const message=!won?el(Je,me.car):champion?(Je.chapter===3?'All four West Coast bosses defeated · '+Nr[4][0]+' unlocked':'Red Canyon is yours'):
+  const message=!won?el(Je,me.car):champion?(Je.chapter===3?'All four West Coast bosses defeated · '+Nr[4][0]+' unlocked':Je.title+' is yours'):
     first&&Je.finale?Nr[Je.chapter+1][0]+' unlocked':jf(Fs,Je.chapter)&&os.every(item=>Fs[item.id]?.win)?'Career complete':
     'Next · '+next.name;
   const title=!won?reason:champion?(Je.chapter===3?'West Coast champion':Je.title+' champion'):perfect?'Perfect win':bonus?'Clean victory':'Victory';

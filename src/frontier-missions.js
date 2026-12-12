@@ -3,9 +3,9 @@
 const creditCap=.15;
 // Highest safe speed at every sample of a course for a given car, including the
 // run from a standstill. Target times and rivals both use it.
-function coursePace(course,car,world,skill=1){
+function coursePace(course,car,world,skill=1,kit=true){
   const {path}=course,n=path.length,top=car.speed/3.6;
-  const limit=new Float32Array(n),feel=path.map(p=>surfaceFeel(car,world.surface(p.x,p.z),true,world.ice));
+  const limit=new Float32Array(n),feel=path.map(p=>surfaceFeel(car,world.surface(p.x,p.z),kit,world.ice));
   const climb=path.map((p,i)=>{
     const q=path[Math.min(n-1,i+1)],o=path[Math.max(0,i-1)];
     return (world.sample(q.x,q.z)-world.sample(o.x,o.z))/Math.max(1,q.s-o.s);
@@ -35,36 +35,44 @@ function coursePace(course,car,world,skill=1){
   limit[n-1]=Math.min(v,limit[n-1]);
   return {limit,time};
 }
+// Who turns up: sports cars on asphalt, rally cars on gravel, 4x4s on open ground.
+const roadField=[12,2,18,41,40],rallyField=[45,48,46,47,49],truckField=[51,53,50,52,48];
 const courseSlack={trial:1.32,delivery:1.5,drift:1.9,stunt:2};
 function canyonMission(event,car){
   const {course}=event,{path,gates,length}=course,world=canyonWorld();
-  const drive=canyonDrive(car,0,true,null,event.traffic?course.roads.filter(Boolean):[]);
+  const drive=canyonDrive(car,0,!event.road,null,event.traffic?course.roads.filter(Boolean):[]);
   const {state,traffic}=drive,base=drive.step,warp=drive.warp;
   if(!event.traffic)traffic.cars.length=0;
   const start=gates[0];
   Object.assign(state,{mission:true,gate:1,lap:1,place:event.rivals+1,reset:0,cards:255,done:false,points:0,air:false,clock:-3.2,course:path});
   for(const c of traffic.cars)if(Math.hypot(c.x-start.x,c.z-start.z)<70)c.s=Tt(c.s+90,c.length);
   warp(start);
-  const own=coursePace(course,car,world);
+  const own=coursePace(course,car,world,1,!event.road);
   // Rivals mostly match the player's car, so a better car still helps. They
-  // never leave the ground, so they give up some pace over dunes and rock.
-  const skill=[.74,.83,.885,.93][event.level]+event.slot*.002+(event.finale?.015:0)-(course.free?.045:0);
-  const ids=[45,48,46,47,49],rivals=Array.from({length:event.rivals},(_,i)=>{
+  // follow one line, so they give up some pace where the player can cut corners.
+  const skill=[.74,.83,.885,.93][event.level]+event.slot*.002+(event.finale?.015:0)-(course.free?event.chapter>4?event.finale?.1:.07:.045:0);
+  const ids=event.road?roadField:event.chapter>4&&course.free?truckField:rallyField,rivals=Array.from({length:event.rivals},(_,i)=>{
     const id=event.finale||event.format==='chase'?event.driver:ids[(event.id+i*2)%5],model=Go(id);
     const mixed={...model};
     for(const key of ['speed','acc','grip','traction','brakes'])mixed[key]=nt(model[key],car[key],.72);
     if(!car.terrain&&model.terrain)mixed.terrain=null;
-    const pace=coursePace(course,mixed,world,1).limit;
+    const pace=coursePace(course,mixed,world,1,!event.road).limit;
     return {id,color:(event.id*5+i*4+2)%12,model,pace,skill:skill-.022*i,
-      s:event.format==='chase'?event.headStart:(event.rivals-i)*9,lane:event.rivals===1?(event.finale?2.1:0):i%2?-1.9:1.9,v:0,finish:0,pitch:0,roll:0};
+      s:event.format==='chase'?event.headStart:(event.rivals-i)*9,lane:event.rivals===1?(event.finale?2.1:0):i%2?-1.9:1.9,v:0,finish:0,pitch:0,roll:0,vy:0,air:false};
   });
-  const place=r=>{
+  const place=(r,dt=0)=>{
     const point=coursePoint(path,Math.min(length,r.s),r.lane);
     r.x=point.x;r.z=point.z;r.h=point.h;r.index=point.index;
     const a=Math.sin(r.h),b=-Math.cos(r.h),at=world.sample;
-    r.y=at(r.x,r.z);
-    r.pitch=Math.atan((at(r.x+a*1.4,r.z+b*1.4)-at(r.x-a*1.4,r.z-b*1.4))/2.8);
-    r.roll=Math.atan((at(r.x-b,r.z+a)-at(r.x+b,r.z-a))/2);
+    const ground=at(r.x,r.z),slope=Math.atan((at(r.x+a*1.4,r.z+b*1.4)-at(r.x-a*1.4,r.z-b*1.4))/2.8);
+    const roll=Math.atan((at(r.x-b,r.z+a)-at(r.x+b,r.z-a))/2);
+    if(!dt){r.y=ground;r.pitch=slope;r.roll=roll;return}
+    // Crests throw rivals into the air the way they throw the player.
+    r.vy-=9.81*dt;r.y+=r.vy*dt;
+    if(r.y<=ground+.001){r.y=ground;r.vy=r.v*Math.sin(slope);r.air=false}
+    else r.air=r.y-ground>.08;
+    r.pitch=nt(r.pitch,r.air?Math.atan(r.vy/Math.max(6,r.v)):slope,dt*14);
+    r.roll=nt(r.roll,r.air?0:roll,dt*13);
   };
   rivals.forEach(place);
   const time=event.timeScale*(courseSlack[event.format]||1);
@@ -120,12 +128,12 @@ function canyonMission(event,car){
         // A little give keeps the field in sight without deciding the race.
         const help=1+pe((progress-r.s)/900,-.05,.06);
         const want=r.pace[r.index||0]*r.skill*help;
-        r.v+=pe(want-r.v,-14*dt,9*dt);
+        if(!r.air)r.v+=pe(want-r.v,-14*dt,9*dt);
         r.s+=r.v*dt;
         if(r.s>=length)r.finish=state.clock;
       }else r.v=0;
-      place(r);
-      if(r.s<length)drive.strike(r,true);
+      place(r,dt);
+      if(r.s<length&&Math.abs(r.y-state.y)<1.8)drive.strike(r,true);
     }
     score(dt);
     state.place=1+rivals.filter(r=>r.finish||r.s>progress).length;

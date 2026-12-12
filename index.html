@@ -148,7 +148,7 @@ h2{font-size:2.2rem}
 .find input{flex:1;user-select:text;-webkit-user-select:text}
 .find select{max-width:43%}
 .dialog:has(#inventory){width:min(42rem,95vw)}
-#inventory{max-height:57vh;overflow:auto;padding:.4em}
+#inventory{max-height:min(57vh,44rem);overscroll-behavior:contain;-webkit-mask-image:linear-gradient(#000 calc(100% - 1.6rem),#0000);mask-image:linear-gradient(#000 calc(100% - 1.6rem),#0000);padding-bottom:1.6rem!important;overflow:auto;padding:.4em}
 #inventory .small{color:var(--lime);letter-spacing:.06em}
 #inventory .card{margin:0 0 .44rem;padding:.85em 1em}
 .panel:has(.model) .swatches{gap:.43em;margin:1.35em 0}
@@ -156,7 +156,10 @@ h2{font-size:2.2rem}
 @media(min-aspect-ratio:2/1){.panel:has(.model){font-size:min(1rem,2.2vh)}.model h1{font-size:5.4vh}}
 @media(max-aspect-ratio:11/10){.model h1{font-size:5.3vw}.panel:has(.model) .stat{margin:0}.panel:has(.model) .swatches{margin:.34em 0}.panel>.specs.sub{grid-column:auto;font-size:.8em}.panel:has(.model){gap:.55em}.carousel{gap:.65em}}
 .dialog:has(.season){width:min(73rem,95vw);background:linear-gradient(138deg,#1d2632,#0b1019);padding:1.6rem 2rem}
-.chapters{display:grid;grid-template-columns:repeat(5,1fr);gap:.35em;margin:1.3em 0 0}
+.chapters{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 1.4em)/4.6);gap:.35em;margin:1.3em 0 0;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x}
+.chapters::-webkit-scrollbar{display:none}
+.chapters button{scroll-snap-align:center}
+.dialog .chapters,.dialog .chapters *{touch-action:pan-x pan-y}
 .chapters button{display:block;text-align:left;padding:1em .89em;border-top:3px solid #626977;border-radius:.17em}
 .chapters button.active{background:var(--tint);color:#080f18;border-color:transparent}
 .chapters .heading{font-size:1.42em;margin-top:.27em}
@@ -203,7 +206,7 @@ nav button[data-do=career]{color:var(--lime)}
 @media(min-aspect-ratio:11/10) and (max-width:1100px){nav{gap:1.35vw}}
 @media(max-aspect-ratio:11/10){
 .dialog:has(.season){padding:1rem}
-.chapters{grid-template-columns:repeat(3,1fr);margin-top:.75rem}
+.chapters{grid-auto-columns:calc((100% - .7em)/2.6);margin-top:.75rem}
 .chapters button{padding:.56rem}
 .chapters .heading{font-size:1.12rem}
 .schedule{grid-template-columns:1fr;gap:.7em}
@@ -278,6 +281,9 @@ nav button[data-do=career]{color:var(--lime)}
 }
 #offline{position:fixed;left:50%;bottom:max(3.7%,env(safe-area-inset-bottom));transform:translateX(-50%);font:800 .78em B;letter-spacing:.09em;color:var(--lime);background:#080e17cb;padding:.44em .88em;text-transform:uppercase;border-radius:.4em;white-space:nowrap;opacity:1}
 @media(max-aspect-ratio:11/10){#offline{top:16.6%;bottom:auto;left:5%;transform:none}}
+/* Keep clear of the car browser in the garage. */
+body:has(.carousel) #offline{left:auto;right:4.3%;transform:none}
+@media(max-aspect-ratio:11/10){body:has(.carousel) #offline{top:21.5%}}
 
 #pad{-webkit-touch-callout:none;padding-left:max(2.5%,env(safe-area-inset-left));padding-right:max(2.5%,env(safe-area-inset-right));padding-bottom:max(2.5%,env(safe-area-inset-bottom))}
 #pad .steer{position:relative;width:38vw;height:58vh;pointer-events:auto;touch-action:none}
@@ -371,4 +377,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-627aca9eaff9dc.js"></script></body></html>
+</script><script src="game-f3a3148149c2dc.js"></script></body></html>

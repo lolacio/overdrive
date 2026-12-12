@@ -522,9 +522,10 @@ function canyonScene(drive,model){
       if(wheel.position.z<0)wheel.rotation.y=-s.wheelAngle;
     }
     heading+=Math.atan2(Math.sin(s.h-heading),Math.cos(s.h-heading))*(dt?1-Math.exp(-dt*8):1);
-    const hood=he.cam===2,dist=hood?-1.04:(he.cam===1?9.3:6.9)+as.lag;
+    // Tall and long cars need the camera higher and further back.
+    const hood=he.cam===2,tall=Math.max(0,car.z[4]-1.45),dist=hood?-1.04:(he.cam===1?9.3:6.9)+as.lag+tall*1.5+Math.max(0,car.z[1]-2.3);
     const h=hood?s.body:heading,fx=Math.sin(h),fz=-Math.cos(h);
-    const x=s.x-fx*dist,z=s.z-fz*dist,up=hood?car.z[3]+.33:he.cam===1?3.55:2.57;
+    const x=s.x-fx*dist,z=s.z-fz*dist,up=hood?car.z[3]+.33:(he.cam===1?3.55:2.57)+tall*1.25;
     const y=Math.max(world.sample(x,z)+(hood?1:1.18),s.y+up-dist*pe(Math.tan(s.pitch),-.31,.31)*.83);
     Wn.position.set(x,y,z);
     const look=hood?21:11;

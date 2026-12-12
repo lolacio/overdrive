@@ -1,8 +1,8 @@
 // Stable model IDs also index the garage, saved upgrades and downloadable assets.
 const priceList = [
-  0,18000,60000,180000,760000,1800000, // original lineup
-  2000,7500,15000,25000,32000,45000,95000,55000,110000,160000,215000,310000,
-  105000,245000,405000,225000,350000,500000,550000,690000,850000,1100000,
+  0,18000,80000,180000,760000,1800000, // original lineup
+  2000,7500,15000,25000,32000,45000,120000,55000,140000,195000,215000,310000,
+  130000,245000,405000,225000,350000,500000,550000,690000,850000,1100000,
   1500000,2750000,5200000,8000000,9000000,15000000,620000,12000000
 ];
 if(priceList.length!==je.length)throw Error('Missing car price');
@@ -23,10 +23,12 @@ function legendInfo(id){
 }
 
 // New entries are appended after every archived car to keep paint and upgrades stable.
-for(const {base,scale,lift=0,tyre=1,...spec} of newStarters){
-  const [wide,roof,size]=scale;
+for(const {base,scale,lift=0,tyre=1,size,...spec} of newStarters){
+  // Trucks are modelled from scratch and list their own measurements.
+  if(size){je.push({...spec,z:size});continue}
+  const [wide,roof,long]=scale;
   const z=je[base].z.map((value,index)=>index===0?value*wide:
-    index===4?(.83+(value-.83)*roof)*size:value*size);
+    index===4?(.83+(value-.83)*roof)*long:value*long);
   // Rally cars sit higher on taller tires.
   z[3]+=lift;z[4]+=lift;z[9]*=tyre;
   je.push({...spec,z});
@@ -34,6 +36,8 @@ for(const {base,scale,lift=0,tyre=1,...spec} of newStarters){
 // The garage has two sections. Rally and 4×4 cars live in Off-Road.
 const offRoad=id=>!!je[id].terrain;
 const garageSet=id=>Ps.filter(item=>offRoad(item)===offRoad(id));
+// The position counts inside the open section, as the arrows do.
+const garagePlace=id=>(garageSet(id).indexOf(id)+1)+' / '+garageSet(id).length;
 // Street, circuit and highway grids stay on road cars.
 const roadCars=()=>Ps.filter(id=>!offRoad(id));
 function garageSections(id){

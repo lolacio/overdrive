@@ -8,6 +8,7 @@ import json, gzip, struct, hashlib, sys
 import numpy as np
 sys.path.insert(0,str(Path(__file__).parent))
 from rally import dress
+import trucks
 
 def fitRally(car,doc,blob,nodes,body,parts,colors,spec,attach,primitive,array,bounds):
     """Add the rally parts, then raise the body over taller tyres."""
@@ -48,7 +49,14 @@ def fitRally(car,doc,blob,nodes,body,parts,colors,spec,attach,primitive,array,bo
             n['matrix'][12]+=np.sign(n['matrix'][12])*spec['flare']*.75
             n['matrix'][13]*=car['tyre']
 
+def save(car,fleet,glb):
+    packed=gzip.compress(glb,compresslevel=6,mtime=0)
+    path='cars/'+key(car)+('-grid-' if fleet else '-')+hashlib.sha256(packed).hexdigest()[:14]+'.bin'
+    Path(path).write_bytes(packed)
+    return path
+
 def make(car, fleet):
+    if 'size' in car:return save(car,fleet,trucks.build(car,fleet))
     source = car['base'] + (36 if fleet else 0)
     data = gzip.decompress(next(Path('cars').glob(f'{source}-*.bin')).read_bytes())
     end = 20 + struct.unpack_from('<I',data,12)[0]
@@ -199,15 +207,12 @@ def make(car, fleet):
     meta=json.dumps(doc,separators=(',',':')).encode()
     meta+=b' '*(-len(meta)%4)
     glb=struct.pack('<4sIIII',b'glTF',2,len(meta)+len(blob)+28,len(meta),0x4e4f534a)+meta+struct.pack('<I4s',len(blob),b'BIN\0')+blob
-    packed=gzip.compress(glb,compresslevel=6,mtime=0)
-    path='cars/'+key(car)+('-grid-' if fleet else '-')+hashlib.sha256(packed).hexdigest()[:14]+'.bin'
-    Path(path).write_bytes(packed)
-    return path
+    return save(car,fleet,glb)
 
 def key(car):
     words=car['name'].split()
     # Rally versions share a first name with their road car.
-    return words[0].lower()+('-rally' if 'terrain' in car else '')
+    return words[0].lower()+('-4x4' if 'size' in car else '-rally' if 'terrain' in car else '')
 
 if __name__=='__main__':
     cars=[c for name in ('starters','offroad') for c in json.loads(Path(f'src/{name}.json').read_text())]
