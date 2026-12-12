@@ -9,7 +9,7 @@ function qm(save,event,{btn,nf,km,time}) {
   const sweep=jf(scores,chapter)?'Sweep earned':'Win all 15 for '+(save.levels[event.sweep]?nf(Jf(event.sweep))+' CR':je[event.sweep].name);
   const [pick,why]=advice(event);
   const surface=event.course?.free?'Open ground':event.course?.sealed>.98?'Asphalt':event.course?.sealed<.02?'Gravel':'Asphalt '+Math.round(100*(event.course?.sealed||0))+'% · Gravel';
-  const course=event.canyon?'Red Canyon · '+surface+(event.laps>1?' · '+event.laps+' laps':'')+(event.night?' · Night':''):event.street?No(event.street.origin).name+' · '+(event.street.gates.length-1)+' gates':
+  const course=event.canyon?(event.region?.name||'Red Canyon')+' · '+surface+(event.laps>1?' · '+event.laps+' laps':'')+(event.night?' · Night':''):event.street?No(event.street.origin).name+' · '+(event.street.gates.length-1)+' gates':
     event.meters?sn[event.zone].name+' · Highway':sn[event.zone].circuit+(event.reverse?' · Reverse':'')+' · '+event.laps+' lap'+(event.laps>1?'s':'');
   const chapters=Nr.map(([name],index)=>{
     const won=Ds[index].filter(item=>scores[item.id]?.win).length;

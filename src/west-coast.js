@@ -9,7 +9,9 @@ const Nr = [
   ['After Hours',   'Silas', 44, 6000, 9000, 35000, '#c695ff'],
   ['Red Canyon',    'Dez',   46, 8000, 14145, 55000, '#ffb04f'],
   // The boss drives the Titan TT. The sweep car differs, so it comes last.
-  ['Badlands',      'Cole',  54, 12000, 21214, 82500, '#ff8a66', 51]
+  ['Badlands',      'Cole',  54, 12000, 21214, 82500, '#ff8a66', 51],
+  ['Emerald Hills', 'Isla',  21, 21500, 28500, 125000, '#58d68d', 14],
+  ['Crown Ridge',   'Rhys',  17, 30000, 45000, 185000, '#7fb4ff', 3]
 ];
 const yh = {
   sprint:'Street sprint', rush:'Checkpoint rush', chase:'Pursuit',
@@ -30,10 +32,11 @@ function highway(name,zone,meters,passes,impacts,loan) {
 }
 // Frontier missions run on open-world terrain. rec is [car, reason].
 function canyon(name,format,route,rec,options={}) {
-  const course=canyonCourse(route,options.laps,options.spacing);
+  const course=canyonCourse(route,options.laps,options.spacing,options.region);
   // A fully sealed course is a road race. Cars keep their road tires for it.
   return {name,format,canyon:true,course,road:course.sealed>.98,length:course.length,rec,...options};
 }
+const emerald=(name,format,route,rec,options={})=>canyon(name,format,route,rec,{region:frontierRegions[0],...options});
 function loopRace(name,path,loan) {
   const start=path.split(' ')[0];
   return street(name,'loop',path+' '+path+' '+start,loan);
@@ -135,6 +138,38 @@ const Ds = [
     canyon('Coast to Crown','terrain',[[1100,640],[960,570],[850,520],[700,400],[590,375],[470,250],[330,160],[180,60],[85,-60],[55,-210],[-30,-310],[-190,-420],[-330,-560],[-380,-640]],[53,'Steady on every surface'],{loan:53}),
     canyon('Long Haul','sprint','0:9>19',[18,'Seven kilometres of open highway']),
     canyon('Cole’s Crown','duel',[[645,650],[730,590],[825,665],[925,832],[1050,900],[1120,1010],[1010,1060],[880,1090],[760,1150],[620,1080],[520,990],[510,885],[595,790]],[54,'Match his truck. Any quick 4×4 will do'],{laps:2})
+  ],[
+    emerald('Lake Road','sprint','1:0-4',[14,'Turns in fast on narrow roads'],{loan:14}),
+    emerald('Logging Track','sprint','6:0-5',[45,'Easy to place between the trees'],{loan:45}),
+    emerald('Kingsbridge Streets','circuit',{blocks:[[-900,1240],[-1020,1240],[-1020,1140],[-1140,1140],[-1140,1540],[-540,1540],[-540,1340],[-420,1340],[-420,1240],[-660,1240]]},[15,'Strong brakes for tight street corners'],{laps:2}),
+    emerald('Pinewood Slide','drift','11:0-5',[47,'Holds long slides down the trail'],{loan:47,goal:1400}),
+    emerald('Hairpin Club','trial','0:22-16',[14,'The sharpest car in a hairpin']),
+    emerald('Village Post','delivery','8:4-0',[46,'Calm and steady over farm tracks'],{loan:46}),
+    emerald('Windmill Drop','sprint','0:12-13 9:0-3',[48,'All-wheel grip for a steep trail']),
+    emerald('Woodland Dash','terrain',[[-1990,-600],[-1958,-565],[-1945,-515],[-1912,-492],[-1825,-505],[-1725,-555],[-1655,-630],[-1628,-690],[-1570,-735],[-1465,-760],[-1370,-700],[-1310,-680],[-1205,-640],[-1105,-590],[-1060,-525],[-1025,-430],[-1050,-320],[-1050,-210],[-1075,-135],[-1050,-60]],[48,'Quick and narrow enough for the forest']),
+    emerald('Reservoir Run','chase','2:5-0',[16,'Grips early and pulls hard out of bends'],{loan:16}),
+    emerald('Clocktower Night','sprint','3:5-0',[15,'Lights up a fast, dark road'],{night:true}),
+    emerald('Valley Slide','drift','5:0-4',[14,'A drift coupe on smooth asphalt'],{loan:14,goal:1200}),
+    emerald('Highland Drop','stunt',[[-250,-1600],[-220,-1490],[-125,-1430],[-35,-1415],[-75,-1310],[-5,-1220],[35,-1140],[40,-1045],[20,-975],[-60,-895],[-90,-795],[-195,-760],[-245,-660],[-325,-620]],[54,'Made to land big jumps'],{loan:54,goal:180}),
+    emerald('Forest Loop','circuit','6:0-1 7:4-3 2:3-4 11:2-0 0:22-23',[49,'Explosive out of slow trail corners'],{laps:2}),
+    emerald('Long Valley','sprint','12:4-0 1:3-5 9:3-0',[48,'Fast on every surface in this valley']),
+    emerald('Isla’s Pass','duel','0:23-13',[21,'Her own car is the one to beat'])
+  ],[
+    emerald('Ridge Run','sprint','0:12-20',[3,'Big V8 pull up the ridge'],{loan:3}),
+    emerald('Pit Straight','circuit','4:0-11',[21,'Balanced through fast bends'],{laps:2}),
+    emerald('Turbine Climb','trial','5:4-0 0:12-13',[19,'Pulls hardest uphill'],{loan:19}),
+    emerald('Vineyard Circuit','circuit','3:0-1 8:2-4 0:7-6',[48,'Equal pace on farm track and asphalt'],{laps:2}),
+    emerald('Head Wind','chase','0:10-4',[17,'Top speed for the long coast road'],{loan:17}),
+    emerald('Lantern Road','sprint','1:7-0',[16,'Safe grip on a dark road'],{night:true}),
+    emerald('Highland Slide','drift','0:20-13',[3,'Rear tires that let go on demand'],{loan:3,goal:1600}),
+    emerald('Glass Cargo','delivery','1:4-7 0:10-9',[21,'Smooth brakes and no surprises'],{loan:21}),
+    emerald('Ridge Leap','stunt',[[900,-1550],[1020,-1505],[1120,-1460],[1210,-1390],[1290,-1330],[1250,-1235],[1260,-1175],[1285,-1135],[1240,-1035],[1155,-995],[1050,-950],[965,-1010],[880,-1045],[770,-1035],[705,-1005],[635,-985],[580,-885],[530,-785]],[54,'Flat out from crest to crest'],{goal:300}),
+    emerald('Kingsbridge Grand Prix','circuit',{blocks:[[-780,1140],[-1140,1140],[-1140,1340],[-900,1340],[-900,1540],[-420,1540],[-420,1240],[-540,1240],[-540,1140],[-660,1140]]},[21,'Precise between the buildings'],{laps:3}),
+    emerald('Timberline','terrain',[[-1900,-2100],[-1865,-2035],[-1845,-2015],[-1830,-1980],[-1845,-1960],[-1825,-1885],[-1825,-1835],[-1780,-1750],[-1750,-1720],[-1705,-1695],[-1665,-1650],[-1595,-1600],[-1585,-1490],[-1525,-1400],[-1460,-1310],[-1440,-1200],[-1405,-1145],[-1330,-1110],[-1330,-995],[-1300,-1005],[-1200,-1000]],[53,'Steady on rock, roots and grass'],{loan:53}),
+    emerald('Crown to Coast','trial','0:12-6',[17,'The fastest car in the hills']),
+    emerald('Silver Lake Lap','sprint','2:3-1 1:2-5 9:3-1 5:1-4',[49,'Quick wherever the road turns to dirt']),
+    emerald('Coast to Castle','sprint','0:26>10',[17,'Five and a half kilometres, mostly flat out'],{night:true}),
+    emerald('Rhys Takes the Crown','duel','0:20-11 4:7-11',[17,'Only the Kumo keeps up on the straights'])
   ]
 ];
 // Credits for near misses and slides in Frontier missions rise every chapter.
@@ -363,9 +398,9 @@ function el(event,car){
     case 'drift':return 'Bank '+event.goalPoints+' drift points before time runs out. Hold DRIFT into a bend, then straighten to score.';
     case 'trial':return event.road?'Beat the clock through every gate. Watch for traffic.':event.course.free?'Climb from gate to gate before time runs out. Pick your own line.':'Beat the clock through every gate. Cutting across open ground is allowed.';
     case 'terrain':return 'No road here. Beat '+event.rivals+' rivals'+(event.laps>1?' over '+event.laps+' laps':'')+' and find your own line from gate to gate.';
-    case 'stunt':return 'Fly '+event.goalPoints+' m in total over the dunes and reach the finish in time.';
+    case 'stunt':return 'Fly '+event.goalPoints+' m in total over the '+(event.region?'crests':'dunes')+' and reach the finish in time.';
     case 'delivery':return 'Bring the load in on time. Any impact or reset ends the run.';
-    case 'circuit':return 'Win '+event.laps+(event.road?' laps of the town streets against ':' laps of gravel and dirt against ')+' '+event.rivals+' rivals.';
+    case 'circuit':return 'Win '+event.laps+(event.road?' laps on asphalt against ':event.region?' laps of mixed roads against ':' laps of gravel and dirt against ')+' '+event.rivals+' rivals.';
     case 'sprint':return 'Finish first against '+event.rivals+' rivals. Pass every gate, shortcuts are fair game.';
   }
   switch(event.format){

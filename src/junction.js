@@ -74,7 +74,8 @@ function dustTraffic(w,trails=[]){
     path.push({...path[0],h:path[0].h+2*Math.PI});
     let s=0;
     path.forEach((p,i)=>{if(i)s+=Math.max(.5,Math.hypot(p.x-path[i-1].x,p.z-path[i-1].z));p.s=s});
-    add(path,1,Math.max(2,Math.round(s/330)),9+id%3,.37,2.15);
+    const sealed=w.region&&w.paved(id);
+    add(path,1,Math.max(2,Math.round(s/330)),sealed?15:9+id%3,.37,sealed?3.05:2.15);
   }
   function tick(dt,player){
     for(const c of cars){

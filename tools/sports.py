@@ -38,7 +38,81 @@ def vanta(k,front,top):
             c=[[x,(top(x,q) or .8)+.004,q] for x,q in c]
             k.quad('Intakes',c if s<0 else c[::-1])
 
-CARS={2:('vanta',vanta)}
+def patch(k,front,mat,low,high,x0,x1,lift=.006,n=26,m=5,tuck=.03):
+    """A panel that follows the nose between two height curves, edges tucked in."""
+    n,m=max(3,k.n(n)),max(2,k.n(m));xs=np.linspace(x0,x1,n);keep=None;rows=[]
+    for j in range(-1,m+1):
+        t=min(1,max(0,j/(m-1)));row=[]
+        for i,x in enumerate(xs):
+            y=low(x)+(high(x)-low(x))*t;z=front(x,y)
+            if z is None:z=keep if keep is not None else -2.1
+            keep=z;edge=j in (-1,m) or i in (0,n-1)
+            row.append([x,y,z-lift+(tuck if edge else 0)])
+        rows.append(row)
+    a=np.array(rows);q=np.cross(a[2,2]-a[1,1],a[2,1]-a[1,2])
+    k.grid(mat,a if q[2]<0 else a[:,::-1])
+def oval(w,y,h,p=2.6):
+    c=lambda x:h*max(0,1-abs(x/w)**p)**(1/p)
+    return lambda x:y-c(x),lambda x:y+c(x)
+def slots(k,top,x0,x1,zs,depth=.035,rake=.03):
+    for s in (-1,1):
+        for z in zs:
+            c=[(s*x0,z),(s*x1,z+rake),(s*x1,z+rake+depth),(s*x0,z+depth)]
+            c=[[x,(top(x,q) or .75)+.004,q] for x,q in c];k.quad('Intakes',c if s<0 else c[::-1])
+
+def kite(k,front,top):
+    """Drift coupe: full-width lamp band, open intercooler, canards, tow strap."""
+    band=lambda x:.572+.030*abs(x)/.75,lambda x:.640+.040*abs(x)/.75
+    patch(k,front,'Trim',*band,-.76,.76,.008,40)
+    for s in (-1,1):
+        for a,b in ((.40,.535),(.56,.70)):
+            x0,x1=sorted((s*a,s*b));patch(k,front,'LED',lambda x:band[0](x)+.016,lambda x:band[1](x)-.016,x0,x1,.016,8,3,.012)
+        x0,x1=sorted((s*.715,s*.75));patch(k,front,'Reflector',lambda x:band[0](x)+.016,lambda x:band[1](x)-.016,x0,x1,.016,4,3,.012)
+        for y in (.30,.375):
+            z=front(s*.74,y)
+            if z is not None:k.prism('Graphite',fillet([(z+.02,y-.004),(z+.20,y+.032),(z+.20,y+.038),(z+.02,y+.004)],k,.003),min(s*.74,s*.835),max(s*.74,s*.835),.002,False)
+        z=front(s*.615,.30)
+        if z is not None:lamp(k,s*.615,.30,z-.012,.052,.06,'Trim')
+    mouth=oval(.50,.325,.125,5)
+    patch(k,front,'Intakes',*mouth,-.497,.497,.006,34)
+    inner=oval(.455,.325,.088,6);patch(k,front,'Brightwork',*inner,-.45,.45,.011,30,3,.01)
+    for y in np.linspace(.262,.388,4 if k.fleet else 8):patch(k,front,'Intakes',lambda x,y=y:y-.0045,lambda x,y=y:y+.0045,-.44,.44,.016,24,2,.008)
+    z=front(-.30,.24) or -2.2
+    k.tube('Crimson',[[-.30,.25,z+.02],[-.30,.235,z-.06],[-.30,.20,z-.065],[-.30,.19,z+.02]],.014,8)
+    slots(k,top,.20,.36,(-1.62,-1.53,-1.44,-1.35))
+
+def sora(k,front,top):
+    """Rotary coupe: clean nose, one oval mouth, swept lenses, centre duct."""
+    for s in (-1,1):
+        x0,x1=sorted((s*.36,s*.79));u=lambda x:(abs(x)-.36)/.43
+        low=lambda x:.545+.075*u(x);high=lambda x:.585+.125*u(x)**.8
+        patch(k,front,'Crystal',low,high,x0,x1,.007,20,5)
+        patch(k,front,'LED',lambda x:high(x)-.018,lambda x:high(x)-.004,x0+.012,x1-.012,.013,20,2,.01)
+        for a in (.50,.62):
+            c=s*a;y=(low(c)+high(c))/2-.004;h=.017;f=oval(.030,y,h,2)
+            patch(k,front,'LED',lambda x:f[0](x-c),lambda x:f[1](x-c),c-.029,c+.029,.014,10,4,.01)
+        a=oval(.10,.315,.034,2.2);c=s*.60
+        patch(k,front,'Trim',lambda x:a[0](x-c),lambda x:a[1](x-c),c-.099,c+.099,.006,14)
+        b=oval(.07,.315,.016,2.2);patch(k,front,'Reflector',lambda x:b[0](x-c),lambda x:b[1](x-c),c-.069,c+.069,.012,10,3,.01)
+    m=oval(.40,.315,.098,2.4);patch(k,front,'Brightwork',lambda x:m[0](x)-.008,lambda x:m[1](x)+.008,-.399,.399,.005,36,5)
+    patch(k,front,'Intakes',*oval(.39,.315,.092,2.4),-.389,.389,.012,34)
+    patch(k,front,'Graphite',lambda x:.305,lambda x:.327,-.375,.375,.020,26,2,.012)
+    # Centre duct on the bonnet, narrow in front.
+    rows=[]
+    for z in np.linspace(-1.72,-1.30,4 if k.fleet else 12):
+        w=.03+.11*((z+1.72)/.42)**1.6;rows.append([[x*w,(top(x*w,z) or .75)+.004,z] for x in np.linspace(1,-1,3 if k.fleet else 7)])
+    k.grid('Intakes',rows);slots(k,top,.46,.58,(-1.30,-1.23,-1.16),.026,.012)
+
+def parts(v,f):
+    """Label separate pieces of a mesh."""
+    _,r=np.unique(v.round(4),axis=0,return_inverse=True);label=np.arange(r.max()+1);e=r.ravel()[f]
+    while True:
+        new=label.copy();low=label[e].min(1)
+        for i in range(3):np.minimum.at(new,e[:,i],low)
+        new=new[new]
+        if (new==label).all():return label[r.ravel()]
+        label=new
+CARS={2:('vanta',vanta),14:('kite',kite),15:('sora',sora)}
 out={}
 for index,(name,design) in CARS.items():
     for fleet in (False,True):
@@ -54,6 +128,13 @@ for index,(name,design) in CARS.items():
             doc['bufferViews'][a['bufferView']].update(byteOffset=len(blob),byteLength=len(raw));blob.extend(raw)
             a['count']=arr.size if kind=='<u2' else len(arr)
             if 'min' in a:a.update(min=arr.min(0).tolist() if kind=='<f4' else [int(arr.min())],max=arr.max(0).tolist() if kind=='<f4' else [int(arr.max())])
+        # Clear the shared nose trim and lamps. The shell and the chin stay.
+        if index!=2:
+            for n in body:
+                if 'matrix' in nodes[n] or 'translation' in nodes[n]:continue
+                p=doc['meshes'][nodes[n]['mesh']]['primitives'][0];v=read(p['attributes']['POSITION']);f=read(p['indices'],'<u2').astype(int)
+                l=parts(v,f);gone=[j for j in np.unique(l) if v[l==j,2].max()<-1.45 and v[l==j,1].max()>.21]
+                keep=~np.isin(l[f[:,0]],gone);write(p['indices'],f[keep] if keep.any() else f[:1]*0,'<u2')
         skin=[]
         for mat in ('Paint','Intakes'):
             p=prim(mat);v=read(p['attributes']['POSITION']);skin.append(v[read(p['indices'],'<u2').astype(int)])
@@ -73,8 +154,10 @@ for index,(name,design) in CARS.items():
             p=prim(mat);v=read(p['attributes']['POSITION']);f=read(p['indices'],'<u2').astype(int)
             keep=v[f][:,:,2].max(1)>-1.6
             write(p['indices'],f[keep] if keep.any() else f[:1]*0,'<u2')
+        names={nodes[n]['name'] for n in body}
         for mat,group in k.out.items():
-            p=prim(mat);v=read(p['attributes']['POSITION']);n=read(p['attributes']['NORMAL']);f=read(p['indices'],'<u2').astype(int)
+            # Distant traffic models carry fewer materials.
+            p=prim(mat if mat in names else {'Reflector':'Crimson','Crystal':'Trim'}[mat]);v=read(p['attributes']['POSITION']);n=read(p['attributes']['NORMAL']);f=read(p['indices'],'<u2').astype(int)
             for a,b,c in group:f=np.vstack([f,c+len(v)]);v=np.vstack([v,a]);n=np.vstack([n,b])
             assert len(v)<65536
             write(p['attributes']['POSITION'],v.astype('<f4'),'<f4');write(p['attributes']['NORMAL'],n.astype('<f4'),'<f4');write(p['indices'],f,'<u2')

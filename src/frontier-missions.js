@@ -20,7 +20,20 @@ function coursePace(course,car,world,skill=1,kit=true){
     }
     // Crests launch the car. Lift slightly before a sharp drop.
     const drop=climb[i]-climb[Math.min(n-1,i+2)];
-    limit[i]=v*(1-pe(drop-.12,0,.3)*.7)*skill;
+    limit[i]=v*(1-pe(drop-(world.region?.04:.12),0,.3)*.7)*skill;
+  }
+  // Hill roads throw fast cars into the air, where they cannot steer. Hold the
+  // speed down over a crest, more so when a bend follows the landing.
+  if(world.region)for(let i=4;i<n-5;i++){
+    const y=world.sample(path[i].x,path[i].z);
+    let crest=0,turn=0;
+    for(const k of [2,4]){
+      const a=path[i-k],b=path[i+k],back=path[i].s-a.s,on=b.s-path[i].s;
+      crest=Math.max(crest,((y-world.sample(a.x,a.z))/back-(world.sample(b.x,b.z)-y)/on)*2/(back+on));
+    }
+    if(crest<.0006)continue;
+    for(let j=i;j<n&&path[j].s<path[i].s+90;j++)turn=Math.max(turn,Math.abs(path[j].bend));
+    limit[i]=Math.min(limit[i],Math.max(14,Math.sqrt(9.81*(turn>.0012?.5:1.7)/crest))*skill);
   }
   for(let i=n-2;i>=0;i--)
     limit[i]=Math.min(limit[i],Math.sqrt(limit[i+1]**2+2*8*car.brakes*feel[i].grip*(path[i+1].s-path[i].s)));
@@ -37,10 +50,13 @@ function coursePace(course,car,world,skill=1,kit=true){
 }
 // Who turns up: sports cars on asphalt, rally cars on gravel, 4x4s on open ground.
 const roadField=[12,2,18,41,40],rallyField=[45,48,46,47,49],truckField=[51,53,50,52,48];
+const gtField=[14,15,16,21,12],muscleField=[3,16,19,21,15],forestField=[48,53,49,46,51];
+const courseField=event=>event.road?[roadField,roadField,gtField,muscleField][event.chapter-4]||roadField:
+  event.course.free&&event.chapter>4?event.region?forestField:truckField:rallyField;
 const courseSlack={trial:1.32,delivery:1.5,drift:1.9,stunt:2};
 function canyonMission(event,car){
-  const {course}=event,{path,gates,length}=course,world=canyonWorld();
-  const drive=canyonDrive(car,0,!event.road,null,event.traffic?course.roads.filter(Boolean):[]);
+  const {course}=event,{path,gates,length}=course,world=canyonWorld(event.region||null),{region=null}=event;
+  const drive=canyonDrive(car,0,!event.road,region,event.traffic?course.roads.filter(id=>id&&(!region||id<region.routes.length)):[]);
   const {state,traffic}=drive,base=drive.step,warp=drive.warp;
   if(!event.traffic)traffic.cars.length=0;
   const start=gates[0];
@@ -50,8 +66,8 @@ function canyonMission(event,car){
   const own=coursePace(course,car,world,1,!event.road);
   // Rivals mostly match the player's car, so a better car still helps. They
   // follow one line, so they give up some pace where the player can cut corners.
-  const skill=[.74,.83,.885,.93][event.level]+event.slot*.002+(event.finale?.015:0)-(course.free?event.chapter>4?event.finale?.1:.07:.045:0);
-  const ids=event.road?roadField:event.chapter>4&&course.free?truckField:rallyField,rivals=Array.from({length:event.rivals},(_,i)=>{
+  const skill=[.74,.83,.885,.93][event.level]+event.slot*.002+Math.max(0,event.chapter-5)*.006+(event.finale?.015:0)-(course.free?event.chapter>4?event.finale?.1:.07:.045:0);
+  const ids=courseField(event),rivals=Array.from({length:event.rivals},(_,i)=>{
     const id=event.finale||event.format==='chase'?event.driver:ids[(event.id+i*2)%5],model=Go(id);
     const mixed={...model};
     for(const key of ['speed','acc','grip','traction','brakes'])mixed[key]=nt(model[key],car[key],.72);
@@ -74,8 +90,8 @@ function canyonMission(event,car){
     r.pitch=nt(r.pitch,r.air?Math.atan(r.vy/Math.max(6,r.v)):slope,dt*14);
     r.roll=nt(r.roll,r.air?0:roll,dt*13);
   };
-  rivals.forEach(place);
-  const time=event.timeScale*(courseSlack[event.format]||1);
+  rivals.forEach(r=>place(r));
+  const time=event.timeScale*(courseSlack[event.format]||1)*(region&&event.format==='drift'?1.2:1);
   const limit=isTimed(event)?own.time*time:0;
   const splits=limit?gates.slice(1).map(g=>limit*g.s/length):[];
   let done=false,reason='',notice='',until=0,slide=0,jump=0,still=0;
@@ -137,7 +153,7 @@ function canyonMission(event,car){
     }
     score(dt);
     state.place=1+rivals.filter(r=>r.finish||r.s>progress).length;
-    if(away<(course.free?25:12)){
+    if(away<(course.free?25:region&&event.road?16:12)){
       state.gate++;
       if(state.gate===gates.length)done=true;
       else{
