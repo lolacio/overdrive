@@ -98,7 +98,34 @@ function forestTree(type,w){
   const trunk=h=>[palm?1.32*(h/H)**2:.11*sin(h*.56),h,.13*sin(h*.72)];
   const radius=t=>(palm?.27:birch?.24:oak?.56:.4)*(1-t*(palm?.45:.95));
   for(let i=0;i<8;i++)branch(trunk(i?i*H/8:-1.24),trunk((i+1)*H/8),radius(i/8),radius((i+1)/8),9);
-  if(palm){
+  if(palm&&w.solara){
+    // Coconut and royal palm crowns. Bend one continuous cutout along each
+    // rib, folding it in half lengthwise to give the leaflets real depth.
+    const count=type?30:25;
+    for(let i=0;i<count;i++){
+      const t=i/(count-1),a=i*2.4+random()*.31,c=cos(a),s=sin(a);
+      const radius=(type?4.7:5.6)*(.68+.34*random())*(.59+.52*sin(t*2.9));
+      const rise=type?6.3:5.1,drop=rise-2.97+6.15*t,span=1.32+.56*random();
+      const curl=random()*.7-.35,shade=(1.48-.81*t)*(.84+random()*.31);
+      function point(u,side){
+        const d=span*side,turn=a+curl*u;
+        return [1.32+s*radius*u+cos(turn)*d,H+.06+rise*u-drop*u*u-Math.abs(d)*(.32+.26*u),
+          .13*sin(H*.72)+c*radius*u-sin(turn)*d];
+      }
+      let last=point(0,0);
+      for(let j=0;j<5;j++){
+        const u=j/5,v=(j+1)/5,next=point(v,0);
+        if(j<3)branch(last,next,.068-.013*j,.055-.013*j,3);
+        for(const side of [-1,1]){
+          const f=.75+side*.246,b=.004+.492*u,e=.004+.492*v;
+          const light=shade*(1+.12*side);
+          quad(leaf,last,point(u,side),point(v,side),next,[.75,b,f,b,f,e,.75,e],
+            [light*(type?.73:.88),light*.92,light*.64]);
+        }
+        last=next;
+      }
+    }
+  }else if(palm){
     for(let i=0;i<21;i++){
       const a=i*2.4,r=3.6+random()*2.2,drop=4.75*i/20;
       const p=t=>[1.32+sin(a)*r*t,H+.12+5.5*t-(3.37+drop)*t*t,cos(a)*r*t];

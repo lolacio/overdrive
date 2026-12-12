@@ -127,28 +127,7 @@ function canyonScenery(scene,drive){
   function face(a,b,c,d,col,shade=1){
     pushFace(batch,[a,b,c,d],color(col%0x1000000),Math.floor(col/0x1000000),shade);
   }
-  function beam(a,b,r,col,sides=5,taper=1){
-    const axis=Wt(...b).sub(Wt(...a)).normalize();
-    const u=Wt(0,Math.abs(axis.y)>.9?0:1,Math.abs(axis.y)>.9?1:0).cross(axis).normalize().multiplyScalar(r);
-    const v=axis.clone().cross(u);
-    let low,high;
-    for(let k=0;k<=sides;k++){
-      const theta=k*zn/sides,s=Math.sin(theta),c=Math.cos(theta);
-      const dir=[u.x*c+v.x*s,u.y*c+v.y*s,u.z*c+v.z*s];
-      const l=a.map((x,i)=>x+dir[i]),h=b.map((x,i)=>x+dir[i]*taper);
-      if(k)face(low,l,h,high,col);
-      low=l;high=h;
-    }
-  }
-  function box(x,y,z,sx,sy,sz,col){
-    const a=x-sx/2,b=x+sx/2,c=z-sz/2,d=z+sz/2,f=y+sy;
-    face([a,y,c],[a,f,c],[b,f,c],[b,y,c],col);
-    face([a,y,d],[b,y,d],[b,f,d],[a,f,d],col);
-    face([a,y,c],[a,y,d],[a,f,d],[a,f,c],col);
-    face([b,y,c],[b,f,c],[b,f,d],[b,y,d],col);
-    face([a,f,c],[a,f,d],[b,f,d],[b,f,c],col);
-    face([a,y,c],[b,y,c],[b,y,d],[a,y,d],col);
-  }
+  const {beam,box}=structureTools(face);
   // Bake soft distant cliff shadows into the terrain vertices. This also
   // works in Performance mode where the dynamic shadow map is disabled.
   const shade=new Float32Array(w.height.length);

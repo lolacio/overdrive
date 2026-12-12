@@ -8,6 +8,15 @@ The current build covers 12 × 12 km with 311.6 km of roads and trails across 10
 
 Try S3 heading south from Palm Beach for the twin pylons of Sunbridge. Rockridge Heights starts at 289 m on the pass. Crown Tunnel crosses beneath the ridge. S2 rises over the orbital at both diamond junctions. Early roadside props, palm rows, overhead signs and traffic on four loops provide scale. Most building plots are open ground. No Chapter 12 missions or economy changes yet.
 
+## Phase 2 · Architecture and street assets · 1.16.0
+
+Three short streets in free drive preview the new assets. Select **1 Downtown** for the Civic Quarter tower corridor, **4 Neon District** for the Mirage shops and clubs or **3 Pearl Islands** for the villas. Drive straight from each travel point. Streets beyond these samples still use the Phase 1 scenery. Full district layouts, landmarks, interiors and missions come later.
+
+- Six tower designs combine stepped or rounded glass walls, garden terraces, bronze fins and recessed lobbies. Four villa designs include slatted screens, water courts, cantilevers and garages. Eight commercial designs share an original lettering atlas and vary their heights, signs, awnings, lighting and finishes.
+- Two new Solara palm crowns use folded fronds. Their distant images come from the same tree geometry. The streets add kerbs, paving, planting, benches, shelters, bollards and lamp posts. Signals are decorative. Parked cars use the same generated fleet as moving traffic.
+- In src/solara-assets.js, bayLibrary shares each model and material across placements. Use place(kind, id, x, y, z, yaw) before the first update. Entrances face local +Z. Levels 0, 1 and 2 cover the distant shape, midrange features and close trim. The first use of a level builds its mesh. Keep the tower silhouette and primary glazing consistent at all distances.
+- The frontages array in src/solara.js measures signed metres along the road from a zero-based travel point. The walk flag drives both pavement and tyre height. solaraStreets places objects along the arc and registers collision footprints. For Phase 3, extend the street plan with explicit road IDs, reserve landmarks and junctions first, and check adjoining lots for overlaps when populating perpendicular streets.
+
 ## District register
 
 | Travel ID | District | Reserved work | Phase |
@@ -34,7 +43,6 @@ Try S3 heading south from Palm Beach for the twin pylons of Sunbridge. Rockridge
 
 ## Remaining work · one phase per prompt
 
-2. Build reusable generators for luxury towers, villas, commercial buildings, tropical foliage, streets and infrastructure. Reuse the car generator. Prioritize frequently repeated assets and distant detail.
 3. Finish Downtown and Neon District as the quality benchmark.
 4. Build Palm Beach, Pearl Islands and the Keys.
 5. Build Laurel Park and the Arts Quarter.

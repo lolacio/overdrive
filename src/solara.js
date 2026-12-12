@@ -233,13 +233,36 @@ function solaraWorld(){
     const other=locate(p.x,p.z,p.y,5,id);
     p.junction=other&&abs(other.y-p.y)<2?pe((other.d-other.road.width-1)/4):1;
   }
+  // Frontages follow spline distance. Keep the walk out of intersections,
+  // bridge abutments and ramps. Both the tyre query and ribbon use this flag.
+  const frontages=[[0,-319,637,'civic'],[3,-435,425,'mirage'],[2,-215,218,'pearl']];
+  for(const [id,from,to,style] of frontages){
+    const stop=nearest(districts[id][1],districts[id][2]);
+    const path=paths[stop.road];
+    for(let i=0;i<path.length-1;i++){
+      const a=path[i],b=path[i+1];
+      if(a.s-stop.s<from||b.s-stop.s>to||a.bridge||b.bridge)continue;
+      a.street=style;
+      const gap=style==='pearl'?9:1;
+      if(!locate(a.x,a.z,a.y,gap,a.road)&&!locate(b.x,b.z,b.y,gap,a.road))a.walk=true;
+      if(style!=='pearl'){
+        const cross=locate(a.x,a.z,a.y,14,a.road);
+        if(cross)a.crossing=cross.d-cross.road.width;
+      }
+    }
+  }
+  function sidewalk(x,z,ref){
+    const hit=locate(x,z,ref,8);
+    if(hit?.a.walk&&hit.d>hit.road.width)return hit.y+.115;
+  }
   function sample(x,z,ref){
     const hit=locate(x,z,ref);
-    return hit?hit.y:ground(x,z);
+    return hit?hit.y:sidewalk(x,z,ref)??ground(x,z);
   }
   function surface(x,z,ref){
     const hit=locate(x,z,ref);
     if(hit)return hit.road.kind==='trail'?1:0;
+    if(sidewalk(x,z,ref)!=null)return 0;
     const y=ground(x,z);
     return y<3?2:y>146?3:4;
   }

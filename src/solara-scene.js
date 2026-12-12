@@ -26,7 +26,8 @@ function solaraMaterials(drive){
     s.fragmentShader='uniform sampler2D pavement,unpaved,grainMap;varying vec4 line;varying vec3 land;\n'+s.fragmentShader
       .replace('#include <color_fragment>',`
         vec2 uvRoad=land.xz*.173;
-        float across=abs(line.x),width=abs(line.z),edge=width-across;
+        bool junction=line.z>32.;
+        float across=abs(line.x),width=abs(line.z)-(junction?40.:0.),edge=width-across;
         float aa=clamp(fwidth(line.x)*.54,.015,.45);
         float tyre=abs(mod(across-.38,4.6)-2.3);
         vec3 tar=texture2D(pavement,uvRoad).rgb;
@@ -36,11 +37,32 @@ function solaraMaterials(drive){
         float yellow=1.-smoothstep(.084-aa,.084+aa,abs(across-.168));
         float white=1.-smoothstep(.108-aa,.108+aa,abs(edge-.68));
         float dash=step(9.5,width)*step(7.,mod(line.y,12.))*(1.-smoothstep(.087-aa,.087+aa,abs(across-5.4)));
-        float mask=line.w*(1.-smoothstep(90.,320.,length(vViewPosition)));
+        float mask=(junction?smoothstep(5.,6.,line.w):line.w)*(1.-smoothstep(90.,320.,length(vViewPosition)));
         paint=mix(paint,vec3(.975,.554,.043),yellow*mask);
         paint=mix(paint,vec3(.91,.904,.84),max(white,dash)*mask);
         paint=mix(paint,vec3(.35,.335,.318),mask*(1.-smoothstep(.12,.17,edge)));
+        if(junction){
+          float zebra=step(.38,fract((line.x+.33)*.85))*step(1.1,line.w)*step(line.w,4.45);
+          float stopLine=step(abs(line.w-5.7),.19)*step(0.,line.x);
+          float fade=(1.-smoothstep(45.,155.,length(vViewPosition)))*step(.79,edge);
+          paint=mix(paint,vec3(.885,.87,.784),max(zebra,stopLine)*fade);
+        }
         if(line.z<0.)paint=(vec3(.153,.088,.044)+gravel*.87)*(.76+.24*smoothstep(.23,.83,abs(across-1.31)));
+        if(line.z==0.){
+          // Cut limestone, charcoal service strip and two rows of edging stones.
+          float r=across;
+          vec2 uv=vec2(r,line.y);
+          vec2 pitch=vec2(.82,1.31);
+          if(r<.38||r>7.61)pitch=vec2(.38,.81);
+          vec2 f=abs(fract(uv/pitch+.5)-.5)*pitch;
+          vec2 seam=smoothstep(vec2(.009),vec2(.01)+fwidth(uv),f);
+          float scale=fract(sin(dot(floor(uv/pitch+.5),vec2(33.71,92.5)))*8742.13);
+          paint=mix(vec3(.51,.455,.38),vec3(.72,.66,.55),scale)*(.77+tar*1.6);
+          if(r<.38||r>7.61)paint=vec3(.68,.64,.55);
+          if(abs(r-2.02)<.21||abs(r-6.47)<.10)paint=vec3(.11,.137,.145);
+          paint*=mix(1.,.62+.38*min(seam.x,seam.y),1.-smoothstep(30.,120.,length(vViewPosition)));
+          paint*=.7+.3*smoothstep(0.,.06,line.w);
+        }
         diffuseColor.rgb=paint;
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
@@ -60,9 +82,9 @@ function solaraScene(scene,drive){
     sectors.push({x,z,parts:[],near:null,far:null});
   }
   const sector=(x,z)=>sectors[floor((x+w.edge)/span)+floor((z+w.edge)/span)*across];
-  function plant(x,z,k,type){
-    const y=w.ground(x,z);
-    if(y<1.4||w.locate(x,z,3,4))return;
+  function plant(x,z,k,type,base){
+    const y=base??w.ground(x,z);
+    if(y<1.4||base==null&&w.locate(x,z,3,4))return;
     const m=new Ze().makeRotationY(rand()*zn);
     m.scale(Wt(k,k*(.83+.31*rand()),k));m.setPosition(x,y,z);
     trees[type].items.push({x,z,m});
@@ -74,7 +96,7 @@ function solaraScene(scene,drive){
       const a=path[i],part=sector(a.x,a.z).parts,last=part.at(-1);
       if(last?.road===road&&last.end===i)last.end++;
       else part.push({road,start:i,end:i+1});
-      if(i%5||kind==='ramp'||a.bridge||a.tube||a.gallery||a.junction<1)continue;
+      if(a.street||i%5||kind==='ramp'||a.bridge||a.tube||a.gallery||a.junction<1)continue;
       for(const side of [-1,1]){
         if(a.z< -1100&&rand()<.54)continue;
         const r=(width+5.9+rand()*(a.z< -1100?21:2))*side;
@@ -83,8 +105,9 @@ function solaraScene(scene,drive){
     }
   }
   solaraSigns(scene,w);
-  const forest=expeditionForest(scene,drive,trees);
   drive.parked=[];
+  const streets=solaraStreets(scene,drive,plant);
+  const forest=expeditionForest(scene,drive,trees);
   const traffic=expeditionFleet(scene,drive);
   const concrete=0xe2dccc,rail=0x526574,trim=0xe6a045,white=0xfff6dd;
   const colors=new Map();
@@ -147,12 +170,22 @@ function solaraScene(scene,drive){
       const {path,width:r,kind}=road;
       for(let i=start;i<end;){
         const next=min(end,i+(near?1:3)),a=path[i],b=path[next];
-        const n=surface.length/3;
+        const n=surface.length/3,crossing=near&&(a.crossing!=null||b.crossing!=null);
         for(const p of [a,b])for(const d of [-r,r]){
           surface.push(...at(p,d,kind==='motorway'?.027:kind==='avenue'?.016:.006));
-          lanes.push(d,p.s,kind==='trail'?-r:r,p.junction);
+          lanes.push(d,p.s,crossing?r+40:kind==='trail'?-r:r,crossing?p.crossing??15:p.junction);
         }
         ids.push(n,n+1,n+2,n+1,n+3,n+2);
+        if(near&&a.walk)for(const sign of [-1,1]){
+          const first=surface.length/3;
+          for(const p of [a,b])for(const [offset,h] of [[0,-.53],[0,.115],[8,.115],[8,-1.5]]){
+            surface.push(...at(p,sign*(r+offset),h));
+            lanes.push(offset,p.s,0,h);
+          }
+          for(let k=first;k<first+3;k++)ids.push(k,k+1,k+4,k+1,k+5,k+4);
+          for(const [k,open] of [[first,!path[i-1]?.walk],[first+4,!b.walk]])
+            if(open)ids.push(k,k+1,k+2,k,k+2,k+3);
+        }
         const deck=a.bridge||b.bridge,covered=a.tube||a.gallery;
         if(near||deck||covered){
           if(covered){
@@ -184,7 +217,7 @@ function solaraScene(scene,drive){
                 quad(at(a,t,0),at(b,t,0),at(b,t,.68),at(a,t,.68),concrete);
                 beam(at(a,t,.99),at(b,t,.99),.072,rail);
                 beam(at(a,t,0),at(a,t,1.04),.075,rail);
-              }else if(kind!=='trail'&&i%9===0){
+              }else if(kind!=='trail'&&!a.street&&i%9===0){
                 const d=t+side*.8;
                 beam(at(a,d,-.8),at(a,d,8.8),.118,rail,.068);
                 beam(at(a,d,8.8),at(a,d*.75,9.45),.08,rail);
@@ -240,7 +273,7 @@ function solaraScene(scene,drive){
   // neighbourhood immediately, then load the nearest pending tiles first.
   let lastX=Infinity,lastZ=Infinity,pending=[];
   return (x,z)=>{
-    forest(x,z);traffic(x,z);
+    streets(x,z);forest(x,z);traffic(x,z);
     if((lastX-x)**2+(lastZ-z)**2>55**2){
       lastX=x;lastZ=z;pending=[];
       for(const tile of sectors){
