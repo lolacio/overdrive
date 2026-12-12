@@ -286,6 +286,44 @@ nav button[data-do=career]{color:var(--lime)}
 #pad [data-key=hand]{right:calc(2.5vw + env(safe-area-inset-right))}
 @media(max-aspect-ratio:11/10){#pad .steer{height:40vh}#pad .steer .track{width:36vw;height:9vw}#pad .steer .track i{width:7.8vw;height:7.8vw}#pad .steer span{top:calc(74% + 6.6vw)}}
 #pad,#pad *{-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-user-select:none;user-select:none}
+.worldModes{display:grid;grid-template-columns:1fr 1fr;gap:.52rem;grid-column:1/-1}
+.panel .worldModes .mode[data-do=city]{grid-column:auto}
+.worldModes .mode{padding:0 .7rem;justify-content:center;text-align:center}
+.worldModes .symbol,.worldModes .radio{display:none}
+.worldModes .title{font-size:1.52rem}
+.worldModes .sub{font-size:.77em}
+.canyonMode{background:linear-gradient(145deg,#814122,#391e1b);border-color:#ff9b55aa;color:#ffdfbb}
+.canyonMode .sub{color:#ffd6b6}
+.dialog:has(.expedition){width:min(74rem,94vw);background:linear-gradient(130deg,#34231f,#12161e 58%);padding:1.4rem 1.8rem}
+.expedition{display:grid;grid-template-columns:min(48%,64vh) 1fr;gap:1.6em;margin-top:.8em}
+#canyonChart{width:100%;display:block;border-radius:.5em;border:1px solid #ffd0a752;cursor:pointer;touch-action:pan-y}
+.legend{display:flex;align-items:center;gap:.5em;font-size:.88em;margin-top:.65em}
+.legend span{margin-left:auto;color:#ceb9a7}
+.legend i{display:inline-block;width:1.6em;border-top:3px solid #fff2cc}
+.legend i+i{border-top:3px dashed #ffb460;margin-left:.8em}
+.expedition .caption{color:#ffb478;margin:.4em 0 1em}
+.expedition .heading{font-size:2.1em;margin-top:.53em}
+.expedition .sub{line-height:1.45;margin-top:.31em}
+.outposts,.kit{display:grid;grid-template-columns:1fr 1fr;gap:.46em}
+.kit{margin-top:1em}
+.outpost,.kit button{padding:.8em .55em;gap:.55em;border:1px solid var(--rule);background:#ffffff08;font-size:.95em}
+.outpost b{color:#ffb478}
+.outpost small{margin-left:auto;color:#b7b7ba}
+.outpost[aria-pressed=true],.kit button[aria-pressed=true]{border-color:#f7a565;background:#f7944826;color:#ffbd81}
+.expedition section>.action{width:100%}
+@media(max-aspect-ratio:11/10){
+  .worldModes .mode{height:11vw}
+  .expedition{grid-template-columns:1fr;gap:.6rem}
+  .dialog:has(.expedition){padding:1rem}
+  .atlas{width:min(100%,39vh);margin:auto}
+}
+@media(max-height:510px) and (min-aspect-ratio:11/10){
+  .dialog:has(.expedition){padding:.65em 1em;font-size:.9rem}
+  .expedition{margin-top:.35em}
+  .expedition .heading{font-size:1.62em}
+  .outpost,.kit button{padding:.56em .45em}
+  .kit,.expedition section>.action{margin-top:.55em}
+}
 </style></head>
 <body>
 <div id="app" hidden></div>
@@ -319,4 +357,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-dbba74fe178ab9.js"></script></body></html>
+</script><script src="game-8501fccff07294.js"></script></body></html>

@@ -1,0 +1,224 @@
+// Red Canyon coordinates are metres east/south. Terrain, tyres and the relief
+// map all use this grid. Build it only when entering the Frontier.
+const canyonStops=[
+  ['Dust Junction',-398,1060,0,'Trading post · canyon highway'],
+  ['Split Arch',-855,340,0,'Stone arch · narrow pass'],
+  ['Eagle Point',-1040,-984,0,'High rim · hairpin descent'],
+  ['Copper Mine',286,-1070,0,'Headframe · gravel switchbacks'],
+  ['Sunset Bend',1060,-550,0,'Paved downhill · valley view'],
+  ['Dune Sea',945,730,2,'Soft sand · rolling dunes'],
+  ['Dry River',-100,184,1,'Gravel wash · rock gardens'],
+  ['Windmill Flats',-260,-515,3,'Trail junction · water tower']
+];
+const canyonRoutes=[
+  // Clockwise highway, its two ends meet at the trading post.
+  [[-398,1060],[-535,951],[-679,754],[-828,522],[-855,340],[-914,186],[-1158,85],[-1250,-144],[-1211,-338],[-985,-420],[-876,-513],[-948,-601],[-1168,-611],[-1234,-741],[-1040,-984],[-754,-1125],[-473,-1150],[-208,-994],[42,-977],[286,-1070],[476,-1232],[749,-1215],[913,-1025],[901,-845],[1060,-550],[1288,-345],[1232,-92],[1041,79],[1104,294],[1240,559],[1195,916],[995,1120],[681,1173],[458,1030],[210,1025],[-113,1156]],
+  [[-828,522],[-685,418],[-554,243],[-302,280],[-100,184],[79,197],[268,87],[552,165],[778,5],[1041,79]],
+  [[-398,1060],[-135,845],[121,764],[260,542],[576,489],[735,665],[945,730],[1195,916]],
+  [[-985,-420],[-788,-351],[-632,-532],[-410,-455],[-260,-515],[-141,-716],[42,-977]],
+  [[-302,280],[-228,10],[-342,-198],[-260,-515],[47,-414],[321,-530],[423,-775],[286,-1070]],
+  [[268,87],[461,-146],[633,-264],[557,-504],[779,-638],[1060,-550]],
+  [[210,1025],[121,764],[-70,595],[-100,184],[122,-68],[47,-414]],
+  [[778,5],[753,288],[576,489],[427,340],[268,87]]
+];
+const canyonSurfaces=['Asphalt','Gravel','Sand','Slickrock','Hardpack'];
+let canyonCache;
+function canyonWorld(){
+  if(canyonCache)return canyonCache;
+  const size=640,span=3072,edge=span/2,step=span/size,stride=size+1;
+  const height=new Float32Array(stride*stride);
+  const lanes=new Float32Array(height.length*4);
+  lanes.fill(25);
+  const projection=new Float32Array(height.length*2);
+  const paths=canyonRoutes.map((control,id)=>{
+    const loop=id===0, n=control.length, points=[];
+    const at=i=>control[loop?(i+n)%n:pe(i,0,n-1)];
+    const cubic=(a,b,c,d,t)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+    for(let i=0;i<n-(loop?0:1);i++){
+      const [a,b,c,d]=[at(i-1),at(i),at(i+1),at(i+2)];
+      const count=Math.ceil(Math.hypot(b[0]-c[0],b[1]-c[1])/6);
+      for(let j=0;j<count;j++){
+        const x=cubic(a[0],b[0],c[0],d[0],j/count),z=cubic(a[1],b[1],c[1],d[1],j/count);
+        points.push({x,z});
+      }
+    }
+    const last=at(loop?0:n-1);
+    points.push({x:last[0],z:last[1]});
+    let distance=0;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+      a.h=Math.atan2(dx,-dz);a.s=distance;distance+=len;
+      // Store nearest signed and unsigned distances, including the ends.
+      // The shader uses signed values for sub-grid paint lines.
+      const cx=Math.round((a.x+edge)/step),cz=Math.round((a.z+edge)/step);
+      for(let j=cz-7;j<=cz+7;j++)for(let k=cx-7;k<=cx+7;k++){
+        const x=k*step-edge-a.x,z=j*step-edge-a.z,t=pe((x*dx+z*dz)/(len*len));
+        const r=x-dx*t,u=z-dz*t,key=(j*stride+k)*4+(id?2:0);
+        const dist=r*r+u*u;
+        if(dist<lanes[key+1]**2){
+          const d=Math.sqrt(dist);
+          if(id===0){
+            projection[key/2]=a.x+t*dx;
+            projection[key/2+1]=a.z+t*dz;
+          }
+          lanes[key+1]=d;
+          lanes[key]=dx*z-dz*x<0?-d:d;
+        }
+      }
+    }
+    points.at(-1).s=distance;points.at(-1).h=points.at(-2).h;
+    return points;
+  });
+  const fade=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+  const {sin,cos,exp}=Math;
+  const gauss=(x,z)=>exp(-x*x-z*z);
+  const dune=(x,z)=>fade((x-285)/485)*fade((z-145)/340);
+  const stone=(x,z)=>fade((-x-305)/480)*fade((-z+465)/680);
+  // Follow the longitudinal profile while grading the highway across its width.
+  // Gravel tracks retain the natural cross slope.
+  const profile=(x,z)=>96+114*gauss((x+975)/720,(z+941)/702)+71*gauss((x-404)/652,(z+1127)/663)
+    +32*gauss((x+695)/430,(z-852)/419)-53*gauss((x-172)/625,(z-160)/590)
+    +12*sin(x/198+z/293)+9*cos(z/125-x/320)+4.7*sin(z/67+x/92)+2.1*cos(x/45-z/76);
+  const station={x:-412,z:1017};
+  const pad=profile(station.x,station.z);
+  for(let j=0;j<=size;j++)for(let i=0;i<=size;i++){
+    const x=i*step-edge,z=j*step-edge,k=j*stride+i;
+    const dist=Math.min(lanes[4*k+1]-6.8,lanes[4*k+3]-4.6);
+    const rough=fade((dist-1)/18);
+    const bank=fade((Math.max(Math.abs(x),Math.abs(z))-1330)/206);
+    const natural=profile(x,z),paved=lanes[4*k+1];
+    const base=paved<25?natural+.92*fade((25-paved)/14)*
+      (profile(projection[k*2],projection[k*2+1])-natural):natural;
+    const sand=dune(x,z),rock=stone(x,z);
+    const folds=sin(x/42+cos(z/53))*cos(z/43)+.55*sin(x/18+z/31)+.22*cos(z/9+x/14);
+    const dunes=6.4*sin(z/23+1.4*sin(x/72)) + 3.6*cos(x/18-z/33) + .45*sin(z/5+x/11);
+    height[k]=base+rough*((1-sand)*(2.8+rock*4.6)*folds+sand*dunes)
+      +bank*(74+15*cos(x/36)*sin(z/49));
+    const padRadius=Math.max(Math.abs(x-station.x+4),Math.abs(z-station.z-5));
+    height[k]+=(pad-height[k])*fade((26-padRadius)/10)*fade((paved-11)/7);
+  }
+  // Match the exact triangle diagonal used by the rendered mesh.
+  function sample(x,z,data=height,channel=0){
+    const i=pe((x+edge)/step,0,size-.0001),j=pe((z+edge)/step,0,size-.0001);
+    const a=i|0,b=j|0,u=i-a,v=j-b,m=data===height?1:4,k=(a+b*stride)*m+channel;
+    if(u+v<=1)return data[k]*(1-u-v)+data[k+m]*u+data[k+m*stride]*v;
+    return data[k+m*(stride+1)]*(u+v-1)+data[k+m]*(1-v)+data[k+m*stride]*(1-u);
+  }
+  const offset=(x,z,ch)=>Math.max(Math.abs(sample(x,z,lanes,ch)),sample(x,z,lanes,ch+1)-3);
+  function surface(x,z){
+    if(offset(x,z,0)<6.8)return 0;
+    if(offset(x,z,2)<4.6)return 1;
+    return dune(x,z)>.42?2:stone(x,z)>.42?3:4;
+  }
+  function nearest(x,z,only=-1){
+    let best=Infinity,spot;
+    paths.forEach((path,id)=>{
+      if(only>=0&&id!==only)return;
+      for(const p of path){
+        const d=(x-p.x)**2+(z-p.z)**2;
+        if(d<best){best=d;spot=p;}
+      }
+    });
+    return spot;
+  }
+  const stops=canyonStops.map(([name,x,z,road,desc])=>({name,desc,road,...nearest(x,z,road),y:sample(x,z)}));
+  canyonCache={size,stride,step,span,edge,height,lanes,sample,offset,surface,paths,nearest,stops,station,dune,stone};
+  return canyonCache;
+}
+function canyonDrive(car,start=0,kit=true){
+  const world=canyonWorld(), {sample,surface}=world;
+  const state={clock:0,v:0,s:0,distance:0,accel:0,turn:0,wheelAngle:0,drift:0,reverse:false,
+    braking:false,boost:0,nitro:car.tank,skills:{total:0,timer:0},count:0,smack:0,meters:0,condition:1};
+  const walls=new Map();
+  const hash=(x,z)=>Math.floor(x/40)+256*Math.floor(z/40);
+  function block(x,z,r){
+    for(let i=Math.floor((x-r-2)/40);i<=Math.floor((x+r+2)/40);i++)
+      for(let j=Math.floor((z-r-2)/40);j<=Math.floor((z+r+2)/40);j++){
+        const key=i+j*256;
+        if(!walls.has(key))walls.set(key,[]);
+        walls.get(key).push({x,z,r});
+      }
+  }
+  let velocity=0,yawRate=0,slide=0,vert=0,reverseDelay=0;
+  const s=state;
+  function tilt(){
+    const x=s.x,z=s.z,fx=Math.sin(s.h),fz=-Math.cos(s.h);
+    const slope=(a,b,d)=>(sample(x+a*d,z+b*d)-sample(x-a*d,z-b*d))/(2*d);
+    s.grade=slope(fx,fz,car.z[2]);s.cross=slope(-fz,fx,car.z[0]);
+    s.terrain=surface(x,z);s.floor=sample(x,z);
+  }
+  function warp(point){
+    velocity=yawRate=slide=vert=reverseDelay=0;
+    s.wheelAngle=s.accel=s.edgeTime=0;s.braking=false;
+    Object.assign(s,{x:point.x,z:point.z,h:point.h,body:point.h,v:0,smack:0,reverse:false,boost:0,turn:0,drift:0,air:false});
+    tilt();s.y=s.floor;s.pitch=Math.atan(s.grade);s.roll=Math.atan(s.cross);
+  }
+  warp(world.stops[start]);
+  function step(dt,input){
+    s.clock+=dt;s.smack*=Math.exp(-dt*5);
+    const type=s.terrain,rough=type!==0,hand=input.hand;
+    const grip=(kit?[.92,1,.80,.88,.91]:[1,.70,.38,.62,.56])[type];
+    const drive=(kit?[.93,.98,.82,.96,.95]:[1,.78,.34,.65,.58])[type];
+    const resistance=(kit?[.23,.4,.79,.45,.55]:[.2,.65,1.22,.93,.86])[type];
+    if(input.brake&&velocity<.1&&!input.gas)reverseDelay+=dt;else reverseDelay=0;
+    const reverse=reverseDelay>.27||velocity<-.1;
+    const braking=reverse?input.gas:input.brake;
+    const gas=reverse?input.brake:input.gas;
+    s.braking=!!(braking||hand);
+    const boost=input.nitro&&s.nitro>0&&gas&&!reverse&&!s.air;
+    s.nitro=pe(s.nitro+(boost?-1:car.refill)*dt,0,car.tank);
+    s.boost=nt(s.boost,boost?1:0,dt*10);
+    const top=reverse?10:car.speed/3.6*(kit?.94:1);
+    const load=pe(s.v/top,0,1.4);
+    const power=gas*(car.acc*drive*car.traction*(1-.85*load**2.4)+(boost?car.thrust:0));
+    const force=s.air?0:(reverse?-1:1)*power-9.81*s.grade/Math.hypot(1,s.grade);
+    const drag=s.air?0:resistance+.48*load**2+(braking*14*car.brakes+(hand?5.8:0))*grip;
+    const prev=velocity;
+    velocity+=force*dt;
+    velocity=Math.sign(velocity)*Math.max(0,Math.abs(velocity)-drag*dt);
+    if(!gas&&Math.abs(velocity)<.12&&Math.abs(force)<3)velocity=0;
+    velocity=pe(velocity,-11,top*1.3);
+    s.accel=(velocity-prev)/dt;
+    const steer=input.turn*(.75+.25*Math.abs(input.turn));
+    const curve=1/Math.hypot(4.15,s.v*s.v/(car.grip*grip*(1.24+.038*Math.min(32,s.v))));
+    s.wheelAngle=nt(s.wheelAngle,steer*pe(curve*car.z[2]*2,.09,.58),dt*14);
+    const yaw=steer*velocity*curve*(hand?1.32:1);
+    yawRate=nt(yawRate,s.air?0:yaw,dt*(hand?6:10)*car.response);
+    s.h+=yawRate*dt;
+    s.turn=pe(yawRate*velocity/(car.grip*1.8),-1,1);
+    s.drift=nt(s.drift,pe(Math.abs(s.turn)*(hand?1.2:rough?.32:.09)),dt*6);
+    slide=nt(slide,Math.sign(s.turn)*s.drift*.48,dt*6);
+    s.body=s.h+slide;
+    const distance=velocity*dt/Math.hypot(1,s.grade);
+    s.x+=Math.sin(s.h)*distance;s.z-=Math.cos(s.h)*distance;
+    const obstacles=walls.get(hash(s.x,s.z));
+    if(obstacles)for(const o of obstacles){
+      const dx=s.x-o.x,dz=s.z-o.z,r=o.r+car.z[0],d2=dx*dx+dz*dz;
+      if(d2>=r*r)continue;
+      const len=Math.sqrt(d2)||.001;
+      s.x=o.x+dx/len*(r+.02);s.z=o.z+dz/len*(r+.02);
+      if(Math.abs(velocity)>2){
+        s.smack=pe(Math.abs(velocity)/30);s.count++;
+        s.hitX=-car.z[0]*(dx*Math.cos(s.h)+dz*Math.sin(s.h))/len;
+        s.hitZ=-Math.sign(velocity)*car.z[1];
+      }
+      velocity*=-.13;
+    }
+    if(Math.abs(s.x)>1425||Math.abs(s.z)>1425){
+      warp(world.nearest(s.x,s.z));s.edgeTime=s.clock+2;return;
+    }
+    s.v=Math.abs(velocity);s.reverse=velocity<-.08;
+    s.s+=distance;s.distance+=Math.abs(distance);
+    tilt();
+    const groundRate=velocity*s.grade/Math.hypot(1,s.grade);
+    vert-=9.81*dt;
+    s.y+=vert*dt;
+    if(s.y<=s.floor+.001){
+      s.y=s.floor;vert=groundRate;s.air=false;
+    }else s.air=s.y-s.floor>.08;
+    s.pitch=nt(s.pitch,Math.atan(s.air?vert/Math.max(6,s.v):s.grade),dt*14);
+    s.roll=nt(s.roll,Math.atan(s.cross),dt*13);
+  }
+  return {canyon:true,car,world,state,step,block,kit,warp,zone:()=>0,opponents:[],
+    reset:()=>warp(world.nearest(s.x,s.z)),target:null};
+}

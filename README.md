@@ -6,7 +6,15 @@
 
 Take a starter coupe from the coast to Neon City. Build a garage of 18 starter cars, tune each one and race 60 events against four West Coast bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
 
-### West Coast career · 1.5.1
+### Red Canyon · 1.6
+
+Choose **Play → Red Canyon** and pick one of eight starting locations. This free-roam area is open from the start. It has a 9.2 km paved rim highway and seven connecting gravel trails totalling 11.7 km. The roads climb from 43 m in the wash to 202 m on the rim.
+
+- Start at Split Arch for a drive through the Narrows. Choose Sunset Bend for the steep paved descent or Dune Sea to head off the track into soft sand.
+- **Road** gives your current car the best performance on asphalt. **Off-road** raises the suspension and adds all-terrain tires for gravel, sand, slickrock and hardpack. Neither setup changes your garage or costs credits.
+- Watch the grade and elevation on the HUD. Uphill grades slow you down, descents build speed and fast crests can lift the car off the ground. Open the map with M to set a waypoint or travel to a location. Press R to return to the nearest road or trail.
+
+### West Coast career
 
 Breakwater, Iron District, High Country and After Hours each have 15 events. Select Qualifying, Contenders or Finals to browse groups of five. Win 3 events to open Contenders, 7 to open Finals and 11 to challenge the boss. Beat the boss to open the next chapter. Win all 15 to collect a car, or half its price if you already own it.
 
@@ -46,7 +54,7 @@ Serve this directory with `python -m http.server 4317 --bind 127.0.0.1` and open
 
 The original repository provides a compiled engine. Edit the source modules in `src/` and the integration script `build.mjs`, then run `node build.mjs` (Node 20+). Keep the original `game-1c78724f6bc013.js` as the build input. The build emits a content-versioned script and updates both the HTML and offline cache manifest. Only the active script is loaded and cached.
 
-Run `node tests/roster.cjs`, `node tests/career.cjs` and `node tests/performance.cjs`. For the optional touch and offline integration test, run `python tests/browser.py` with Playwright and Chromium installed. Timings measure CPU work on the test machine, not GPU performance on tablets.
+Run `node tests/canyon.cjs`, `node tests/roster.cjs`, `node tests/career.cjs` and `node tests/performance.cjs`. For the optional driving, touch and offline integration tests, run `python tests/canyon.py` and `python tests/browser.py` with Playwright and Chromium installed. Timings measure CPU work on the test machine, not GPU performance on tablets.
 
 
 ### Starter garage

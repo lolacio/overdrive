@@ -1,0 +1,433 @@
+// Terrain materials use signed lane coordinates, so the markings and gravel
+// sit directly on the ground, without any separate floating road meshes.
+function canyonGround(scene,w,shade){
+  const {size,stride,step,height,edge,lanes}=w;
+  const ground=lt(0xffffff,0,.92);
+  ground.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec4 routes;attribute vec3 climate;varying vec4 lane;varying vec3 biome;varying vec3 land;\n'+
+      shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlane=routes;biome=climate;land=position;');
+    shader.fragmentShader='varying vec4 lane;varying vec3 biome;varying vec3 land;\n'+er+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      vec2 p=land.xz;
+      float grain=hash(floor(p*36.))-.5;
+      float grit=noise2(p*3.8)-.5;
+      float patchiness=noise2(p*.041)+.36*noise2(p*.4);
+      float dunes=smoothstep(.24,.58,biome.x+.15*grit);
+      float rock=smoothstep(.23,.58,biome.y+.12*grit);
+      vec3 dirt=mix(vec3(.31,.101,.044),vec3(.64,.332,.139),patchiness*.91);
+      dirt=mix(dirt,vec3(.72,.445,.202)*(1.+.055*sin(p.y*10.+6.*noise2(p*.33))),dunes);
+      dirt=mix(dirt,mix(vec3(.29,.077,.042),vec3(.57,.198,.099),.5+.5*sin(land.y*1.45+patchiness*2.)),rock*.81);
+      float road=max(abs(lane.x),lane.y-3.);
+      float trail=max(abs(lane.z),lane.w-3.);
+      float gravel=1.-smoothstep(4.,5.7,trail+.78*grit);
+      float wear=1.-smoothstep(.25,.85,abs(abs(trail-2.15)-.85));
+      vec3 track=mix(vec3(.58,.324,.158),vec3(.34,.139,.058),wear*.63);
+      dirt=mix(dirt,track,gravel);
+      dirt*=.91+.21*grit+.14*grain;
+      dirt=mix(dirt,vec3(.28,.18,.114)*(.94+.23*grit+.11*grain),1.-smoothstep(7.,9.5,road+grit));
+      float aa=clamp(fwidth(road)*.56,.012,.65);
+      vec3 tar=vec3(.076,.079,.086)*(.89+.14*patchiness+.11*grit+.19*grain);
+      tar*=1.-.116*(1.-smoothstep(.08,.62,abs(abs(road-3.27)-.87)));
+      float yellow=1.-smoothstep(.076-aa,.076+aa,abs(road-.165));
+      float white=1.-smoothstep(.085-aa,.085+aa,abs(road-6.21));
+      float fade=(.88+.17*grit)*(1.-smoothstep(70.,210.,distance(cameraPosition,land)));
+      tar=mix(tar,vec3(.94,.54,.066),yellow*fade);
+      tar=mix(tar,vec3(.85,.80,.665),white*fade*smoothstep(4.1,5.1,trail));
+      diffuseColor.rgb=mix(tar,dirt,smoothstep(6.68,6.91,road+.13*grit));
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.48,.60),biome.z);
+    `);
+  };
+  const tile=40,indices=[];
+  for(let j=0;j<tile;j++)for(let i=0;i<tile;i++){
+    const a=j*(tile+1)+i,b=a+tile+1;
+    indices.push(a,b,a+1,a+1,b,b+1);
+  }
+  for(let z=0;z<size;z+=tile)for(let x=0;x<size;x+=tile){
+    const g=new bt(),v=[],n=[],l=[],t=[];
+    for(let j=z;j<=z+tile;j++)for(let i=x;i<=x+tile;i++){
+      const k=j*stride+i,a=i*step-edge,b=j*step-edge;
+      v.push(a,height[k],b);
+      const dx=(height[k-1]??height[k])-(height[k+1]??height[k]);
+      const dz=(height[k-stride]??height[k])-(height[k+stride]??height[k]);
+      const norm=1/Math.hypot(dx,2*step,dz);
+      n.push(dx*norm,2*step*norm,dz*norm);
+      l.push(lanes[4*k],lanes[4*k+1],lanes[4*k+2],lanes[4*k+3]);
+      t.push(w.dune(a,b),w.stone(a,b),shade[k]);
+    }
+    g.setIndex(indices);
+    for(const [name,data,width] of [['position',v,3],['normal',n,3],['routes',l,4],['climate',t,3]])
+      g.setAttribute(name,new Ke(data,width));
+    const mesh=Xt(scene,g,ground);
+    mesh.receiveShadow=true;
+    mesh.renderOrder=-1;
+  }
+}
+
+// Small static details are merged into regional buffers instead of individual
+// draw calls. Local coordinates make the same batches usable for a distant mesa
+// or a roadside marker.
+function canyonScenery(scene,drive){
+  const w=drive.world,rand=oi(975831),{sample,offset}=w;
+  const colors=new Map(),chunks=new Map();
+  const color=hex=>{
+    if(!colors.has(hex))colors.set(hex,new we(hex));
+    return colors.get(hex);
+  };
+  const mat=lt(0xffffff,0,.86,{vertexColors:true,side:Ut});
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 desertPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ndesertPos=position;');
+    shader.fragmentShader='varying vec3 desertPos;\n'+er+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec3 p=desertPos;
+      float dust=noise2(p.xz*.18+p.y*.16);
+      float layers=p.y*1.82+.42*sin(p.x*.14)+.62*cos(p.z*.11)+dust*.6;
+      float sandstone=smoothstep(.07,.25,diffuseColor.r-diffuseColor.g);
+      diffuseColor.rgb*=.91+.15*dust+.08*(hash(floor((p.xy+p.z*.45)*7.))-.5)
+          +sandstone*(.075*sin(layers)+.044*sin(layers*4.)+.15*smoothstep(.75,.92,sin(layers*.23)));
+    `);
+  };
+  let batch;
+  function at(x,z,far=false){
+    const key=far?'geology':Math.floor(x/375)+Math.floor(z/375)*32;
+    if(!chunks.has(key))chunks.set(key,{p:[],c:[],indices:[],x:(Math.floor(x/375)+.5)*375,z:(Math.floor(z/375)+.5)*375,far});
+    batch=chunks.get(key);
+  }
+  function face(a,b,c,d,col,shade=1){
+    const rgb=color(col),idx=batch.p.length/3;
+    for(const pt of [a,b,c,d]){
+      batch.p.push(...pt);batch.c.push(rgb.r*shade,rgb.g*shade,rgb.b*shade);
+    }
+    batch.indices.push(idx,idx+1,idx+2,idx,idx+2,idx+3);
+  }
+  function beam(a,b,r,col,sides=5,taper=1){
+    const axis=Wt(...b).sub(Wt(...a)).normalize();
+    const u=Wt(0,Math.abs(axis.y)>.9?0:1,Math.abs(axis.y)>.9?1:0).cross(axis).normalize().multiplyScalar(r);
+    const v=axis.clone().cross(u);
+    let low,high;
+    for(let k=0;k<=sides;k++){
+      const theta=k*zn/sides,s=Math.sin(theta),c=Math.cos(theta);
+      const dir=[u.x*c+v.x*s,u.y*c+v.y*s,u.z*c+v.z*s];
+      const l=a.map((x,i)=>x+dir[i]),h=b.map((x,i)=>x+dir[i]*taper);
+      if(k)face(low,l,h,high,col);
+      low=l;high=h;
+    }
+  }
+  function box(x,y,z,sx,sy,sz,col){
+    const a=x-sx/2,b=x+sx/2,c=z-sz/2,d=z+sz/2,f=y+sy;
+    face([a,y,c],[a,f,c],[b,f,c],[b,y,c],col);
+    face([a,y,d],[b,y,d],[b,f,d],[a,f,d],col);
+    face([a,y,c],[a,y,d],[a,f,d],[a,f,c],col);
+    face([b,y,c],[b,f,c],[b,f,d],[b,y,d],col);
+    face([a,f,c],[a,f,d],[b,f,d],[b,f,c],col);
+    face([a,y,c],[b,y,c],[b,y,d],[a,y,d],col);
+  }
+  // Bake soft distant cliff shadows into the terrain vertices. This also
+  // works in Performance mode where the dynamic shadow map is disabled.
+  const shade=new Float32Array(w.height.length);
+  function shadow(x,z,r,opacity){
+    const cx=(x+w.edge)/w.step,cz=(z+w.edge)/w.step,radius=r/w.step;
+    for(let j=Math.max(0,Math.floor(cz-radius));j<=Math.min(w.size,cz+radius);j++){
+      for(let i=Math.max(0,Math.floor(cx-radius));i<=Math.min(w.size,cx+radius);i++){
+        const k=j*w.stride+i,d=((cx-i)**2+(cz-j)**2)/(radius*radius);
+        shade[k]=Math.max(shade[k],opacity*pe((1-d)*3));
+      }
+    }
+  }
+  const geology=oi(8271);
+  function mesa(x,z,r,h,background=false){
+    at(x,z,true);
+    const y=background?54:sample(x,z),sides=11;
+    const shape=geology(),width=.41+shape*1.16;
+    if(!background){
+      const slices=Math.ceil(h/r*9);
+      for(let n=0;n<=slices;n++){
+        const u=n/slices;
+        shadow(x+h*u*.88,z+h*u*1.55,r*(1.18-(1.13-width*.49)*Math.sqrt(u)),.86);
+      }
+    }
+    const radii=Array.from({length:sides},()=>.78+.37*rand());
+    const phase=rand()*3,tilt=rand()*.22-.11;
+    let last;
+    for(const [dy,scale,shade] of [[-1,1.22,0x743824],[.04,1.07,0xa64124],[.19,.82,0xb3502c],[.25,.77,0x90351f],[.28,.74,0xc76036],[.52,.67,0xa84b2d],[.55,.61,0xe07843],[.57,.56,0x9e432a],[.84,.52,0xbc5631],[.88,.48,0x833a29],[.91,.54,0xe1844d],[1,.46,0xba5e3d],[1.025,.02,0xf09960]]){
+      const ring=radii.map((value,i)=>{
+        const a=phase+i*zn/sides;
+        const ledge=dy<=0?1:1+(width-1)*Math.sqrt(dy);
+        const k=r*value*scale*ledge*(.91+.18*geology());
+        return [x+k*Math.cos(a)+tilt*dy*r,y+h*dy+.067*k*Math.sin(a*2)+rand()*.016*h,z+k*Math.sin(a)];
+      });
+      if(last)for(let i=0;i<sides;i++){
+        const j=(i+1)%sides;
+        face(last[i],ring[i],ring[j],last[j],shade,.76+rand()*.32);
+      }
+      last=ring;
+    }
+    if(!background)drive.block(x,z,r*1.01);
+  }
+  for(let i=0;i<60;i++){
+    // Enclose the square play area, including its diagonal corners.
+    const a=i*zn/60,jitter=rand()*178,width=115+rand()*165;
+    const r=(1450+jitter+width*1.57)/Math.max(Math.abs(Math.sin(a)),Math.abs(Math.cos(a)));
+    mesa(Math.sin(a)*r,Math.cos(a)*r,width,112+rand()*245,true);
+  }
+  const safe=(x,z,r)=>w.paths.every(path=>path.every(p=>(p.x-x)**2+(p.z-z)**2>(r+13)**2));
+  for(const [x,z,r,h] of [[-730,680,37,77],[-575,545,78,135],[-967,560,74,161],[-1070,364,65,111],[-1192,-493,52,87],[708,-936,80,162],[957,419,75,99],[455,666,49,106],[-70,-125,91,124],[566,-641,55,133],[-511,-791,101,144],[-383,715,56,133]]){
+    if(safe(x,z,r*1.3))mesa(x,z,r,h);
+  }
+  for(let i=0;i<118;i++){
+    const x=rand()*2760-1380,z=rand()*2760-1380,r=17+rand()*83;
+    if(w.dune(x,z)>.55||!safe(x,z,r*1.23)||Math.hypot(x+409,z-1060)<140)continue;
+    mesa(x,z,r,r*(.84+rand()*1.7));
+    if(i%2===0&&safe(x+r,z,r*.52))mesa(x+r,z,r*.38,r*1.26);
+  }
+  // A drive-through sandstone arch spans the rim road.
+  const ahead=(stop,dist)=>w.paths[stop.road].find(p=>p.s>=stop.s+dist);
+  const arch=ahead(w.stops[1],92);
+  const archY=sample(arch.x,arch.z);
+  at(arch.x,arch.z,true);
+  const rockPoint=(l,up,depth)=>[arch.x+l*Math.cos(arch.h)+depth*Math.sin(arch.h),archY+up,arch.z+l*Math.sin(arch.h)-depth*Math.cos(arch.h)];
+  let prior;
+  for(let i=0;i<=26;i++){
+    const a=Math.PI*i/26,ring=[];
+    for(let j=0;j<9;j++){
+      const b=j*zn/9,width=6+rand()*2+9*Math.abs(Math.cos(a))**6;
+      ring.push(rockPoint((29+width*Math.cos(b))*Math.cos(a),
+        (43+8*Math.cos(b))*Math.sin(a)-5,Math.sin(b)*(9+rand()*2)));
+    }
+    if(prior)for(let j=0;j<9;j++)face(prior[j],ring[j],ring[(j+1)%9],prior[(j+1)%9],j%3?0xbb5732:0xe58b53,.84+rand()*.19);
+    prior=ring;
+  }
+  for(const sign of [-1,1]){
+    const [x,,z]=rockPoint(sign*28,0,0);
+    drive.block(x,z,13);
+  }
+  // The Narrows: staggered sandstone fins hug both sides of the highway.
+  for(let d=75;d<690;d+=34){
+    const p=ahead(w.stops[1],d);
+    for(const side of [-1,1]){
+      const r=14+geology()*18,dist=side*(r*1.42+17+geology()*9);
+      const x=p.x+Math.cos(p.h)*dist,z=p.z+Math.sin(p.h)*dist;
+      if(safe(x,z,r*1.35))mesa(x,z,r,r*(1.6+geology()*1.65));
+    }
+  }
+  // Desert scrub, agave, cacti and angular talus. No plants in driving lanes.
+  function scatter(x,z,near){
+    const road=offset(x,z,0),trail=offset(x,z,2);
+    if(road<10||trail<6||Math.hypot(x+420,z-1060)<65)return;
+    at(x,z);
+    const y=sample(x,z),choice=rand(),k=.5+rand()*1.13;
+    if(choice<.10&&w.dune(x,z)<.6){
+      const h=2.5*k,col=rand()<.5?0x536338:0x68763d;
+      beam([x,y-.33,z],[x,y+h,z],.19*k,col,6,.67);
+      for(const sign of [-1,1]){
+        const yy=y+h*(.27+rand()*.23),u=x+sign*.53*k;
+        beam([x,yy,z],[u,yy+.25*k,z],.13*k,col);
+        beam([u,yy+.18*k,z],[u,yy+k*(.64+rand()*.41),z],.13*k,col,5,.69);
+      }
+    }else if(choice<.46){
+      const r=(near?.23:.61)*k*(.4+rand()*1.4),col=choice<.25?0x9f5338:0xcd8555;
+      let prev;
+      for(let i=0;i<=5;i++){
+        const a=i*zn/5,p=[x+r*Math.cos(a),y-r*.4,z+r*.87*Math.sin(a)];
+        if(prev)face(prev,[x+.18*r,y+.78*r,z],[x+.31*r,y+.64*r,z+.31*r],p,col,.76+rand()*.26);
+        prev=p;
+      }
+      if(r>1)drive.block(x,z,r*.77);
+    }else{
+      for(let j=0;j<6;j++){
+        const a=j*2.4,r=k*(rand()*.6+.21),u=x+Math.cos(a)*r,v=z+Math.sin(a)*r;
+        face([x-.16,y-.08,z],[u,y+r*.78,v],[u+.04,y+r,v+.04],[x+.16,y-.08,z+.14],choice<.75?0x808040:0xc8a568,.65+rand()*.51);
+      }
+    }
+  }
+  for(let i=0;i<7000;i++)scatter(rand()*2850-1425,rand()*2850-1425,false);
+  function chevron(x,y,z,h,turn){
+    // The board faces approaching traffic and points into the bend.
+    const point=(u,v,d=0)=>[x+u*Math.cos(h)-d*Math.sin(h),y+v,z+u*Math.sin(h)+d*Math.cos(h)];
+    box(x,y-.44,z,.13,2.42,.13,0x67635c);
+    face(point(-.72,1.15),point(.72,1.15),point(.72,2.75),point(-.72,2.75),0xffb510);
+    const ink=(u,v)=>point(u*turn,v,.023);
+    for(const dir of [-1,1]){
+      face(ink(-.58,1.95+dir*.68),ink(-.04,1.95+dir*.68),ink(.58,1.95),ink(.04,1.95),0x251e1b);
+    }
+  }
+  for(const [id,path] of w.paths.entries()){
+    let wire;
+    for(let j=0;j<path.length-1;j++){
+      const p=path[j],sx=Math.cos(p.h),sz=Math.sin(p.h);
+      if(!id&&j>4&&j+5<path.length&&j%4===0){
+        const bend=Math.sin(path[j+4].h-path[j-4].h),turn=Math.sign(bend);
+        const x=p.x-turn*9.2*sx,z=p.z-turn*9.2*sz;
+        if(Math.abs(bend)>.235&&offset(x,z,2)>7)chevron(x,sample(x,z),z,p.h-bend*.7,turn);
+      }
+      for(const sign of [-1,1]){
+        const r=sign*((id?6:10)+rand()*21);
+        scatter(p.x+sx*r,p.z+sz*r,true);
+        if(j%(id?12:6))continue;
+        const x=p.x+sign*sx*(id?5.8:8),z=p.z+sign*sz*(id?5.8:8),y=sample(x,z);
+        if(offset(x,z,0)<7.5||offset(x,z,2)<5.3)continue;
+        at(x,z);
+        box(x,y-.2,z,.135,1.13,.135,id?0x613b25:0xf5e3ba);
+        box(x,y+.69,z,.154,.15,.154,id?0xffae27:0x291f1e);
+      }
+      if(id||j%10)continue;
+      const x=p.x-13*sx,z=p.z-13*sz,y=sample(x,z);
+      if(offset(x,z,2)<6.2)continue;
+      at(x,z);
+      box(x,y-.36,z,.21,8.1,.21,0x55362a);
+      box(x,y+7.2,z,3.3,.17,.19,0x513830);
+      for(const dx of [-1.39,1.39]){
+        box(x+dx,y+7.3,z,.15,.27,.16,0x2a3435);
+        if(wire){
+          const a=[x+dx,y+7.5,z],b=[wire.x+dx,wire.y+7.5,wire.z];
+          const mid=a.map((v,i)=>(v+b[i])/2-(i===1?.8:0));
+          beam(a,mid,.038,0x36251f,3);beam(mid,b,.038,0x36251f,3);
+        }
+      }
+      wire={x,y,z};
+    }
+  }
+  function sign(text,x,z,angle,height,width,fill='#16514c'){
+    const canvas=document.createElement('canvas');
+    canvas.width=512;canvas.height=136;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle=fill;ctx.fillRect(0,0,512,136);
+    ctx.strokeStyle=ctx.fillStyle='#fff1c8';ctx.lineWidth=6;
+    ctx.strokeRect(9,9,494,118);
+    ctx.textAlign='center';ctx.font='bold 63px sans-serif';ctx.fillText(text.toUpperCase(),256,89,460);
+    const map=new _s(canvas);map.colorSpace=en;map.anisotropy=4;
+    const y=sample(x,z);
+    const mesh=Xt(scene,new mn(width,width*136/512),new Kt({map,side:Ut}),x,y+height,z);
+    mesh.rotation.y=-angle;
+    at(x,z);
+    for(const k of [-.32,.32])box(x+k*width*Math.cos(angle),y-1,z+k*width*Math.sin(angle),.14,height+1,.14,0x665045);
+    box(x,y+height-.16,z-.13,.3,.3,.3,0x352c24);
+  }
+  for(const stop of w.stops){
+    const a=ahead(stop,stop===w.stops[0]?88:45);
+    const r=stop.road?9:11.5;
+    sign(stop.name,a.x+r*Math.cos(a.h),a.z+r*Math.sin(a.h),a.h,3.2,6.4);
+  }
+  // Painted fuel canopy and a row of pumps on the right of the starting grid.
+  const camp=w.stops[0];
+  const right=(p,r,d)=>[p.x+Math.cos(p.h)*r+Math.sin(p.h)*d,p.z+Math.sin(p.h)*r-Math.cos(p.h)*d];
+  const {x:fx,z:fz}=w.station,fy=sample(fx,fz);
+  at(fx,fz);
+  box(fx,fy-2,fz,18,6.2,11,0xdbba84);
+  box(fx,fy+4.2,fz,19,.55,12,0xbc3824);
+  box(fx,fy+4.75,fz,19,.18,12,0xe9d19b);
+  for(const z of [-5.56,5.56])for(const x of [-6,-2,2,6])box(fx+x,fy+1.2,fz+z,3.5,2.1,.12,0x294448);
+  for(const x of [-6,0,6])drive.block(fx+x,fz,5.5);
+  const px=fx-13,pz=fz+8,py=sample(px,pz);
+  shadow(px,pz,10,.58);shadow(fx,fz,13,.49);
+  box(px,py+4.35,pz,10,.86,18,0xe34524);
+  box(px,py+4.65,pz,10.1,.24,18.1,0xfbe4b0);
+  for(const dz of [-6,0,6]){
+    box(px,py-1.5,pz+dz,.51,6,.51,0xf3d39b);
+    box(px-1,py-1,pz+dz,1.1,2.8,.83,0xc74127);
+    box(px-1,py+1.12,pz+dz,1.13,.39,.86,0x263944);
+    drive.block(px-.5,pz+dz,1.2);
+  }
+  sign('FUEL   87',px,pz+6,camp.h,6.9,10,'#ae311b');
+  // Lattice mine headframe and a steel water tower.
+  for(const id of [3,7]){
+    const [x,z]=right(w.stops[id],-35,56),y=sample(x,z),mine=id===3,H=mine?26:16;
+    at(x,z,true);
+    shadow(x,z,10,.44);
+    for(let k=0;k<4;k++){
+      const a=k*tt/2+tt/4;
+      const leg=(a,h)=>[x+Math.sin(a)*(6-h*.11),y+h,z+Math.cos(a)*(6-h*.11)];
+      beam(leg(a,-3),leg(a,H),.33,0x49332a);
+      for(let h=0;h<H-3;h+=4)beam(leg(a,h),leg(a+tt/2,h+4),.18,0x684733);
+      const p=leg(a,0);drive.block(p[0],p[2],.45);
+    }
+    if(mine){
+      box(x,y+H,z,9,4,6,0x934526);
+      box(x,y+H+4,z,10,.51,7,0x423433);
+      for(let i=0;i<3;i++)box(x+3*i-3,y+H+1,z+3,1.7,1.32,.2,0x263638);
+    }else{
+      beam([x,y+H,z],[x,y+H+7,z],6,0xc9b086,18);
+      beam([x,y+H+7,z],[x,y+H+10,z],6.45,0x914020,18,.02);
+      for(let i=0;i<3;i++)beam([x,y+H+3*i,z],[x,y+H+3*i+.4,z],6.13,0x834331,18);
+      beam([x+14,y-3,z],[x+14,y+24,z],.55,0xc9b086,6,.48);
+      for(let i=0;i<12;i++){
+        const a=i*tt/6;
+        const blade=(r,b)=>[x+14+r*Math.sin(b),y+23+r*Math.cos(b),z+.65];
+        face(blade(1,a),blade(6,a+.05),blade(6,a+.37),blade(1,a+.12),0xdcccb6);
+      }
+    }
+  }
+  const near=[];
+  for(const b of chunks.values()){
+    const g=new bt();
+    g.setAttribute('position',new Ke(b.p,3));
+    g.setAttribute('color',new Ke(b.c,3));
+    g.setIndex(b.indices);g.computeVertexNormals();g.computeBoundingSphere();
+    const mesh=Xt(scene,g,mat);
+    mesh.castShadow=mesh.receiveShadow=true;
+    if(!b.far)near.push({mesh,x:b.x,z:b.z});
+  }
+  canyonGround(scene,w,shade);
+  return (x,z)=>{
+    for(const part of near)part.mesh.visible=(x-part.x)**2+(z-part.z)**2<840**2;
+  };
+}
+
+function canyonScene(drive,model){
+  const scene=new vs(),sky=_y(scene,{sky:0x3885bf,haze:0xffd5a0,sun:0xffe1a8,dir:[-.48,.44,-.76]},true);
+  scene.background=new we(0xffd1a1);
+  scene.fog=new _a(0xffd1a1,.00096);
+  const sun=new Qi(0xffebc3,2.46);
+  sun.castShadow=he.quality>0;
+  sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-56,right:56,top:56,bottom:-56,near:.1,far:285});
+  sun.shadow.normalBias=.035;sun.shadow.bias=-.00014;
+  scene.add(sun,sun.target,new br(0xc8e1ff,0xeeb394,1.34));
+
+  const cull=canyonScenery(scene,drive),s=drive.state;
+  sky.position.set(s.x,s.y,s.z);
+  const env=Wf(li,scene,Wt(s.x,s.y+2,s.z),128);
+  scene.environmentIntensity=.59;
+  scene.add(model.root);
+  if(drive.kit){
+    for(const wheel of model.wheels){
+      wheel.scale.set(1.105,1.09,1.09);
+      wheel.position.y*=1.09;
+    }
+  }
+  const trail=Ym(scene,model,drive.car,he.id);
+  let heading=s.h;
+  return {scene,render(dt){
+    const {world,car}=drive;
+    const speed=s.v*3.6/car.speed;
+    Ja(model.root,{x:s.x,y:s.y,z:s.z,g:s.pitch,h:s.body},.024);
+    model.root.rotation.z=s.roll;
+    if(drive.kit)model.body.position.y+=.079;
+    model.tail.emissive.setRGB(s.braking?9:2.5,s.braking?.106:.012,.01);
+    for(const wheel of model.wheels){
+      wheel.rotation.order='YXZ';
+      wheel.rotation.x-=(s.reverse?-1:1)*s.v*dt/(car.z[9]*wheel.scale.y);
+      if(wheel.position.z<0)wheel.rotation.y=-s.wheelAngle;
+    }
+    heading+=Math.atan2(Math.sin(s.h-heading),Math.cos(s.h-heading))*(dt?1-Math.exp(-dt*8):1);
+    const hood=he.cam===2,dist=hood?-1.04:(he.cam===1?9.3:6.9)+as.lag;
+    const h=hood?s.body:heading,fx=Math.sin(h),fz=-Math.cos(h);
+    const x=s.x-fx*dist,z=s.z-fz*dist,up=hood?car.z[3]+.33:he.cam===1?3.55:2.57;
+    const y=Math.max(world.sample(x,z)+(hood?1:1.18),s.y+up-dist*pe(Math.tan(s.pitch),-.31,.31)*.83);
+    Wn.position.set(x,y,z);
+    const look=hood?21:11;
+    Wn.lookAt(s.x+fx*look,s.y+(hood?.87:.75)+pe(Math.tan(s.pitch),-.38,.38)*look*.77,s.z+fz*look);
+    Wn.fov=60+as.fov;Wn.updateProjectionMatrix();
+    sky.position.copy(Wn.position);
+    sun.position.set(s.x-64,s.y+72,s.z-112);sun.target.position.set(s.x,s.y,s.z);
+    cull(s.x,s.z);
+    trail(s,dt,model.root,false,0,0,as.kick);
+    sg(scene,Wn,0,s.v,he.quality,0,nr);
+    canyonHUD(drive,speed);
+  },destroy(){
+    env.dispose();
+    const mats=new Set(),geos=new Set();
+    scene.traverse(obj=>{if(obj.geometry)geos.add(obj.geometry);if(obj.material)mats.add(obj.material)});
+    for(const m of mats){m.map?.dispose();m.dispose()}
+    for(const g of geos)g.dispose();
+    sun.shadow.dispose();
+  }};
+}
