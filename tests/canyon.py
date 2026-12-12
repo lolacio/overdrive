@@ -24,7 +24,8 @@ def run(page, url):
 
     page.goto(url)
     page.wait_for_selector('#loader', state='hidden')
-    click('canyon')
+    click('worlds')
+    click('world1')
     assert page.locator('.outpost').count() == 8
     for width, height in [(1280,720),(1024,768),(390,844),(844,390)]:
         page.set_viewport_size(dict(width=width, height=height))

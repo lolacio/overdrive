@@ -367,7 +367,7 @@ function dustMoving(scene,drive,templates,mat){
     car.castShadow=true;lh(car,2.65,5.08,.84);return car;
   });
   const {sample}=drive.world;
-  const cards=dustCards.map(([x,z])=>{
+  const cards=(drive.world.cards||dustCards).map(([x,z])=>{
     const token=Xt(scene,new Ct(1.72,1.22,.14),un(0xffbd28,1.5),x,sample(x,z)+1.78,z);
     Xt(token,new Ct(1.42,.91,.16),new Kt({color:0x146c74}));
     for(let i=-1;i<=1;i++)Xt(token,new Ct(.77,.43,.18),new Kt({color:0xffeeb5}),0,i*.21,0).scale.x=i===0?1.12:.66;
@@ -392,14 +392,15 @@ function dustMoving(scene,drive,templates,mat){
     });
     const s=drive.state;
     cards.forEach((m,i)=>{
-      m.visible=!(s.cards&(1<<i))&&(m.position.x-x)**2+(m.position.z-z)**2<115**2;
+      m.visible=!(Math.floor(s.cards/2**i)%2)&&(m.position.x-x)**2+(m.position.z-z)**2<115**2;
       if(m.visible)m.rotation.y=s.clock*1.65;
     });
     gate.visible=!!s.trial;
     if(s.trial){
-      const i=s.trial.gate,[a,b]=dustTrial[i],[u,v]=i?dustTrial[i-1]:[-250,952];
-      gate.position.set(a,sample(a,b)-.2,b);
-      gate.rotation.y=Math.abs(a-u)>Math.abs(b-v)?Math.PI/2:0;
+      const w=drive.world,trial=w.trial||dustTrial;
+      const i=s.trial.gate,[a,b]=trial[i],[u,v]=w.bends?.[i]||(i?trial[i-1]:w.start?[w.start.x,w.start.z]:[-250,952]);
+      gate.position.set(a,sample(a,b)+(w.deck?.(a,b)||0)-.2,b);
+      gate.rotation.y=-Math.atan2(a-u,v-b);
     }
   };
 }

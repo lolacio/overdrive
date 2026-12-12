@@ -286,14 +286,19 @@ nav button[data-do=career]{color:var(--lime)}
 #pad [data-key=hand]{right:calc(2.5vw + env(safe-area-inset-right))}
 @media(max-aspect-ratio:11/10){#pad .steer{height:40vh}#pad .steer .track{width:36vw;height:9vw}#pad .steer .track i{width:7.8vw;height:7.8vw}#pad .steer span{top:calc(74% + 6.6vw)}}
 #pad,#pad *{-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-user-select:none;user-select:none}
-.worldModes{display:grid;grid-template-columns:1fr 1fr;gap:.52rem;grid-column:1/-1}
-.panel .worldModes .mode[data-do=city]{grid-column:auto}
-.worldModes .mode{padding:0 .7rem;justify-content:center;text-align:center}
-.worldModes .symbol,.worldModes .radio{display:none}
-.worldModes .title{font-size:1.52rem}
-.worldModes .sub{font-size:.77em}
-.canyonMode{background:linear-gradient(145deg,#814122,#391e1b);border-color:#ff9b55aa;color:#ffdfbb}
-.canyonMode .sub{color:#ffd6b6}
+.panel .mode.worldButton{grid-column:1/-1;background:linear-gradient(108deg,#304331e8,#111621e6);border-color:#bbff3d85}
+.worldButton .symbol{color:var(--lime)}
+.dialog:has(.worldShelf){width:min(91rem,96vw);background:linear-gradient(155deg,#263440,#0a1019);padding:1.6em}
+.worldShelf{display:grid;grid-template-columns:repeat(5,1fr);gap:.7em;margin-top:1.2em}
+.worldCard{display:block;overflow:hidden;text-align:left;border:1px solid #ffffff32;background:#131e29;border-radius:.65em;padding:0}
+.worldCard:hover,.worldCard:focus-visible{border-color:var(--lime);transform:translateY(-.25em)}
+.worldArt{display:flex;flex-direction:column;justify-content:space-between;padding:1em;height:min(44vh,26vw);background:linear-gradient(#0a101dbc,transparent 25%,transparent 60%,#131e29),var(--photo) center/cover}
+.worldArt strong{font:italic 800 clamp(1.35em,2.2vw,2.5em)/1 C,sans-serif;text-transform:uppercase;color:white;text-shadow:0 2px 6px #000}
+.worldText{display:block;color:#c9d3dc;font-size:.95em;padding:.3em 1em 1.3em}
+.worldShelf small{display:block;font:bold .86em sans-serif;color:#fff}
+.worldText small{margin-top:.65em;color:var(--lime)}
+.art0{--photo:url("world0.jpg")}.art1{--photo:url("world1.jpg")}.art2{--photo:url("world2.jpg")}.art3{--photo:url("world3.jpg")}.art4{--photo:url("world4.jpg")}
+@media(max-aspect-ratio:11/10){.worldShelf{grid-template-columns:1fr 1fr}.worldArt{height:min(18vh,32vw)}.worldText{font-size:.84em}.worldCard:last-child{grid-column:1/-1}}
 .dialog:has(.expedition){width:min(74rem,94vw);background:linear-gradient(130deg,#34231f,#12161e 58%);padding:1.4rem 1.8rem}
 .expedition{display:grid;grid-template-columns:min(48%,64vh) 1fr;gap:1.6em;margin-top:.8em}
 #canyonChart{width:100%;display:block;border-radius:.5em;border:1px solid #ffd0a752;cursor:pointer;touch-action:pan-y}
@@ -312,7 +317,6 @@ nav button[data-do=career]{color:var(--lime)}
 .outpost[aria-pressed=true],.kit button[aria-pressed=true]{border-color:#f7a565;background:#f7944826;color:#ffbd81}
 .expedition section>.action{width:100%}
 @media(max-aspect-ratio:11/10){
-  .worldModes .mode{height:11vw}
   .expedition{grid-template-columns:1fr;gap:.6rem}
   .dialog:has(.expedition){padding:1rem}
   .atlas{width:min(100%,39vh);margin:auto}
@@ -357,4 +361,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-154f38c7136bb3.js"></script></body></html>
+</script><script src="game-e236d1d799c7de.js"></script></body></html>

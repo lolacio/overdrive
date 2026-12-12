@@ -23,15 +23,18 @@ const canyonRoutes=[
 ];
 const canyonSurfaces=['Asphalt','Gravel','Sand','Slickrock','Hardpack'];
 let canyonCache;
-function canyonWorld(){
-  if(canyonCache)return canyonCache;
-  const size=640,span=3072,edge=span/2,step=span/size,stride=size+1;
+function canyonWorld(region=null){
+  if(canyonCache&&(canyonCache.region||null)===region)return canyonCache;
+  canyonCache=null;
+  const land=region?frontierLand(region):null;
+  const {routes,paved}=region?frontierLayout(region):{routes:canyonRoutes,paved:id=>id===0};
+  const size=region?region.size/5:640,span=region?.size||3072,edge=span/2,step=span/size,stride=size+1;
   const height=new Float32Array(stride*stride);
   const lanes=new Float32Array(height.length*4);
   lanes.fill(25);
   const projection=new Float32Array(height.length*2);
-  const paths=canyonRoutes.map((control,id)=>{
-    const loop=id===0, n=control.length, points=[];
+  const paths=routes.map((control,id)=>{
+    const asphalt=paved(id),loop=id===0, n=control.length, points=[];
     const at=i=>control[loop?(i+n)%n:pe(i,0,n-1)];
     const cubic=(a,b,c,d,t)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
     for(let i=0;i<n-(loop?0:1);i++){
@@ -53,11 +56,11 @@ function canyonWorld(){
       const cx=Math.round((a.x+edge)/step),cz=Math.round((a.z+edge)/step);
       for(let j=cz-7;j<=cz+7;j++)for(let k=cx-7;k<=cx+7;k++){
         const x=k*step-edge-a.x,z=j*step-edge-a.z,t=pe((x*dx+z*dz)/(len*len));
-        const r=x-dx*t,u=z-dz*t,key=(j*stride+k)*4+(id?2:0);
+        const r=x-dx*t,u=z-dz*t,key=(j*stride+k)*4+(asphalt?0:2);
         const dist=r*r+u*u;
         if(dist<lanes[key+1]**2){
           const d=Math.sqrt(dist);
-          if(id===0){
+          if(asphalt){
             projection[key/2]=a.x+t*dx;
             projection[key/2+1]=a.z+t*dz;
           }
@@ -86,10 +89,11 @@ function canyonWorld(){
     const y=naturalProfile(x,z);
     return y+(98-.032*x-y)*townWeight(x,z);
   }
-  const streets=dustStreets();
+  const streets=region?[]:dustStreets();
   const station={x:-412,z:1017};
   const pad=profile(station.x,station.z);
-  for(let j=0;j<=size;j++)for(let i=0;i<=size;i++){
+  if(land)land.build(height,lanes,projection,size,step,edge);
+  else for(let j=0;j<=size;j++)for(let i=0;i<=size;i++){
     const x=i*step-edge,z=j*step-edge,k=j*stride+i;
     const dist=Math.min(lanes[4*k+1]-6.8,lanes[4*k+3]-4.6);
     const rough=fade((dist-1)/18);
@@ -117,8 +121,11 @@ function canyonWorld(){
   }
   const offset=(x,z,ch)=>Math.max(Math.abs(sample(x,z,lanes,ch)),sample(x,z,lanes,ch+1)-3);
   function surface(x,z){
-    if(offset(x,z,0)<6.8||dustDistance(x,z)<6.8)return 0;
+    if(land?.isle&&x> -2070&&x< -920&&Math.abs(z-800)<17)return 0;
+    if(offset(x,z,0)<6.8||!region&&dustDistance(x,z)<6.8)return 0;
+    if(land?.ice&&land.dune(x,z)>.5)return 2;
     if(offset(x,z,2)<4.6)return 1;
+    if(land)return land.dune(x,z)>.42?2:land.stone(x,z)>.42?3:4;
     return dune(x,z)>.42?2:stone(x,z)>.42?3:4;
   }
   function nearest(x,z,only=-1){
@@ -136,13 +143,15 @@ function canyonWorld(){
     }
     return spot;
   }
+  if(land)return canyonCache=frontierDetails({...land,streets,size,stride,step,span,edge,height,lanes,sample,offset,surface,paths,nearest,paved},region);
   const stops=canyonStops.map(([name,x,z,road,desc])=>({name,desc,road,...nearest(x,z,road),y:sample(x,z)}));
   Object.assign(stops[0],{x:-250,z:955,h:Math.PI/2});
   canyonCache={streets,size,stride,step,span,edge,height,lanes,sample,offset,surface,paths,nearest,stops,station,dune,stone};
   return canyonCache;
 }
-function canyonDrive(car,start=0,kit=true){
-  const world=canyonWorld(), {sample,surface}=world;
+function canyonDrive(car,start=0,kit=true,region=null){
+  const world=canyonWorld(region), {sample,surface}=world;
+  const boundary=region?world.edge-36:1425;
   const state={cards:0,clock:0,v:0,s:0,distance:0,accel:0,turn:0,wheelAngle:0,drift:0,reverse:false,
     braking:false,boost:0,nitro:car.tank,skills:{total:0,timer:0},count:0,smack:0,meters:0,condition:1};
   const traffic=dustTraffic(world);
@@ -160,13 +169,17 @@ function canyonDrive(car,start=0,kit=true){
   const s=state;
   function tilt(){
     const x=s.x,z=s.z,fx=Math.sin(s.h),fz=-Math.cos(s.h);
-    const slope=(a,b,d)=>(sample(x+a*d,z+b*d)-sample(x-a*d,z-b*d))/(2*d);
+    const deck=region?world.deck(x,z):0;
+    const above=deck>0&&(deck<.25||s.onDeck||s.y>sample(x,z)+deck-.45);
+    s.onDeck=above;
+    const floor=(u,v)=>sample(u,v)+(above?world.deck(pe(u,world.cx-108,world.cx+94),pe(v,world.cz+93,world.cz+107)):0);
+    const slope=(a,b,d)=>(floor(x+a*d,z+b*d)-floor(x-a*d,z-b*d))/(2*d);
     s.grade=slope(fx,fz,car.z[2]);s.cross=slope(-fz,fx,car.z[0]);
-    s.terrain=surface(x,z);s.floor=sample(x,z);
+    s.terrain=surface(x,z);s.floor=floor(x,z);
   }
   function warp(point){
     velocity=yawRate=slide=vert=reverseDelay=0;
-    s.trial=null;
+    s.trial=null;s.onDeck=false;s.y=-Infinity;
     for(const c of traffic.cars)if(Math.hypot(point.x-c.x,point.z-c.z)<6)c.s=Tt(c.s+12*c.dir,c.length);
     traffic.tick(0);
     s.wheelAngle=s.accel=s.edgeTime=0;s.braking=false;
@@ -177,8 +190,8 @@ function canyonDrive(car,start=0,kit=true){
   function step(dt,input){
     s.clock+=dt;s.smack*=Math.exp(-dt*5);
     const type=s.terrain,rough=type!==0,hand=input.hand;
-    const grip=(kit?[.92,1,.80,.88,.91]:[1,.70,.38,.62,.56])[type];
-    const drive=(kit?[.93,.98,.82,.96,.95]:[1,.78,.34,.65,.58])[type];
+    const grip=world.ice&&type===2?(kit?.56:.23):(kit?[.92,1,.80,.88,.91]:[1,.70,.38,.62,.56])[type];
+    const drive=world.ice&&type===2?(kit?.84:.54):(kit?[.93,.98,.82,.96,.95]:[1,.78,.34,.65,.58])[type];
     const resistance=(kit?[.23,.4,.79,.45,.55]:[.2,.65,1.22,.93,.86])[type];
     if(input.brake&&velocity<.1&&!input.gas)reverseDelay+=dt;else reverseDelay=0;
     const reverse=reverseDelay>.27||velocity<-.1;
@@ -238,12 +251,12 @@ function canyonDrive(car,start=0,kit=true){
       }
       velocity*=-.13;
     }
-    if(Math.abs(s.x)>1425||Math.abs(s.z)>1425){
+    if(Math.abs(s.x)>boundary||Math.abs(s.z)>boundary||region&&sample(s.x,s.z)<-.35){
       warp(world.nearest(s.x,s.z));s.edgeTime=s.clock+2;return;
     }
     s.v=Math.abs(velocity);s.reverse=velocity<-.08;
     s.s+=distance;s.distance+=Math.abs(distance);
-    dustActivities(s);
+    if(region)frontierActivities(world,s);else dustActivities(s);
     tilt();
     const groundRate=velocity*s.grade/Math.hypot(1,s.grade);
     vert-=9.81*dt;

@@ -6,9 +6,23 @@
 
 Take a starter coupe from the coast to Neon City. Build a garage of 18 starter cars, tune each one and race 60 events against four West Coast bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
 
+### Open Worlds · 1.8
+
+Select **Play → Open Worlds**. All five regions are open immediately. The West Coast campaign still has four chapters. The three new regions each have eight travel points, moving traffic, a night sprint and a separate collection of gold postcards.
+
+| Region | Size | Roads and trails | Try first | Postcards |
+|---|---|---|---|---|
+| Emerald Hills | 5 × 5 km | 55.1 km | Windmill Ridge, Silver Lake or Crown Circuit | 30 |
+| Black Ice | 5 × 5 km | 56.8 km | Frozen Lake with winter tires or the descent from Glacier Peak | 30 |
+| Paradise Island | 6 × 6 km | 70.5 km | Coral Islands, the airport runway or the jungle tracks | 40 |
+
+- Choose a start and a tire setup before entering. During free drive, open **Map** with **M** to travel, set a waypoint or start the night sprint. Stop under a canopy marked **G / Tires** and press **E** or tap **Tires** to change setup.
+- Each night sprint begins with a straight approach to a three-level parking garage. Stay between the rails, drive up both ramps and accelerate through the roof exit. Follow the green gates to finish. Clocktower Run has 44 gates, Polar Express has 31 and Neon Launch has 22. Reset, travel, set a waypoint or choose **End time trial** to leave the sprint.
+- Local best times and discoveries are stored per world. Free-roam activities do not affect career progress or the credit balance.
+
 ### Dust Junction · 1.7
 
-Select **Play → Red Canyon → Dust Junction**. Start on Main Street between the rim highway and the backcountry. The ten new streets add 3.3 km to Red Canyon. Two traffic loops serve downtown and through traffic follows the rim in both directions.
+Select **Play → Open Worlds → Red Canyon → Dust Junction**. Start on Main Street between the rim highway and the backcountry. The ten new streets add 3.3 km to Red Canyon. Two traffic loops serve downtown and through traffic follows the rim in both directions.
 
 - Cross under the welcome sign and stop in the yellow service bay at **Junction Auto** on the left, opposite Cactus Court Motel. Tap **Tires** or press **E** to switch between road and off-road setups for free.
 - Open **Map → Main Street time trial**. Follow the green route through 14 gates. The game saves your fastest time locally. Resetting, travelling, or setting a waypoint ends the run.
@@ -16,7 +30,7 @@ Select **Play → Red Canyon → Dust Junction**. Start on Main Street between t
 
 ### Red Canyon
 
-Choose **Play → Red Canyon** and pick one of eight starting locations. This free-roam area is open from the start. Beyond town there is a 9.2 km paved rim highway and seven connecting gravel trails totalling 11.7 km. The roads climb from 43 m in the wash to 202 m on the rim.
+Choose **Play → Open Worlds → Red Canyon** and pick one of eight starting locations. This free-roam area is open from the start. Beyond town there is a 9.2 km paved rim highway and seven connecting gravel trails totalling 11.7 km. The roads climb from 43 m in the wash to 202 m on the rim.
 
 - Start at Split Arch for a drive through the Narrows. Choose Sunset Bend for the steep paved descent or Dune Sea to head off the track into soft sand.
 - **Road** gives your current car the best performance on asphalt. **Off-road** raises the suspension and adds all-terrain tires for gravel, sand, slickrock and hardpack. Neither setup changes your garage or costs credits.
@@ -62,7 +76,7 @@ Serve this directory with `python -m http.server 4317 --bind 127.0.0.1` and open
 
 The original repository provides a compiled engine. Edit the source modules in `src/` and the integration script `build.mjs`, then run `node build.mjs` (Node 20+). Keep the original `game-1c78724f6bc013.js` as the build input. The build emits a content-versioned script and updates both the HTML and offline cache manifest. Only the active script is loaded and cached.
 
-Run `node tests/canyon.cjs`, `node tests/roster.cjs`, `node tests/career.cjs` and `node tests/performance.cjs`. For the optional driving, touch and offline integration tests, run `python tests/canyon.py` and `python tests/browser.py` with Playwright and Chromium installed. Timings measure CPU work on the test machine, not GPU performance on tablets.
+Run `node tests/frontier.cjs`, `node tests/canyon.cjs`, `node tests/roster.cjs`, `node tests/career.cjs` and `node tests/performance.cjs`. For the optional driving, touch and offline integration tests, run `python tests/frontier.py`, `python tests/canyon.py` and `python tests/browser.py` with Playwright and Chromium installed. Timings measure CPU work on the test machine, not GPU performance on tablets.
 
 
 ### Starter garage

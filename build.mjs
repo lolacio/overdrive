@@ -172,23 +172,22 @@ replace('if(A=T.count,T.drift>.22&&T.v>7)', 'A=T.count;if(T.terrain>0&&!T.air&&T
 replace('s(v,r-.12,a,T.drift>.27&&T.v>7,P)', 's(v,r-.12,a,!T.air&&!T.terrain&&T.drift>.27&&T.v>7,P)');
 
 // Red Canyon is isolated from career, highway and city simulation.
-replace('var wt=i=>document.getElementById',read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/canyon.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.7.1")');
-section('c("city","', '+(kt?ke("events"',`'<div class="worldModes">'+c("city","◇","West Coast","Open world")+
-  ke("canyon",'<div><div class="title">Red Canyon</div><div class="sub">Open world · Off-road</div></div>',"mode canyonMode")+'</div>'`);
+replace('var wt=i=>document.getElementById',read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/frontier.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
+replace('At("Version","1.5.1")','At("Version","1.8")');
+section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">5 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', 'function dn(i){var e;if(ir.hidden&&canyonAction(i))return;');
 replace('function Eh(){if(kr()', 'function Eh(){if(canyonLaunch){({kt,ht,jn}=canyonLaunch);canyonLaunch=null}if(kr()');
-replace('Je?.name||sn[i].name','canyonLaunch?"Red Canyon":Je?.name||sn[i].name');
-replace('n=Je?Wm(Je,t):kt?', 'n=canyonLaunch?canyonDrive(t,canyonStart,canyonKit):Je?Wm(Je,t):kt?');
+replace('Je?.name||sn[i].name','canyonLaunch?(frontierChoice?.name||"Red Canyon"):Je?.name||sn[i].name');
+replace('n=Je?Wm(Je,t):kt?', 'n=canyonLaunch?canyonDrive(t,canyonStart,canyonKit,frontierChoice):Je?Wm(Je,t):kt?');
 replace('if(kt)for(let r of[0,1,6,7])','if(kt&&!canyonLaunch)for(let r of[0,1,6,7])');
-replace('function ky(){ag(),Os=me.zone(),','function ky(){ag();Os=me.zone();if(me.canyon){Wn.far=3200;Wn.updateProjectionMatrix();li.toneMappingExposure=.97;Mn=canyonScene(me,bn);return;}');
+replace('function ky(){ag(),Os=me.zone(),','function ky(){ag();Os=me.zone();if(me.canyon){Wn.far=me.world.region?11500:3200;Wn.updateProjectionMatrix();li.toneMappingExposure=.97;Mn=canyonScene(me,bn);return;}');
 replace('if(Wy(e,i),Vy(e),kt)return Gy(i);','Wy(e,i);Vy(e);if(me.canyon)return Mn.render(i);if(kt)return Gy(i);');
 replace('TouchCtl.rebuilt()}function St(',`TouchCtl.rebuilt();if(me.canyon){
   Gn.querySelector(".topleft .label").textContent="Terrain";
   Gn.querySelector(".topright .label").textContent="Elevation";
   const shop=Gn.querySelector("[data-do=street]");shop.id="pitService";shop.textContent="Tires";shop.hidden=true;
 }}function St(`);
-replace('if(kt)return ci("Paused",','if(me.canyon)return ci("Red Canyon",At("Distance",Dn(me.state.distance))+ke("resume","Resume","action")+ke("map","Map & travel","secondary")+ke("reset","Reset car","secondary")+ke("options","Settings","secondary")+ke("exit","Back to menu","secondary"),"pause");if(kt)return ci("Paused",');
+replace('if(kt)return ci("Paused",','if(me.canyon)return ci(me.world.region?.name||"Red Canyon",At("Distance",Dn(me.state.distance))+ke("resume","Resume","action")+ke("map","Map & travel","secondary")+ke("reset","Reset car","secondary")+ke("options","Settings","secondary")+ke("exit","Back to menu","secondary"),"pause");if(kt)return ci("Paused",');
 
 code=code.replace(/[ \t]+$/gm,"");
 new Function(code);

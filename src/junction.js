@@ -62,9 +62,16 @@ function dustTraffic(w){
   }
   // Clockwise around adjacent blocks so the shared avenue has one flow
   // per direction. Faster through traffic stays on the rim highway.
+  if(w.region){
+    const {cx,cz}=w;
+    add(dustLoop(cx-360,cz-100,cx+360,cz),1,19,11,.29);
+    add(dustLoop(cx-240,cz-200,cx+240,cz-100),1,15,9,.63);
+    for(const dir of [-1,1])add(w.paths[0],dir,31,18,dir>0?.42:.82);
+  }else{
   add(dustLoop(-220,952,132,1038),1,12,10.8,.31);
   add(dustLoop(-132,866,132,952),1,9,9.3,.64);
   for(const dir of [-1,1])add(w.paths[0],dir,18,19,dir>0?.28:.71);
+  }
   function tick(dt,player){
     for(const c of cars){
       const path=c.path;

@@ -1,12 +1,18 @@
 // Terrain materials use signed lane coordinates, so the markings and gravel
 // sit directly on the ground, without any separate floating road meshes.
-function canyonGround(scene,w,shade){
+function canyonGround(scene,w,shade,drive){
   const {size,stride,step,height,edge,lanes}=w;
   const ground=lt(0xffffff,0,.92);
+  ground.customProgramCacheKey=()=>w.region?.name||'red';
   ground.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute vec4 routes;attribute vec3 climate;varying vec4 lane;varying vec3 biome;varying vec3 land;\n'+
+    if(w.region){
+      shader.uniforms.driver=drive.driver;
+      shader.uniforms.night=drive.light;
+      shader.fragmentShader='uniform vec4 driver;uniform float night;\n'+shader.fragmentShader;
+    }
+    shader.vertexShader='attribute vec4 routes;attribute vec4 climate;varying vec4 lane;varying vec4 biome;varying vec3 land;\n'+
       shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlane=routes;biome=climate;land=position;');
-    shader.fragmentShader='varying vec4 lane;varying vec3 biome;varying vec3 land;\n'+er+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='varying vec4 lane;varying vec4 biome;varying vec3 land;\n'+er+'\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       vec2 p=land.xz;
       float grain=hash(floor(p*36.))-.5;
       float grit=noise2(p*3.8)-.5;
@@ -33,15 +39,31 @@ function canyonGround(scene,w,shade){
       tar=mix(tar,vec3(.94,.54,.066),yellow*fade);
       tar=mix(tar,vec3(.85,.80,.665),white*fade*smoothstep(4.1,5.1,trail));
       diffuseColor.rgb=mix(tar,dirt,smoothstep(6.68,6.91,road+.13*grit));
-      ${dustPaint()}
+      ${w.region?frontierPaint(w):dustPaint()}
       diffuseColor.rgb*=mix(vec3(1.),vec3(.42,.48,.60),biome.z);
     `);
   };
-  const tile=40,indices=[];
+  const tile=w.region?100:40,indices=[];
   for(let j=0;j<tile;j++)for(let i=0;i<tile;i++){
     const a=j*(tile+1)+i,b=a+tile+1;
     indices.push(a,b,a+1,a+1,b,b+1);
   }
+  // Preserve every perimeter vertex at distance, so adjacent tiles can
+  // switch independently without opening cracks at the seam.
+  const coarse=[],tiles=[];
+  for(let j=0;j<tile;j+=4)for(let i=0;i<tile;i+=4){
+    const a=j*(tile+1)+i,b=a+4*(tile+1),mid=a+2*(tile+1)+2;
+    const ring=[a];
+    if(!i)for(let k=1;k<4;k++)ring.push(a+k*(tile+1));
+    ring.push(b);
+    if(j+4===tile)for(let k=1;k<4;k++)ring.push(b+k);
+    ring.push(b+4);
+    if(i+4===tile)for(let k=1;k<4;k++)ring.push(b+4-k*(tile+1));
+    ring.push(a+4);
+    if(!j)for(let k=1;k<4;k++)ring.push(a+4-k);
+    for(let k=0;k<ring.length;k++)coarse.push(mid,ring[k],ring[(k+1)%ring.length]);
+  }
+  const high=new bt().setIndex(indices).index,low=new bt().setIndex(coarse).index;
   for(let z=0;z<size;z+=tile)for(let x=0;x<size;x+=tile){
     const g=new bt(),v=[],n=[],l=[],t=[];
     for(let j=z;j<=z+tile;j++)for(let i=x;i<=x+tile;i++){
@@ -52,15 +74,22 @@ function canyonGround(scene,w,shade){
       const norm=1/Math.hypot(dx,2*step,dz);
       n.push(dx*norm,2*step*norm,dz*norm);
       l.push(lanes[4*k],lanes[4*k+1],lanes[4*k+2],lanes[4*k+3]);
-      t.push(w.dune(a,b),w.stone(a,b),shade[k]);
+      t.push(w.dune(a,b),w.region?ff((height[k]-(w.isle?200:w.ice?490:285))/105):w.stone(a,b),shade[k],w.junction?.[k]||0);
     }
-    g.setIndex(indices);
-    for(const [name,data,width] of [['position',v,3],['normal',n,3],['routes',l,4],['climate',t,3]])
+    g.setIndex(high);
+    for(const [name,data,width] of [['position',v,3],['normal',n,3],['routes',l,4],['climate',t,4]])
       g.setAttribute(name,new Ke(data,width));
     const mesh=Xt(scene,g,ground);
     mesh.receiveShadow=true;
     mesh.renderOrder=-1;
+    if(w.region)tiles.push({g,x:(x+tile/2)*step-edge,z:(z+tile/2)*step-edge});
   }
+  return (x,z)=>{
+    for(const tile of tiles){
+      const index=(tile.x-x)**2+(tile.z-z)**2<785**2?high:low;
+      if(tile.g.index!==index)tile.g.setIndex(index);
+    }
+  };
 }
 
 // Small static details are merged into regional buffers instead of individual
@@ -133,6 +162,27 @@ function canyonScenery(scene,drive){
       }
     }
   }
+  let frontierCull;
+  if(w.region){
+    mat.customProgramCacheKey=()=> 'frontierStructures';
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.night=drive.light;
+      shader.fragmentShader='uniform float night;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        float pane=1.-step(.012,distance(diffuseColor.rgb,vec3(.0356,.1195,.1912)));
+        totalEmissiveRadiance+=night*(pane*vec3(1.,.61,.235)+smoothstep(.79,.97,diffuseColor.r)*vec3(.315,.24,.125));
+      `);
+    };
+    function template(fn){
+      const saved=batch;
+      batch={p:[],c:[],indices:[]};fn();
+      const g=new bt();
+      g.setAttribute('position',new Ke(batch.p,3));g.setAttribute('color',new Ke(batch.c,3));
+      g.setIndex(batch.indices);g.computeVertexNormals();batch=saved;
+      return g;
+    }
+    frontierCull=frontierScenery(scene,drive,{at,box,face,beam,shadow,template,mat});
+  }else{
   const geology=oi(8271);
   function mesa(x,z,r,h,background=false){
     at(x,z,true);
@@ -357,6 +407,7 @@ function canyonScenery(scene,drive){
     }
   }
   dustDistrict(scene,drive,{at,box,face,beam,shadow});
+  }
   const near=[];
   for(const b of chunks.values()){
     const g=new bt();
@@ -374,36 +425,55 @@ function canyonScenery(scene,drive){
     templates.push(batch);
   }
   const moving=dustMoving(scene,drive,templates,lt(0xffffff,.24,.42,{vertexColors:true,side:Ut}));
-  canyonGround(scene,w,shade);
+  const groundCull=canyonGround(scene,w,shade,drive);
   return (x,z)=>{
-    moving(x,z);
+    groundCull(x,z);frontierCull?.(x,z);moving(x,z);
     for(const part of near)part.mesh.visible=(x-part.x)**2+(z-part.z)**2<840**2;
   };
 }
 
 function canyonScene(drive,model){
-  drive.state.cards=he.dustCards||0;
-  const scene=new vs(),sky=_y(scene,{sky:0x3885bf,haze:0xffd5a0,sun:0xffe1a8,dir:[-.48,.44,-.76]},true);
+  const w=drive.world,region=w.region;
+  drive.light={value:0};drive.driver={value:[0,0,0,0]};
+  drive.state.cards=frontierBook(w).dustCards||0;
+  const scene=new vs(),sky=_y(scene,{sky:region?.sky||0x3885bf,haze:region?.haze||0xffd5a0,sun:0xffe1a8,dir:[-.48,.44,-.76]},!region);
+  if(region)frontierSky(sky,drive);
   scene.background=new we(0xffd1a1);
-  scene.fog=new _a(0xffd1a1,.00096);
+  scene.fog=new _a(region?.haze||0xffd1a1,region?.00044:.00096);
   const sun=new Qi(0xffebc3,2.46);
   sun.castShadow=he.quality>0;
   sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera,{left:-56,right:56,top:56,bottom:-56,near:.1,far:285});
   sun.shadow.normalBias=.035;sun.shadow.bias=-.00014;
-  scene.add(sun,sun.target,new br(0xc8e1ff,0xeeb394,1.34));
+  const fill=new br(0xc8e1ff,region?0xa59684:0xeeb394,1.34);
+  scene.add(sun,sun.target,fill);
+  if(region)frontierHorizon(scene,w,drive);
 
   const cull=canyonScenery(scene,drive),s=drive.state;
   sky.position.set(s.x,s.y,s.z);
+  if(region)cull(s.x,s.z);
   const env=Wf(li,scene,Wt(s.x,s.y+2,s.z),128);
   scene.environmentIntensity=.59;
   scene.add(model.root);
   const axle=model.wheels.map(w=>w.position.y);
   let fitted;
   const trail=Ym(scene,model,drive.car,he.id);
-  let heading=s.h;
+  let heading=s.h,night=null;
   return {scene,render(dt){
     const {world,car}=drive;
+    if(region){
+      const dark=!!s.trial;
+      if(night!==dark){
+        night=dark;drive.light.value=dark?1:0;
+        scene.fog.color.set(dark?0x192340:region.haze);
+        scene.environmentIntensity=dark?.12:.56;
+        sun.color.set(dark?0x90acff:w.ice?0xfff7ef:0xffedcb);
+        sun.intensity=dark?.64:w.ice?1.93:2.46;
+        fill.intensity=dark?.45:1.37;
+      }
+      const a=drive.driver.value;
+      a[0]=s.x;a[1]=s.z;a[2]=Math.sin(s.h);a[3]=-Math.cos(s.h);
+    }
     const speed=s.v*3.6/car.speed;
     Ja(model.root,{x:s.x,y:s.y,z:s.z,g:s.pitch,h:s.body},.024);
     model.root.rotation.z=s.roll;
@@ -440,7 +510,7 @@ function canyonScene(drive,model){
   },destroy(){
     env.dispose();
     const mats=new Set(),geos=new Set();
-    scene.traverse(obj=>{if(obj.geometry)geos.add(obj.geometry);if(obj.material)mats.add(obj.material)});
+    scene.traverse(obj=>{if(obj.isInstancedMesh)obj.dispose();if(obj.geometry)geos.add(obj.geometry);if(obj.material)mats.add(obj.material)});
     for(const m of mats){m.map?.dispose();m.dispose()}
     for(const g of geos)g.dispose();
     sun.shadow.dispose();
