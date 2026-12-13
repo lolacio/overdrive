@@ -481,7 +481,8 @@ function canyonScene(drive,model){
   scene.add(model.root);
   const axle=model.wheels.map(w=>w.position.y);
   let fitted;
-  const trail=Ym(scene,model,drive.car,Je?.loan??he.id);
+  const trail=Ym(scene,model,drive.car,canyonLaunch?.preview??Je?.loan??he.id);
+  const wing=model.body.getObjectByName('Airbrake');
   const fitKit=!drive.car.terrain;
   const pack=drive.opponents.map((r,i)=>{
     scene.add(Vr[i].root);
@@ -508,6 +509,10 @@ function canyonScene(drive,model){
       a[0]=s.x;a[1]=s.z;a[2]=Math.sin(s.h);a[3]=-Math.cos(s.h);
     }
     const speed=s.v*3.6/car.speed;
+    if(wing){
+      const target=.134*pe((s.v-24)/17+(s.braking?pe(s.v/28):0));
+      wing.position.y=nt(wing.position.y,target,1-Math.exp(-dt*6));
+    }
     const crash=s.tumbling||s.overturned,grounded=!s.air&&!crash;
     const rideY=grounded?s.floor+s.ride:s.y;
     Ja(model.root,{x:s.x,y:rideY,z:s.z,g:s.pitch,h:s.body},w.solara?.018:.004);

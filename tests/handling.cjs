@@ -57,4 +57,4 @@ for(const race of [vh(0,true,Go(3)),vh(0,false,Go(3)),_h(-1,Go(3),null)]){
   }
   assert(peak>.15&&race.state.v>0);
 }
-console.log('Passed 55 handling profiles, braking, upgrades, drift recovery, driven wheels and aero across all player engines');
+console.log('Passed 64 handling profiles, braking, upgrades, drift recovery, driven wheels and aero across all player engines');

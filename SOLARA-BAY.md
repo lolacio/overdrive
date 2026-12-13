@@ -103,6 +103,15 @@ All 38 released cars and 17 archived cars have individual settings in `src/handl
 - Compare the Pika R2, Safar and Titan TT on a rough trail. Suspension travel and stiffness affect rough-road handling, compression and landings. Taller vehicles lean more and roll more readily on offset rock impacts.
 - Street, circuit, highway and terrain modes share tyre response. Terrain mission pace estimates include the new launch and aero characteristics. Run `node tests/handling.cjs` and `node tests/impact.cjs` for focused regression checks. Touch feel and sustained frame rates still need device testing.
 
+## Phase 9 · Solara collection · 1.25.0
+
+Garage → Solara lists all 15 cars. Test drive starts a stock loan in Solara Bay. Returning to the garage keeps the selected preview and leaves ownership, equipped car, upgrades and credits alone. Preview cars are excluded from normal purchase, free claims and campaign grids. Price is null for every entry, including the six previously archived IDs. Keep it unset until the owner requests pricing.
+
+- Six rebuilds retain their original dimensions and IDs. Aster V16, Nova XR, Helix P1, Dardo 12, Fiero LM and Orsa V have new bodywork, wheels and interiors.
+- IDs 55–63 are Voltis R, Sovereign One, Falk GTR, Venara Spider, Regent Phantom, Kern M8, Imperial GT, Toro RS and Titan G63. The last two use off-road handling. The Aster, Nova, Voltis and Orsa raise their rear wings under braking or at speed.
+- The garage and player models have detailed cabins, driven wheels, lamps, body-colour shading and individual finishes. Lightweight opponents use the same silhouettes. Rebuild with `python -B tools/solara.py` (numpy and Pillow), then `node build.mjs`. Source profiles live in `src/solara-cars.json`, `tools/solara.py` and `src/handling.js`. The shared exporter is in `tools/trucks.py`. Asset paths are in `src/solara-models.json`.
+- Run `node tests/roster.cjs`, `node tests/handling.cjs` and `node tests/career.cjs`. The garage and player share the full-detail model, loaded on demand. The offline download includes both versions.
+
 ## District register
 
 | Travel ID | District | District features | Phase |
@@ -129,7 +138,6 @@ All 38 released cars and 17 archived cars have individual settings in `src/handl
 
 ## Remaining work · one phase per prompt
 
-9. Create the exclusive endgame vehicle collection. Each vehicle needs a distinct use.
 10. Balance handling, upgrades, prices and progress against the current campaign.
 11. Design and implement missions 1–15.
 12. Missions 16–30.

@@ -173,13 +173,20 @@ const rosterIds=[0,1,2,3,6,7,8,9,10,11,12,13,14,15,16,17,18,19,21,...extra.map((
 const faces=JSON.parse(read('src/sports.json'));
 const stored=originalModels.map((name,index)=>faces[index]||name);
 const models=[...stored.slice(0,36),...players,...stored.slice(36),...grid];
-const activeModels=rosterIds.flatMap(id=>[models[id],models[id+36+extra.length]]);
-for(const name of [...players,...grid,...Object.values(faces)]){
+const collection=JSON.parse(read('src/solara-cars.json'));
+const bayModels=JSON.parse(read('src/solara-models.json'));
+const playerBank=models.splice(0,36+extra.length);
+for(const {id} of collection){
+  [playerBank[id],models[id]]=bayModels[id];
+}
+const activeModels=[...rosterIds,...collection.map(c=>c.id)].flatMap(id=>[playerBank[id],models[id]]);
+const banks=[...playerBank,...models];
+for(const name of [...players,...grid,...Object.values(faces),...Object.values(bayModels).flat()]){
   const hash=createHash('sha256').update(readFileSync(name)).digest('hex').slice(0,14);
   if(!name.endsWith(hash+'.bin'))throw Error('Stale model '+name);
 }
-replace('var cy='+JSON.stringify(originalModels),'var cy='+JSON.stringify(models));
-replace('const priceList = [','const starterIds='+JSON.stringify(rosterIds)+';\nconst newStarters='+JSON.stringify(extra)+';\nconst priceList = [');
+replace('var cy='+JSON.stringify(originalModels),'var cy='+JSON.stringify(banks));
+replace('const priceList = [','const solaraCollection='+JSON.stringify(collection)+';\nconst starterIds='+JSON.stringify(rosterIds)+';\nconst newStarters='+JSON.stringify(extra)+';\nconst priceList = [');
 replace('Ps=je.map((i,e)=>e).sort((i,e)=>je[i].family-je[e].family||je[i].price-je[e].price),Oo=','Ps=starterIds.slice().sort((i,e)=>je[i].price-je[e].price),Oo=');
 replace('Oo=[0,6,7,1,9,10,3,8,21,12,16,22]','Oo=[0,6,7,1,9,10,38,8,41,39,11,13]');
 replace('for(let r of[0,1,2,3])s.add(r)','for(let r of[0,1,6,7])s.add(r)');
@@ -196,7 +203,7 @@ replace('${c("Lateral grip"','${e.terrain?terrainBars(e):c("Lateral grip"');
 replace('${c("Durability",e.armor,e.armor+" HP",280)}','${e.terrain?"":c("Durability",e.armor,e.armor+" HP",280)}');
 replace('":"Available")+" ','":e.job||"Available")+" ');
 replace('return Ps.filter(e=>je[e].name!==i.name&&je[e].family!==7)','return roadCars().filter(e=>je[e].name!==i.name)');
-replace('test(i)&&(kr(),ft=+i.slice(4)','test(i)&&Ps.includes(+i.slice(4))&&(kr(),ft=+i.slice(4)');
+replace('test(i)&&(kr(),ft=+i.slice(4)','test(i)&&(Ps.includes(+i.slice(4))||previewIds.includes(+i.slice(4)))&&(kr(),ft=+i.slice(4)');
 replace('if(!ph(ft))return;let t=purchaseCost(ft)','if(!Ps.includes(ft)||!ph(ft))return;let t=purchaseCost(ft)');
 replace('he.paint=je.map','selectStarter(he);he.paint=je.map');
 section('function Ly(i,e){','function Hi(){','function Ly(i,e){const wins=he.victories[i];if(!wins.includes(e))wins.push(e)}');
@@ -231,10 +238,19 @@ const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
 replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/impact.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.24.0")');
+replace('At("Version","1.5.1")','At("Version","1.25.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">6 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
- if(ir.hidden&&!me&&/^section[01]$/.test(i)){if(offRoad(ft)!==(i==="section1")){ft=Ps.find(id=>offRoad(id)===(i==="section1"));Hn()}return}`);
+ if(ir.hidden&&!me&&Ti==="garage"&&/^section[012]$/.test(i)){
+   const section=+i.at(-1);
+   if(garageSection(ft)!==section){ft=section===2?previewIds[0]:Ps.find(id=>garageSection(id)===section);Hn()}
+   return;
+ }
+ if(ir.hidden&&!me&&Ti==="garage"&&i==="testBay"&&je[ft].preview&&ph(ft)){
+   canyonLaunch={kt,ht,jn,preview:ft};
+   frontierChoice=solaraRegion;canyonKit=false;canyonStart=0;canyonRelief=null;
+   kt=true;ht=false;jn=-1;fd();return;
+ }`);
 replace('kt=!!Je.street,jn=-1','kt=!!(Je.street||Je.canyon),jn=-1');
 replace('let e=i.street?.path||','let e=i.course?.path||i.street?.path||');
 replace('(i.street?.gates||[]).map(h=>l','((i.course||i.street)?.gates||[]).map(h=>l');
@@ -260,6 +276,40 @@ replace('TouchCtl.rebuilt()}function St(',`TouchCtl.rebuilt();if(me.mission){
   if(!me.world.region)shop.insertAdjacentHTML("beforebegin",ke("desert","Races","streetBtn"));
 }}function St(`);
 replace('if(kt)return ci("Paused",','if(me.mission)return desertPause();if(me.canyon)return ci(me.world.region?.name||"Red Canyon",At("Distance",Dn(me.state.distance))+ke("resume","Resume","action")+ke("map","Map & travel","secondary")+ke("reset","Reset car","secondary")+ke("options","Settings","secondary")+ke("exit","Back to menu","secondary"),"pause");if(kt)return ci("Paused",');
+
+// Loan only for Solara free drive. No ownership, credit, or upgrade writes.
+replace('let e=Je?.loan??he.id,t=Je?bh(Je,he):Go(e,he.levels[e])',
+        'let e=canyonLaunch?.preview??Je?.loan??he.id,t=Je?bh(Je,he):Go(e,je[e].preview?[]:he.levels[e])');
+replace('let i=he.levels[ft],e=Go(ft,i)','let i=je[ft].preview?undefined:he.levels[ft],e=Go(ft,i)');
+replace('e.family===7&&!i?legendInfo(ft)','e.preview?e.job:e.family===7&&!i?legendInfo(ft)');
+replace('${ke("buy",i?', '${e.preview?ke("testBay","Test drive · Solara Bay","action"):ke("buy",i?');
+replace('wt("inventory").innerHTML=Ps.map','wt("inventory").innerHTML=[...Ps,...previewIds].map');
+replace('s=!!he.levels[t];return Yo===-1&&!s||Yo>=0&&Yo!==n.family',
+        's=!n.preview&&!!he.levels[t];return Yo===-1&&!s||Yo===10&&!n.preview||Yo>=0&&Yo!==10&&(n.preview||Yo!==n.family)');
+replace('Go(t,he.levels[t]).speed','Go(t,n.preview?[]:he.levels[t]).speed');
+replace('s?t===he.id?"Equipped":"Owned":purchaseCost(t)?','n.preview?"Test drive":s?t===he.id?"Equipped":"Owned":purchaseCost(t)?');
+replace('"All "+Ps.length+" cars"','"All "+(Ps.length+previewIds.length)+" cars"');
+replace('...pf.slice(0,5),"Rally","4×4 & Desert"','...pf.slice(0,5),"Rally","4×4 & Desert","Solara"');
+replace('Yo=-2,Fy()','Yo=je[ft].preview?10:-2,Fy()');
+replace('Js=i=>i.engine==="Quad electric"','Js=i=>i.engine.includes("electric")');
+// Reuse the four existing oscillators. Separate the two EV motors and
+// change harmonic spacing and intake resonance by engine configuration.
+replace('td.forEach((h,u)=>{h[0].type=tl?', `if(n.preview){
+  if(tl)l=Or.startsWith('Twin')?[.75,.757,1.125,1.51]:[1,1.014,1.997,2.51];
+  else if(Or.includes('V16')){l=[1,.5,1.002,1.998];Zm*=1.13;Km=.86}
+  else if(Or.includes('W12')){l=[1,.667,1.333,2.001];Km=.82}
+  else if(Or.includes('V10')){l=[1,1.251,2,2.499];Zm*=1.07}
+  else if(Or.includes('V6')){l=[1,.665,1.5,2.003];Km=1.22}
+  else if(Or.includes('boxer')){l=[1,.48,1.508,2.006];Km=1.14}
+}
+td.forEach((h,u)=>{h[0].type=tl?`);
+replace('let T=[15,27,29,33,35].includes(n)','let T=!t.preview&&[15,27,29,33,35].includes(n)');
+replace('S.visible=!1,e.body.add(S)','t.preview&&S.position.set(_*.643,t.terrain?.399:t.family===4?.277:.231,o+.012);S.visible=!1,e.body.add(S)');
+replace('if(!t.engine.includes("electric"))','if(!t.engine.includes("electric")&&n!==63)');
+replace('i===0&&finishKora(x)','(i===0||je[i].preview)&&finishKora(x)');
+replace('x.emissiveIntensity=!t&&i===0?.42:1','x.emissiveIntensity=!t&&(i===0||je[i].preview)?.42:1');
+replace('function Eh(){if(canyonLaunch)', 'function Eh(){const preview=canyonLaunch?.preview;if(canyonLaunch)');
+replace('Gn.hidden=cs.hidden=!0,Ti="drive",Hn()}function Lh()', 'Gn.hidden=cs.hidden=!0,Ti=preview!=null?"garage":"drive",Hn()}function Lh()');
 
 code=code.replace(/[ \t]+$/gm,"");
 new Function(code);
