@@ -89,16 +89,22 @@ function canyonMission(event,car){
   for(const c of traffic.cars)if(Math.hypot(c.x-start.x,c.z-start.z)<70)c.s=Tt(c.s+90,c.length);
   warp(start);
   const own=coursePace(course,car,world,1,!event.road);
-  // Rivals mostly match the player's car, so a better car still helps. They
-  // follow one line, so they give up some pace where the player can cut corners.
-  const skill=event.bay?[.68,.795,.866,.923][event.level]+.00034*event.slot+(event.finale?.023:0)-(event.road?0:.05)-(event.format==='draft'?.04:0):Math.min(.985,[.74,.83,.885,.93][event.level]+event.slot*.002+Math.max(0,event.chapter-5)*.006+(event.finale?.015:0))-(course.free?event.chapter>4?event.finale?.1:.07:.045:0);
+  // Rivals mostly match the player's car, so a better car still helps. At 1 they
+  // drive their line perfectly. A fast human with nitro gets to about 1.02.
+  const {level}=event;
+  const skill=event.bay?[0,.795,.93,.98][level]+.00034*event.slot+(event.finale?.023:0)-(event.road?0:.05)-(event.format==='draft'?.04:0):Math.min([0,.985,.975,1.01][level],[0,.83,.935,.98][level]+event.slot*.002+Math.max(0,event.chapter-5)*.006+(event.finale?.015:0))-(course.free?event.chapter>4?event.finale?.1:.07:.045:0);
+  // A leader who only has to hold a head start needs less pace for the same fight.
+  const chasing=event.format==='chase'&&level>1?1-event.headStart/length:1;
+  const spread=[0,.022,.015,.01][level],give=[0,.05,.04,.025][level];
+  // Laps, open ground and duels leave a fast driver more room than a sprint does.
+  const room=level>1&&{circuit:.015,knockout:.015,terrain:.015,duel:.02}[event.format]*level||0;
   const ids=courseField(event),rivals=Array.from({length:event.rivals},(_,i)=>{
     const id=event.finale||event.format==='chase'||event.format==='draft'?event.driver:ids[(event.id+i*2)%5],model=Go(id);
     const mixed={...model};
     for(const key of ['speed','acc','grip','traction','brakes'])mixed[key]=nt(model[key],car[key],.72);
     if(!car.terrain&&model.terrain)mixed.terrain=null;
     const pace=coursePace(course,mixed,world,1,!event.road).limit;
-    return {id,color:(event.id*5+i*4+2)%12,model,pace,skill:skill-.022*i,
+    return {id,color:(event.id*5+i*4+2)%12,model,pace,skill:(skill+room-event.ease)*chasing-spread*i,
       s:event.format==='draft'?21:event.format==='chase'?event.headStart:(event.rivals-i)*9,lane:event.rivals===1?(event.finale?2.1:0):i%2?-1.9:1.9,v:0,finish:0,pitch:0,roll:0,vy:0,air:false};
   });
   const place=(r,dt=0)=>{
@@ -191,7 +197,7 @@ function canyonMission(event,car){
       if(r.out)continue;
       if(r.s<length){
         // A little give keeps the field in sight without deciding the race.
-        const help=1+pe((progress-r.s)/900,-.05,.06);
+        const help=1+pe((progress-r.s)/900,-give,.06);
         const want=r.pace[r.index||0]*r.skill*help;
         if(!r.air)r.v+=pe(want-r.v,-14*dt,9*dt);
         r.s+=r.v*dt;

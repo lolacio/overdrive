@@ -18,7 +18,7 @@ function raceMenu(map){
   if(me){Ei=true;tr(null);rr()}
   races.forEach(event=>configureMission(event,book.level));
   const tint=Nr[map.chapter][6],won=races.filter(event=>book.best[event.name]).length;
-  const tiers=difficulties.map((name,i)=>ke('tier'+i,name+' <span>'+rewardPercent[i]+'%</span>','tier','aria-pressed="'+(book.level===i)+'"')).join('');
+  const tiers=difficulties.map((name,i)=>name&&ke('tier'+i,name+' <span>'+rewardPercent[i]+'%</span>','tier','aria-pressed="'+(book.level===i)+'"')).join('');
   const card=(event,i)=>{
     const best=book.best[event.name];
     const detail=event.rivals?event.rivals===1?'1 rival':event.rivals+' rivals':event.goalPoints?event.goalPoints+' points':'Against the clock';
@@ -57,7 +57,7 @@ function raceAction(action){
       if(race&&racesOpen(map))raceRun(race);
       return true;
     }
-    if(/^tier[0-3]$/.test(action)){
+    if(/^tier[1-3]$/.test(action)){
       const scroll=ll.querySelector('.dialog').scrollTop;
       raceBook().level=+action.at(-1);Hi();raceMenu(map);
       ll.querySelector('.dialog').scrollTop=scroll;return true;

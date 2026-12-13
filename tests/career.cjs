@@ -86,10 +86,13 @@ assert(os.every(e=>e.level===3));
 chooseDifficulty(prevSave,os[0],0);
 chooseDifficulty(prevSave,os[1],1);
 migrateCareer(JSON.parse(JSON.stringify(prevSave)));
-assert.deepEqual(os.slice(0,3).map(e=>e.level),[0,1,3]);
+// Easy is gone. A save that still holds it moves to Normal.
+assert.deepEqual(os.slice(0,3).map(e=>e.level),[3,1,3]);
+migrateCareer({westCoastVersion:1,career:{},missionDifficulty:[0,2]});
+assert.deepEqual(os.slice(0,3).map(e=>e.level),[1,2,1]);
 const sweepScores={};
-for(const [level,pay] of [750,1000,1250,1500].entries()){
-  chooseDifficulty(prevSave,os[0],level);
+for(const [level,pay] of [1000,1250,1500].entries()){
+  chooseDifficulty(prevSave,os[0],level+1);
   assert.equal(Qf(os[0],{}),pay);
   const win=Gm(os[0],sweepScores,{...clean,count:1},true,levels);
   assert.equal(win.total,level===0?pay:Math.round(pay*.75));
@@ -111,7 +114,7 @@ for(const map of game.raceMaps){
     const [start]=event.course.gates;
     assert(starts.every(p=>Math.hypot(p.x-start.x,p.z-start.z)>44),event.name+' shares a start line');starts.push(start);
     assert(!os.includes(event)&&event.reward>0&&event.reward<first*1.4,event.name);
-    for(let level=0;level<4;level++){configureMission(event,level);assert(!/undefined|NaN/.test(game.el(event)),event.name)}
+    for(let level=1;level<4;level++){configureMission(event,level);assert(!/undefined|NaN/.test(game.el(event)),event.name)}
     configureMission(event,1);
     const race=game.canyonMission(event,game.Go(event.road?29:66)),s=race.state,scored=['radar','redline','draft','close','chain'].includes(event.format);
     assert.equal(race.opponents.length,event.rivals);
@@ -129,10 +132,10 @@ game.setSave(profile);
 assert.deepEqual(os.filter(e=>e.canyon&&e.format==='terrain').map(e=>e.rivals),Array(12).fill(3));
 assert.deepEqual(os.filter(e=>e.canyon&&!e.bay&&e.format==='drift').map(e=>e.goal),[600,1000,1200,1400,1200,1600,2000,1500,2000,1500,1800,2000]);
 const streets=os.filter(e=>!e.canyon),frontier=os.filter(e=>e.canyon&&!e.bay);
-for(let level=0;level<4;level++){
+for(let level=1;level<4;level++){
   os.forEach(e=>configureMission(e,level));
   for(const event of frontier){
-    assert.equal(event.reward,Math.round(event.baseReward*[.75,1,1.25,1.5][level]));
+    assert.equal(event.reward,Math.round(event.baseReward*[0,1,1.25,1.5][level]));
     const race=Wm(event,bh(event,profile)),s=race.state;
     const [pick,why]=game.advice(event);
     // Mixed routes suit a rally car, sealed ones any road car.
@@ -145,7 +148,7 @@ for(let level=0;level<4;level++){
     assert(s.skills.total<=event.baseReward*.15+1);
     if(isTimed(event)){
       const limit=race.status(s).left+s.clock;
-      assert(limit>race.pace.time*.89&&(!level||previousTimes.get(event)>limit),event.name);
+      assert(limit>race.pace.time*.89&&(level===1||previousTimes.get(event)>limit),event.name);
       previousTimes.set(event,limit);
       s.clock=1e5;race.step(.001,idle);
       assert.equal(race.result().reason,'Out of time');
@@ -159,7 +162,7 @@ for(let level=0;level<4;level++){
     assert(done&&(won||event.goalPoints&&/missed/.test(reason)),event.name+' '+reason);
   }
   for(const event of streets){
-    assert.equal(event.reward,Math.round(event.baseReward*[.75,1,1.25,1.5][level]));
+    assert.equal(event.reward,Math.round(event.baseReward*[0,1,1.25,1.5][level]));
     const car=bh(event,profile);
     const race=Wm(event,car);
     assert(event.length>0&&Number.isFinite(event.length));
@@ -185,7 +188,7 @@ for(let level=0;level<4;level++){
     if(isTimed(event)||event.meters){
       const limit=race.status(race.state).left;
       assert(limit>0&&Number.isFinite(limit),event.name);
-      assert(!level||previousTimes.get(event)>limit,event.name);
+      assert(level===1||previousTimes.get(event)>limit,event.name);
       previousTimes.set(event,limit);
     }
     if(isTimed(event)){
@@ -218,9 +221,9 @@ assert.equal(new Set(bay.map(e=>JSON.stringify(e.course.gates))).size,70);
 for(const e of bay){
   assert.equal(e.id,180+e.slot);
   assert(e.length>500&&e.course.path.every(p=>Number.isFinite(p.s+p.h+p.bend)),e.name);
-  for(let level=0;level<4;level++){
+  for(let level=1;level<4;level++){
     configureMission(e,level);
-    assert.equal(e.reward,Math.round(e.baseReward*[.75,1,1.25,1.5][level]));
+    assert.equal(e.reward,Math.round(e.baseReward*[0,1,1.25,1.5][level]));
     assert(!/undefined|NaN/.test(game.el(e))&&game.el(e),e.name);
   }
   configureMission(e,1);

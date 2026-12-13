@@ -123,11 +123,11 @@ function bayCalendar(){
 // The triathlon changes disciplines in order, with one designated braking box.
 function bayDifficulty(e,level){
   if(e.precision){
-    e.minimum=[65,95,115,125][level];
-    e.maximum=[215,195,185,175][level];
+    e.minimum=[0,95,115,125][level];
+    e.maximum=[0,195,185,175][level];
   }
-  e.threshold=Math.round((e.target||0)*[.82,1,1.055,1.1][level]);
-  e.required=Math.max(1,Math.round((e.quota||1)*[.66,1,1.18,1.35][level]));
+  e.threshold=Math.round((e.target||0)*[0,1,1.07,1.13][level]);
+  e.required=Math.max(1,Math.round((e.quota||1)*(e.format==='close'?[0,1,1.18,1.35]:[0,1,1.3,1.6])[level]));
 }
 function bayBrief(e){
   const goal={

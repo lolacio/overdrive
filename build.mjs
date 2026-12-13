@@ -19,9 +19,9 @@ section('function al(i=Ns)','function Dy(','');
 section('function Uy(){let i=me.state','var qi=','');
 replace('he.career??(he.career={});','migrateCareer(he);');
 replace('At("Version","1.3")','At("Version","1.5.1")');
-replace('Graphics changes take effect fully on the next event.', 'Choose difficulty in each mission to adjust rewards, opponents, timers and targets. Clean means no impacts or resets. Perfect requires a clean win on Hard or Extreme. Each bonus pays once. Graphics changes apply on the next event.');
+replace('Graphics changes take effect fully on the next event.', 'Choose Normal, Hard or Extreme in each mission to adjust rewards, opponents, timers and targets. Clean means no impacts or resets. Perfect requires a clean win on Hard or Extreme. Each bonus pays once. Graphics changes apply on the next event.');
 replace('function dn(i){var e;',`function dn(i){var e;
- if(ir.hidden&&!me&&$t==="career"&&/^difficulty[0-3]$/.test(i)){
+ if(ir.hidden&&!me&&$t==="career"&&/^difficulty[1-3]$/.test(i)){
    const scroll=ll.querySelector('.dialog').scrollTop;
    chooseDifficulty(he,Ns,+i.at(-1));
    Hi();
@@ -59,8 +59,8 @@ replace('function ge(Re,Ge=8){','if(!e)addCircuitTraffic(s,l,a);function ge(Re,G
 replace('if(xh(te,Re),e){','xh(te,Re);if(te.traffic)moveCircuitTraffic(te,Re);else if(e){');
 replace('!e&&te.s>=h*a','!e&&!te.traffic&&te.s>=h*a');
 replace('l.filter(at=>!at.out&&(at.s>x||at.finish))','l.filter(at=>!at.traffic&&!at.out&&(at.s>x||at.finish))');
-replace('f=(n?.headStart?.885:.918)+.062*l','f=(n?.headStart?.885:.918)+.062*l-(n?.traffic?.025:0)');
-replace('ce=s.difficulty,Me=1-', 'ce=s.difficulty-(s.traffic?.35:0),Me=1-');
+replace('f=(n?.headStart?.885:.918)+.062*l','f=(n?.headStart?.885:.918)+.062*l-(n?.traffic?.025:0)+(n?.push||0)');
+replace('ce=s.difficulty,Me=1-', 'ce=s.difficulty-(s.traffic?.35:0),Me=1+s.push-');
 
 // Prices, standalone race multipliers, and challenge cars with a buy-now alternative.
 replace('Am(je);var Fo=', 'Am(je);\n'+read('src/economy.js')+'\n'+read('src/handling.js')+'\nvar Fo=');
@@ -241,7 +241,7 @@ const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
 replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/impact.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/race-list.js')+'\n'+read('src/races.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.28.1")');
+replace('At("Version","1.5.1")','At("Version","1.29.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">6 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&Ti==="garage"&&/^section[012]$/.test(i)){

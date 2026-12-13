@@ -28,15 +28,15 @@ def check(page):
     click('career')
     def prize():
         return page.locator('.brief .detail strong').inner_text()
-    for level, expected in [(0,'750 CR'),(3,'1,500 CR'),(2,'1,250 CR')]:
+    for level, expected in [(3,'1,500 CR'),(2,'1,250 CR')]:
         click('difficulty'+str(level))
         assert prize()==expected,prize()
     click('entry1')
     assert page.locator('[data-do="difficulty1"]').get_attribute('aria-pressed')=='true'
-    click('difficulty0')
+    click('difficulty3')
     click('entry0')
     assert prize()=='1,250 CR'
-    assert save()['missionDifficulty'][:3]==[2,0,1]
+    assert save()['missionDifficulty'][:3]==[2,3,1]
     click('chapter3')
     click('stage2')
     click('entry59')

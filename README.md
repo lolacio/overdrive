@@ -50,7 +50,7 @@ Choose **Play → Open Worlds → Red Canyon** and pick one of eight starting lo
 
 Breakwater, Iron District, High Country and After Hours each have 15 events. Select Qualifying, Contenders or Finals to browse groups of five. Win 3 events to open Contenders, 7 to open Finals and 11 to challenge the boss. Beat the boss to open the next chapter. Win all 15 to collect a car, or half its price if you already own it.
 
-Choose a difficulty for each mission in Career. Easy pays 75%, Normal 100%, Hard 125% and Extreme 150%. Each mission remembers your choice. Difficulty changes rival pace, traffic, pursuit leads, clocks and drift targets. Finish a drift cleanly and straighten out before crossing the last gate to bank the points. Delivery runs end on any impact or reset.
+Choose a difficulty for each mission in Career. Normal pays 100%, Hard 125% and Extreme 150%. Each mission remembers your choice. Difficulty changes rival pace, traffic, pursuit leads, clocks and drift targets. Finish a drift cleanly and straighten out before crossing the last gate to bank the points. Delivery runs end on any impact or reset.
 
 - First wins pay the posted reward. Repeat wins pay 75% of the selected difficulty’s payout, rounded to whole credits. Changing difficulty preserves the win and any earned bonuses.
 - Earn a one-time 20% clean bonus for winning without impacts or resets. Get a one-time extra 10% for doing that on Hard or Extreme. Both use the original prize.

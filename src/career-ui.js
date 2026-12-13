@@ -17,7 +17,7 @@ function qm(save,event,{btn,nf,km,time}) {
     const won=Ds[index].filter(item=>scores[item.id]?.win).length;
     return btn('chapter'+index,`<div class="small">Ch. ${Xm(index+1)} &nbsp; ${Mh(scores,index)?won+' / '+Ds[index].length:'Locked'}</div><div class="heading">${name}</div>`,index===chapter?'active':'');
   }).join('');
-  const choices=difficulties.map((name,index)=>btn('difficulty'+index,
+  const choices=difficulties.map((name,index)=>name&&btn('difficulty'+index,
     name+' <span>'+rewardPercent[index]+'%</span>','tier',
     'aria-pressed="'+(event.level===index)+'" aria-label="'+name+', '+rewardPercent[index]+'% reward"')).join('');
   const rounds=Ds[chapter].slice(page*5,page*5+5).map(item=>{

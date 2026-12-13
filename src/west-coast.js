@@ -1,5 +1,7 @@
 // Career. Chapters 1 to 4 are the West Coast, then the Frontier. The engine supplies df (street routes), Ls (tracks) and Go (car stats).
-const difficulties = ['Easy', 'Normal', 'Hard', 'Extreme'];
+// Saves store the index. Level 0 was Easy, removed in 1.29.0, so it stays empty
+// and everyone who had chosen it moves to Normal.
+const difficulties = [null, 'Normal', 'Hard', 'Extreme'];
 const chapterSize = 15;
 const Nr = [
   // Chapter, rival, sweep car, regular prize range, final prize, theme
@@ -309,17 +311,30 @@ function moveCircuitTraffic(car,dt){
   car.lat+=dt*(4*(car.lane-car.x)-4*car.lat);
   car.x=pe(car.x+dt*car.lat,-6.1,6.1);
 }
-const rewardPercent = [75,100,125,150];
+const rewardPercent = [0,100,125,150];
+// A fast, clean drive with nitro should only just win on Extreme. These come from
+// a robot driver. Rivals on West Coast circuits were already close to the limit.
+const levelTime=[0,1,.87,.81],levelBay=[0,1,.85,.76],levelSlide=[0,1,.92,.86],levelHighway=[0,1,.92,.88];
+const streetPush=[0,0,.05,.085],circuitPush=[0,0,.015,.025];
+// Courses where jumps, tight turns or rough ground cost a fast driver more than the
+// rivals' pace allows for. Hard and Extreme ease off by this share there.
+const levelEase={'Thin Air':.01,'Ridgeline':.05,'Last Shipment':.03,'First Gravel':.015,'Canyon Rally':.015,'Long Haul':.01,'Logging Track':.015,'Sand Painter':.2,'Ridge Run':.045,'Head Wind':.1,
+  'Crown to Coast':.07,'Turbine Climb':.03,'Coast to Castle':.03,'Silver Lake Lap':.01,'Fjord Slide':.1,'Avalanche':.02,'Villa Run':.075,'Promenade Night':.015,
+  'Country Club Express':.12,'Gold Coast Cup':.045,'Midnight Heron':.07,'Salt to Soil':.03,'Mud to Marble':.04,'Between Two Falls':.14,'Last Car Standing':.045,
+  'Dry River Loop':.05,'Rim Highway':.075,'Full Rim':.025,'Headlight Highway':.13,'Valley Highway':.04,'Town to Pines':.015,'Meadow Loop':.045,
+  'Ridge After Dark':.035,'Emerald Grand Tour':.05,'Harbour Lap':.02,'Rockridge Climb':.015,'Waterfall Trail':.08};
 function configureMission(event,level) {
   const {chapter,finale,baseReward}=event;
-  const scale=[.65,1,1.25,1.5][level];
+  const slide=['drift','chain','stunt'].includes(event.format);
+  const ease=level>1&&levelEase[event.name]||0;
   if(event.bay)bayDifficulty(event,level);
   Object.assign(event,{
-    level,reward:Math.round(baseReward*rewardPercent[level]/100),
-    difficulty:chapter*.2+(finale?.085:0)+[-.55,0,.32,.55][level],
-    timeScale:[1.25,1,.94,.89][level],
-    goalPoints:Math.round((event.goal||0)*scale),
-    headStart:event.format==='chase'?Math.round((40+Math.min(chapter,6)*8)*scale):0
+    level,ease,reward:Math.round(baseReward*rewardPercent[level]/100),
+    difficulty:chapter*.2+(finale?.085:0)+[0,0,.32,.55][level],
+    timeScale:(event.meters?levelHighway:slide?levelSlide:event.bay&&['rush','penalty','delivery','valet','redline'].includes(event.format)?levelBay:levelTime)[level]*(slide?1:1+ease),
+    push:event.street?streetPush[level]*(event.format==='chase'?.75:1):circuitPush[level]-(event.canyon?0:ease),
+    goalPoints:Math.round((event.goal||0)*(event.format==='stunt'?[0,1,1.25,1.5]:[0,1,1.4,1.8])[level]*(1-ease)),
+    headStart:event.format==='chase'?Math.round((40+Math.min(chapter,6)*8)*[0,1,1.15,1.3][level]):0
   });
 }
 Ds.forEach((events,chapter)=>{
