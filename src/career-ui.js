@@ -8,7 +8,8 @@ function qm(save,event,{btn,nf,km,time}) {
     scores[final.id]?.win?'Chapter complete':wins>=11?'Boss duel open':(11-wins)+' wins to '+event.boss;
   const sweep=jf(scores,chapter)?'Sweep earned':'Win all 15 for '+(save.levels[event.sweep]?nf(Jf(event.sweep))+' CR':je[event.sweep].name);
   const [pick,why]=advice(event);
-  const surface=event.course?.free?'Open ground':event.course?.sealed>.98?'Asphalt':event.course?.sealed<.02?'Gravel':'Asphalt '+Math.round(100*(event.course?.sealed||0))+'% · Gravel';
+  const loose=event.ice?'Ice':event.region===frontierRegions[1]?'Snow':event.region===frontierRegions[2]?'Dirt':'Gravel';
+  const surface=event.course?.free?(event.ice?'Frozen lake':'Open ground'):event.course?.sealed>.98?'Asphalt':event.course?.sealed<.02?loose:'Asphalt '+Math.round(100*(event.course?.sealed||0))+'% · '+loose;
   const course=event.canyon?(event.region?.name||'Red Canyon')+' · '+surface+(event.laps>1?' · '+event.laps+' laps':'')+(event.night?' · Night':''):event.street?No(event.street.origin).name+' · '+(event.street.gates.length-1)+' gates':
     event.meters?sn[event.zone].name+' · Highway':sn[event.zone].circuit+(event.reverse?' · Reverse':'')+' · '+event.laps+' lap'+(event.laps>1?'s':'');
   const chapters=Nr.map(([name],index)=>{
@@ -46,11 +47,20 @@ function qm(save,event,{btn,nf,km,time}) {
 }
 function al(event=Ns) {
   Ns=event;
-  const heading=event.chapter>3?'Frontier / Career':Fs[59]?.win?'West Coast champion':'West Coast / Career';
+  const heading=os.every(item=>Fs[item.id]?.win)?'Career complete':event.chapter>3?'Frontier / Career':Fs[59]?.win?'West Coast champion':'West Coast / Career';
   ci(heading,qm(he,event,{btn:ke,nf:qi,km:Dn,time:Xi}),'career');
   // Bring the open chapter into view. The row scrolls sideways.
   const row=ll.querySelector('.chapters'),tile=row?.querySelector('.active');
   if(tile)row.scrollLeft=tile.offsetLeft-row.offsetLeft-(row.clientWidth-tile.clientWidth)/2;
+}
+// The last duel closes the campaign. It sums up the whole career, once.
+function campaignEnding(event,first){
+  if(event!==os.at(-1)||!first)return '';
+  const won=os.filter(item=>Fs[item.id]?.win),clean=won.filter(item=>Fs[item.id].clean).length;
+  const swept=Ds.filter((_,chapter)=>jf(Fs,chapter)).length;
+  return '<div class="ending"><div class="heading">All 12 bosses beaten</div>'+
+    At('Missions won',won.length+' / '+os.length)+At('Clean wins',clean)+At('Chapters swept',swept+' / '+Ds.length)+
+    At('Distance driven',Dn(he.total))+'<p>'+(won.length<os.length?'Win the other '+(os.length-won.length)+' to earn the Helix P1 for free.':'The Helix P1 is free in your garage.')+'</p></div>';
 }
 function Uy(){
   const state=me.state, {won,reason}=me.result();
@@ -60,17 +70,17 @@ function Uy(){
   Hi();
   const champion=Je.finale&&first&&(Je.chapter===3||Je===os.at(-1));
   const next=Fr(Fs);
-  const message=!won?el(Je,me.car):champion?(Je.chapter===3?'All four West Coast bosses defeated · '+Nr[4][0]+' unlocked':Je.title+' is yours'):
-    first&&Je.finale?Nr[Je.chapter+1][0]+' unlocked':jf(Fs,Je.chapter)&&os.every(item=>Fs[item.id]?.win)?'Career complete':
+  const message=!won?el(Je,me.car):champion?(Je.chapter===3?'All four West Coast bosses defeated · '+Nr[4][0]+' unlocked':'Every road stays open. Race any mission again on a harder level.'):
+    first&&Je.finale?Nr[Je.chapter+1][0]+' unlocked':os.every(item=>Fs[item.id]?.win)?(first?'All '+os.length+' missions won · The Helix P1 is free in your garage':'Career complete'):
     'Next · '+next.name;
-  const title=!won?reason:champion?(Je.chapter===3?'West Coast champion':Je.title+' champion'):perfect?'Perfect win':bonus?'Clean victory':'Victory';
+  const title=!won?reason:champion?(Je.chapter===3?'West Coast champion':'Campaign complete'):perfect?'Perfect win':bonus?'Clean victory':'Victory';
   const summary=Je.meters?At('Distance',Dn(state.distance))+At('Close passes',state.bonus/120):
     Je.canyon&&Je.goalPoints?At(Je.format==='drift'?'Drift points':'Metres in the air',state.points+' / '+Je.goalPoints):
     Je.format==='drift'?At('Drift points',state.skills.total+' / '+Je.goalPoints):
     isTimed(Je)?At('Gates cleared',(state.gate-1)+' / '+((Je.course||Je.street).gates.length-1)):
     At('Position','P'+state.place+' / '+(Je.rivals+1));
-  ci(title,'<p>'+Je.name+' · '+me.car.name+' · '+difficulties[Je.level]+' · '+rewardPercent[Je.level]+'%</p>'+summary+
-    At('Time',Xi(state.clock))+At('Impacts / Resets',state.count+' / '+(state.reset||0))+
+  ci(title,'<p>'+Je.name+' · '+me.car.name+' · '+difficulties[Je.level]+' · '+rewardPercent[Je.level]+'%</p>'+(campaignEnding(Je,first&&won)||summary+
+    At('Time',Xi(state.clock))+At('Impacts / Resets',state.count+' / '+(state.reset||0)))+
     (Je.canyon&&state.skills.total?At('Slides and near misses',ls(state.skills.total)):'')+
     At(first?'Win reward':won?'Replay · 75%':'Credits earned',ls(prize))+
     (bonus?At('Clean bonus',ls(bonus)):'')+(perfect?At('Perfect bonus',ls(perfect)):'')+

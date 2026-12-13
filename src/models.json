@@ -18,7 +18,10 @@
     "cars/dingo-4x4-5e2f116ea2d6d3.bin",
     "cars/boulder-4x4-72735a0380d3b5.bin",
     "cars/safar-4x4-8e78203c3dcc31.bin",
-    "cars/titan-4x4-e345901824c27b.bin"
+    "cars/titan-4x4-e345901824c27b.bin",
+    "cars/skadi-rally-4102faadd79350.bin",
+    "cars/boreal-4x4-368cb8a71c298b.bin",
+    "cars/monsoon-4x4-5b2aaae653dae2.bin"
   ],
   [
     "cars/nami-grid-f337be152eb218.bin",
@@ -39,6 +42,9 @@
     "cars/dingo-4x4-grid-a052410bf38608.bin",
     "cars/boulder-4x4-grid-0afa5a77f5257d.bin",
     "cars/safar-4x4-grid-370cd6c4be6d5b.bin",
-    "cars/titan-4x4-grid-d29183bc9f77fa.bin"
+    "cars/titan-4x4-grid-d29183bc9f77fa.bin",
+    "cars/skadi-rally-grid-25d8bb85038245.bin",
+    "cars/boreal-4x4-grid-bebc403e195372.bin",
+    "cars/monsoon-4x4-grid-522017ed8cd7e8.bin"
   ]
 ]

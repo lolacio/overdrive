@@ -143,8 +143,8 @@ replace('S.position.set(_*r*(T?.088:.745)', 'S.position.set(_*(n===0?.597:r*(T?.
 const extra=[...JSON.parse(read('src/starters.json')),...JSON.parse(read('src/offroad.json'))];
 const [players,grid]=JSON.parse(read('src/models.json'));
 const originalModels=JSON.parse(code.match(/var cy=(\[.*?\]);var ko=/)[1]);
-// Archived sports cars return by chapter: 2, 12, 18 in 6, then 14, 15, 16, 21 in 7 and 3, 17, 19 in 8.
-const rosterIds=[0,1,2,3,6,7,8,9,10,11,12,13,14,15,16,17,18,19,21,...extra.map((_,index)=>36+index)];
+// Every original car is back since Chapter 12.
+const rosterIds=[...originalModels.slice(0,36).keys(),...extra.map((_,index)=>36+index)];
 const faces=JSON.parse(read('src/sports.json'));
 const stored=originalModels.map((name,index)=>faces[index]||name);
 const models=[...stored.slice(0,36),...players,...stored.slice(36),...grid];
@@ -160,9 +160,7 @@ replace('Oo=[0,6,7,1,9,10,3,8,21,12,16,22]','Oo=[0,6,7,1,9,10,38,8,41,39,11,13]'
 replace('for(let r of[0,1,2,3])s.add(r)','for(let r of[0,1,6,7])s.add(r)');
 replace('[1,0,3,2,0,1].map','[1,0,7,6,0,1].map');
 replace('"All "+je.length+" cars"','"All "+Ps.length+" cars"');
-replace('...pf].map','...pf.slice(0,5),"Rally","4×4 & Desert"].map');
 replace('"Hypercars","Legends"]','"Hypercars","Legends","Rally","4×4 & Desert"]');
-replace("'<option value=\"'+(t-2)+'\">'","'<option value=\"'+(t>6?t+1:t-2)+'\">'");
 replace('<div class="caption">${pf[e.family]} &nbsp; ${Ps.indexOf(ft)+1} / ${je.length}</div>','${garageSections(ft)}<div class="caption">${pf[e.family]}</div>');
 replace('(Ps.indexOf(ft)+1)+" / "+Ps.length','garagePlace(ft)');
 replace('wt("query").oninput=wt("family").onchange=i,i()','wt("query").oninput=wt("family").onchange=i,i(),wt("inventory").querySelector(".selected")?.scrollIntoView({block:"center"})');
@@ -177,10 +175,10 @@ replace('he.paint=je.map','selectStarter(he);he.paint=je.map');
 section('function Ly(i,e){','function Hi(){','function Ly(i,e){const wins=he.victories[i];if(!wins.includes(e))wins.push(e)}');
 replace('t.geometry.dispose(),t.material.dispose()', 't.geometry.dispose(),t.material.map?.dispose(),t.material.dispose()');
 
-// Reuse the existing fixed-size exhaust particle pool for tire dust.
-replace('vec3 col=data.z>1.5?', 'vec3 col=data.z>2.5?vec3(.72,.38,.15):data.z>1.5?');
-replace('j.kind===1?.97:j.kind===2?', 'j.kind===3?.24:j.kind===1?.97:j.kind===2?');
-replace('if(A=T.count,T.drift>.22&&T.v>7)', 'A=T.count;if(T.terrain>0&&!T.air&&T.v>4){for(let B of[-1,1])F(3,B*(r-.12),.12,a)}else if(!T.air&&T.drift>.22&&T.v>7)');
+// Reuse the existing fixed-size exhaust particle pool for tire dust. Kind 4 is snow.
+replace('vec3 col=data.z>1.5?', 'vec3 col=data.z>3.5?vec3(.80,.86,.93):data.z>2.5?vec3(.72,.38,.15):data.z>1.5?');
+replace('j.kind===1?.97:j.kind===2?', 'j.kind>2?.24:j.kind===1?.97:j.kind===2?');
+replace('if(A=T.count,T.drift>.22&&T.v>7)', 'A=T.count;if(T.terrain>0&&!T.air&&T.v>4){for(let B of[-1,1])F(me?.world?.ice?4:3,B*(r-.12),.12,a)}else if(!T.air&&T.drift>.22&&T.v>7)');
 replace('s(v,r-.12,a,T.drift>.27&&T.v>7,P)', 's(v,r-.12,a,!T.air&&!T.terrain&&T.drift>.27&&T.v>7,P)');
 
 // Red Canyon is isolated from career, highway and city simulation.
@@ -188,7 +186,7 @@ const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
 replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.14.0")');
+replace('At("Version","1.5.1")','At("Version","1.15.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">5 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&/^section[01]$/.test(i)){if(offRoad(ft)!==(i==="section1")){ft=Ps.find(id=>offRoad(id)===(i==="section1"));Hn()}return}`);

@@ -103,6 +103,56 @@ def sora(k,front,top):
         w=.03+.11*((z+1.72)/.42)**1.6;rows.append([[x*w,(top(x*w,z) or .75)+.004,z] for x in np.linspace(1,-1,3 if k.fleet else 7)])
     k.grid('Intakes',rows);slots(k,top,.46,.58,(-1.30,-1.23,-1.16),.026,.012)
 
+def lenz(k,front,top):
+    """Grand roadster: chrome-framed grille with one bar, stacked lamp arcs."""
+    g=oval(.50,.425,.165,3.6);patch(k,front,'Brightwork',*g,-.498,.498,.008,36,6)
+    g=oval(.472,.425,.142,3.6);patch(k,front,'Intakes',*g,-.47,.47,.015,34,6,.02)
+    for x in np.linspace(-.40,.40,7 if k.fleet else 15):
+        h=.118*(1-abs(x/.472)**3.6)**.28;patch(k,front,'Brightwork',lambda q:.425-h,lambda q:.425+h,x-.0045,x+.0045,.021,3,5,.012)
+    patch(k,front,'Brightwork',lambda x:.413,lambda x:.439,-.46,.46,.030,26,3,.02)
+    z=front(0,.426) or -2.35
+    k.lathe('Brightwork',[(.001,.0),(.062,.0),(.062,.03),(.001,.03)],(0,.426,z-.048),'z',24);k.lathe('Trim',[(.047,-.004),(.001,-.006)],(0,.426,z-.048),'z',20)
+    for s in (-1,1):
+        x0,x1=sorted((s*.50,s*.86));u=lambda x:(abs(x)-.50)/.36
+        low=lambda x:.615+.030*u(x);high=lambda x:.715+.055*u(x)
+        patch(k,front,'Crystal',low,high,x0,x1,.008,18,5)
+        for a in (.16,.60):
+            patch(k,front,'LED',lambda x:low(x)+(high(x)-low(x))*a,lambda x:low(x)+(high(x)-low(x))*(a+.20),x0+.025,x1-.025,.015,16,3,.012)
+        x0,x1=sorted((s*.58,s*.84));patch(k,front,'Trim',lambda x:.225,lambda x:.315,x0,x1,.007,14,4)
+        patch(k,front,'Brightwork',lambda x:.262,lambda x:.276,x0+.015,x1-.015,.015,12,2,.012)
+        x0,x1=sorted((s*.74,s*.86));patch(k,front,'Reflector',lambda x:.40,lambda x:.425,x0,x1,.008,6,3,.012)
+        # Twin ridges run down the bonnet.
+        rows=[]
+        for z in np.linspace(-2.02,-1.22,5 if k.fleet else 14):
+            e=min(1,(z+2.02)/.14,(-1.22-z)/.10);rows.append([[s*.27+q*.045,(top(s*.27+q*.045,z) or .8)+.020*max(0,e)*(1-q*q)+.001,z] for q in np.linspace(1,-1,3 if k.fleet else 7)])
+        k.grid('Paint',rows)
+
+def veloce(k,front,top):
+    """Front-engine V12: egg-crate mouth, tall swept lamps, bonnet nostrils."""
+    m=oval(.60,.357,.137,2.8);patch(k,front,'Brightwork',lambda x:m[0](x)-.010,lambda x:m[1](x)+.010,-.599,.599,.005,40,6)
+    patch(k,front,'Intakes',*oval(.59,.357,.129,2.8),-.589,.589,.012,38,6)
+    inside=lambda x:.123*max(0,1-abs(x/.59)**2.8)**(1/2.8)
+    for y in np.linspace(.275,.440,3 if k.fleet else 5):
+        w=.59*(1-min(.97,abs(y-.357)/.129)**2.8)**(1/2.8)-.02;patch(k,front,'Graphite',lambda x,y=y:y-.005,lambda x,y=y:y+.005,-w,w,.020,26,2,.012)
+    for x in np.linspace(-.50,.50,7 if k.fleet else 15):
+        h=inside(x)-.004;patch(k,front,'Graphite',lambda q:.357-h,lambda q:.357+h,x-.005,x+.005,.022,3,5,.012)
+    for s in (-1,1):
+        x0,x1=sorted((s*.52,s*.87));u=lambda x:(abs(x)-.52)/.35
+        low=lambda x:.555+.075*u(x);high=lambda x:.590+.165*u(x)
+        patch(k,front,'Crystal',low,high,x0,x1,.008,20,6)
+        patch(k,front,'LED',low,lambda x:low(x)+.014,x0+.012,x1-.012,.015,18,2,.012)
+        c0,c1=sorted((s*.80,s*.825));patch(k,front,'LED',lambda x:low(x)+.02,lambda x:high(x)-.015,c0,c1,.016,3,5,.012)
+        for a in (.66,.745):
+            c=s*a;y=(low(c)+high(c))/2+.004;f=oval(.026,y,.019,2)
+            patch(k,front,'LED',lambda x:f[0](x-c),lambda x:f[1](x-c),c-.025,c+.025,.016,9,4,.01)
+        # Nostrils at the front of the bonnet.
+        rows=[]
+        for z in np.linspace(-2.10,-1.86,4 if k.fleet else 9):
+            t=(z+2.10)/.24;w=.10*np.sin(np.pi*min(.98,max(.04,t)))**.6;rows.append([[s*(.25+.05*t)+q*w,(top(s*(.25+.05*t)+q*w,z) or .7)+.004,z] for q in np.linspace(1,-1,3 if k.fleet else 7)])
+        k.grid('Intakes',rows)
+        x0,x1=sorted((s*.76,s*.88));patch(k,front,'Reflector',lambda x:.42,lambda x:.445,x0,x1,.008,6,3,.012)
+    slots(k,top,.50,.68,(-1.62,-1.54,-1.46),.034,.02)
+
 def parts(v,f):
     """Label separate pieces of a mesh."""
     _,r=np.unique(v.round(4),axis=0,return_inverse=True);label=np.arange(r.max()+1);e=r.ravel()[f]
@@ -112,7 +162,7 @@ def parts(v,f):
         new=new[new]
         if (new==label).all():return label[r.ravel()]
         label=new
-CARS={2:('vanta',vanta),14:('kite',kite),15:('sora',sora)}
+CARS={2:('vanta',vanta),14:('kite',kite),15:('sora',sora),23:('lenz',lenz),30:('veloce',veloce)}
 out={}
 for index,(name,design) in CARS.items():
     for fleet in (False,True):

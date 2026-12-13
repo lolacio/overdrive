@@ -242,12 +242,113 @@ def titan(k,c):
     for zc in (-wb,wb):k.box('Trim',w-.18,.47,zc+R*1.36,.32,.30,.012,.003,True)
     mirror(k,cw-.02,belt+.18,-.72)
 
-BUILD={'Tusk 4':tusk,'Dingo':dingo,'Boulder LT':boulder,'Safar':safar,'Titan TT':titan}
+def boreal(k,c):
+    """Cab-over expedition truck on balloon tyres, with a cargo box behind."""
+    w,L,wb,belt,roof,w0,w1,r0,r1,R=c['size'];ra=R*1.16;sill=.92
+    under(k,R,wb,w,L,.62,.98)
+    z0=-L+.02;back=-.42
+    cab=[(back,sill,.04),(-wb+ra*1.02,sill,.03),*arch(k,-wb,R,ra,sill),(z0+.10,sill,.06),(z0,sill+.22,.08),(z0+.02,belt-.1,.08),(z0+.14,belt,.06),(back,belt,.03)]
+    k.prism('Paint',fillet(cab,k),-w,w,.09,False,5)
+    glasshouse(k,belt-.02,roof,(w0-.12,w1-.10,back-.16,back-.04),w-.02,.07,[(-1.32,.10)],tw=.07)
+    cabin(k,1.32,-1.36,w)
+    # Face: dark grille band, square lamps and a steel bumper.
+    k.box('Trim',0,1.28,z0+.005,w*1.62,.30,.05,.05)
+    for y in np.linspace(1.19,1.37,4):k.box('Graphite',0,y,z0-.025,w*.86,.026,.03,.008)
+    for s in (-1,1):
+        k.box('Crystal',s*w*.62,1.28,z0-.02,.30,.22,.03,.02)
+        for j in (-1,1):k.box('LED',s*w*.62+j*.07,1.29,z0-.036,.10,.10,.012,.02)
+        k.box('Reflector',s*w*.86,1.28,z0-.012,.06,.16,.03,.01)
+    k.prism('Graphite',fillet([(z0-.20,.86),(z0-.02,.74),(z0+.16,.78),(z0+.16,1.04),(z0-.16,1.04)],k,.04),-w*.97,w*.97,.06,False)
+    k.lathe('Brightwork',[(.001,-.2),(.06,-.2),(.06,.2),(.001,.2)],(0,1.07,z0-.08),'x',16)
+    for s in (-1,1):
+        k.tube('Crimson',[[s*.62,.90,z0-.19],[s*.62,.90,z0-.27],[s*.62,.97,z0-.28],[s*.62,.99,z0-.20]],.02,8);lamp(k,s*.36,.92,z0-.20,.07,.05,'Trim')
+    # Cargo box with panel ribs, cases, a side window and a rear door.
+    b0,b1,top=back+.10,L-.04,roof+.10
+    k.prism('Plate',fillet([(b0,1.04),(b1-.05,1.04),(b1,1.16),(b1,top-.10),(b1-.10,top),(b0+.16,top),(b0,top-.22)],k,.05),-w,w,.06,False,4)
+    for z in np.linspace(b0+.28,b1-.28,5):k.box('Graphite',w+.004,(1.06+top)/2,z,.018,top-1.20,.035,.004,True)
+    q=w+.006
+    k.decal('Livery',[(b0+.04,1.22),(b1-.05,1.22),(b1-.05,1.46),(b0+.5,1.46)],w+.0025);k.decal('Accent',[(b0+.56,1.49),(b1-.05,1.49),(b1-.05,1.545),(b0+.62,1.545)],w+.0025)
+    k.decal('Livery',[(z0+.30,1.09),(back-.02,1.09),(back-.02,1.22),(z0+.24,1.22)],w+.0022)
+    for s in (-1,1):k.box('Smoke',s*(w+.002),1.88,.82,.02,.34,.62,.04)
+    digits(k,'88',w+.008,1.93,1.86,1.05)
+    k.line([(back-.10,belt),(back-.12,sill+.10),(-1.52,sill+.10),(-1.56,belt)],q);handles(k,w,belt-.10,(back-.28,))
+    flares(k,(-wb,wb),R,ra,w-.10,w+.15,t=.09)
+    for s in (-1,1):
+        for z in (-.46,.30):k.box('Trim',s*(w-.10),.82,z,.24,.34,.56,.04)
+        k.tube('Graphite',[[s*(w+.10),.60,-.72],[s*(w+.10),.60,.72]],.045,12)
+        k.box('Stop',s*(w-.13),1.16,L+.0,.14,.22,.04,.012);k.tube('Graphite',[[s*.30,1.10,L+.02],[s*.30,top-.06,L+.02]],.017,8)
+    for y in np.linspace(1.16,top-.14,6):k.tube('Graphite',[[-.30,y,L+.03],[.30,y,L+.03]],.014,8)
+    k.box('Graphite',0,.82,L-.06,w*1.8,.18,.16,.04)
+    # Roof: light bar, rack, drums and a flag-high exhaust stack.
+    bar(k,roof+.10,w1+.02,1.5,12)
+    rack(k,top+.06,b0+.30,b1-.25,w*.78,slats=8)
+    k.box('Trim',-.30,top+.19,.40,.78,.22,.9,.05);spare(k,R*.96,.36,(.30,top+.26,1.55),'y')
+    for z in (.1,.36):k.box('Crimson',.46,top+.23,z,.36,.28,.17,.03)
+    k.tube('Brightwork',[[w-.06,1.0,back+.02],[w-.02,1.5,back+.03],[w-.02,top+.18,back+.03],[w-.02,top+.28,back+.12]],.052,14)
+    k.tube('Trim',[[-w+.04,1.1,back+.02],[-w+.02,1.6,back+.03],[-w+.02,top+.14,back+.03]],.06,12);k.box('Trim',-w+.02,top+.20,back+.0,.17,.17,.2,.03)
+    for z in (-wb,wb):shock(k,w*.62,R+.05,1.18,z)
+    mirror(k,w-.02,belt+.20,w0+.16)
+
+def monsoon(k,c):
+    """Low, wide rally raid prototype: short cab, pontoon wings, tall intake."""
+    w,L,wb,belt,roof,w0,w1,r0,r1,R=c['size'];cw=w*.74;ra=R*1.24
+    k.prism('Graphite',fillet([(-L+.30,.50),(-L+.62,.40),(L-.60,.40),(L-.28,.56),(L-.28,.70),(-L+.30,.66)],k,.04),-cw*.86,cw*.86,.04,False)
+    # Centre body with a falling nose and a short fastback tail.
+    body=[(L-.30,.56,.05),(-L+.46,.54,.05),(-L+.10,.66,.06),(-L+.06,.78,.06),(-L+.34,.93,.14),(w0-.04,belt+.02,.10),(r1,belt+.14,.12),(L-.14,belt+.06,.08),(L-.08,.86,.06)]
+    k.prism('Paint',fillet(body,k),-cw,cw,.09,False,6)
+    def wing(zc,front,back,top,x0):
+        a=np.linspace(.10,PI-.10,k.n(24))
+        arcp=[(zc+ra*np.cos(t),R+ra*.97*np.sin(t),0) for t in a]
+        k.prism('Paint',fillet([*arcp,(front,.64,.06),(front+.03,.80,.14),(zc-.30,top-.02,.30),(zc+.16,top,.30),(back-.02,top-.26,.16),(back,.58,.05)],k),x0,w,.12,True,6)
+    wing(-wb,-L+.06,-wb+ra+.20,belt-.04,cw-.16);wing(wb,wb-ra-.36,L-.08,belt+.16,cw-.16)
+    # Sills join the wings. The gap above them is the side intake.
+    k.prism('Paint',fillet([(-wb+ra+.02,.46),(wb-ra-.06,.46),(wb-ra-.02,.72),(-wb+ra+.04,.66)],k,.05),cw-.10,w-.03,.06,True)
+    k.box('Intakes',cw+.06,.86,wb-ra-.33,.20,.30,.06,.02,True)
+    # Nose: lower intake, slim lamps, pod lights and a skid plate.
+    f=-L+.06
+    k.box('Intakes',0,.74,f+.01,.98,.16,.07,.03);k.box('Graphite',0,.74,f-.028,.94,.022,.02,.006)
+    for s in (-1,1):
+        k.prism('Crystal',fillet([(f-.005,.80),(f+.10,.80),(f+.16,.885),(f+.06,.885)],k,.012),min(s*.60,s*1.02),max(s*.60,s*1.02),.01,False)
+        for j in range(3):k.box('LED',s*(.68+j*.13),.838,f+.016,.085,.034,.03,.008)
+        k.box('Intakes',s*.80,.66,f+.03,.30,.13,.06,.03)
+        k.box('Intakes',s*.36,.985,-1.40,.30,.012,.30,.003)
+    k.prism('Brightwork',fillet([(f-.02,.60),(f+.40,.40),(f+.52,.42),(f+.04,.64)],k,.015),-.60,.60,.02,False)
+    k.tube('Graphite',[[-.60,.66,f-.04],[-.56,.94,f-.02],[.56,.94,f-.02],[.60,.66,f-.04]],.024,10)
+    for x in (-.42,-.14,.14,.42):lamp(k,x,1.02,f+.01,.085,.06,'Trim')
+    # Doors, stripes and numbers.
+    q=cw+.0015
+    k.line([(w0+.22,belt+.05),(w0+.16,.70),(.42,.70),(.52,belt+.08)],q)
+    k.decal('Livery',[(w0+.10,.68),(-.20,.68),(.50,belt+.06),(-.06,belt+.04)],cw+.0012)
+    for zc,top in ((-wb,belt-.04),(wb,belt+.16)):k.decal('Livery',[(zc-.32,top-.14),(zc+.28,top-.14),(zc+.20,top-.07),(zc-.22,top-.07)],w+.002)
+    digits(k,'12',cw+.003,.92,.08,.95)
+    glasshouse(k,belt+.06,roof,(w0,w1,r0,r1),cw-.03,.24,[(r0-.10,.10)],tw=.06)
+    cabin(k,.92,.02,cw)
+    # Tall roof intake, light bar, spine and a full-width wing.
+    k.prism('Paint',fillet([(w1+.02,roof-.02),(r0+.30,roof-.08),(r0+.10,roof+.05),(w1+.22,roof+.17),(w1+.04,roof+.16)],k,.04),-.20,.20,.05,False,4);k.box('Intakes',0,roof+.075,w1+.018,.30,.12,.03,.02)
+    bar(k,roof+.035,w1-.03,.40,4)
+    for s in (-1,1):
+        k.prism('Trim',fillet([(L-.58,belt+.06),(L-.34,belt+.06),(L-.06,belt+.52),(L-.28,belt+.52)],k,.03),min(s*.62,s*.65),max(s*.62,s*.65),.01,False)
+        k.box('Trim',s*(w-.06),belt+.50,L-.12,.03,.26,.46,.01)
+        k.box('Stop',s*.74,belt-.06,L-.085,.46,.05,.04,.015);k.box('Intakes',s*.62,.86,L-.075,.40,.20,.03,.02)
+        k.tube('Brightwork',[[s*.22,.72,L-.5],[s*.22,.74,L-.02]],.055,14)
+    k.prism('Paint',fillet([(L-.36,belt+.50),(L+.06,belt+.56),(L+.05,belt+.60),(L-.36,belt+.545)],k,.012),-w+.06,w-.06,.012,False)
+    k.box('Stop',0,belt+.30,r1+.12,.42,.035,.03,.01)
+    # Spare wheels lie flat in the open bay under the wing.
+    k.box('Graphite',0,.70,L-.16,w*1.3,.16,.10,.03)
+    for z in (-wb,wb):
+        shock(k,w*.66,R+.05,1.0,z)
+        for y,o in ((.46,.30),(.46,-.26),(.66,.18),(.66,-.18)):k.tube('Graphite',[[.40,y,z+o],[w-.26,R+(.05 if y>.6 else -.05),z]],.026,10,True)
+        k.tube('Graphite',[[-w+.16,R,z],[w-.16,R,z]],.035,10);k.box('Trim',w-.18,.40,z+R*1.34,.30,.28,.012,.003,True)
+    mirror(k,cw-.02,belt+.20,w0+.24)
+
+BUILD={'Tusk 4':tusk,'Dingo':dingo,'Boulder LT':boulder,'Safar':safar,'Titan TT':titan,'Boreal 4':boreal,'Monsoon T1':monsoon}
 # Stripe, frame or second stripe, roof and number plate.
 COLORS={'Tusk 4':([.02,.022,.025],[.9,.36,.02],WHITE),'Dingo':(WHITE,[.035,.04,.05],WHITE),'Boulder LT':([.62,.63,.65],[.03,.03,.03],WHITE),
-        'Safar':([.85,.36,.03],[.05,.045,.04],[.74,.72,.64]),'Titan TT':([.85,.07,.03],[.04,.045,.055],[.86,.87,.86])}
+        'Safar':([.85,.36,.03],[.05,.045,.04],[.74,.72,.64]),'Titan TT':([.85,.07,.03],[.04,.045,.055],[.86,.87,.86]),
+        'Boreal 4':([.93,.30,.03],[.02,.05,.10],[.84,.87,.9]),'Monsoon T1':([.93,.62,.04],[.015,.018,.022],WHITE)}
 # Rim colour, rim to tyre ratio, spoke style, tyre width.
-RIMS={'Tusk 4':([.05,.055,.065],.56,0,.30),'Dingo':([.62,.64,.67],.54,1,.30),'Boulder LT':([.05,.055,.065],.56,2,.31),'Safar':([.72,.70,.63],.54,0,.28),'Titan TT':([.60,.62,.66],.52,1,.36)}
+RIMS={'Tusk 4':([.05,.055,.065],.56,0,.30),'Dingo':([.62,.64,.67],.54,1,.30),'Boulder LT':([.05,.055,.065],.56,2,.31),'Safar':([.72,.70,.63],.54,0,.28),'Titan TT':([.60,.62,.66],.52,1,.36),
+      'Boreal 4':([.07,.075,.085],.48,2,.48),'Monsoon T1':([.86,.60,.06],.55,1,.34)}
 
 def build(car,fleet):
     source=gzip.decompress(next(Path('cars').glob(('46' if fleet else '10')+'-*.bin')).read_bytes())

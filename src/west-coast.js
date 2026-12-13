@@ -11,7 +11,11 @@ const Nr = [
   // The boss drives the Titan TT. The sweep car differs, so it comes last.
   ['Badlands',      'Cole',  54, 12000, 21214, 82500, '#ff8a66', 51],
   ['Emerald Hills', 'Isla',  21, 21500, 28500, 125000, '#58d68d', 14],
-  ['Crown Ridge',   'Rhys',  17, 30000, 45000, 185000, '#7fb4ff', 3]
+  ['Crown Ridge',   'Rhys',  17, 30000, 45000, 185000, '#7fb4ff', 3],
+  ['Black Ice',     'Astrid', 23, 46000, 66000, 281000, '#8fe3ff', 22],
+  ['Whiteout',      'Viktor', 25, 70000, 98000, 419000, '#c3ccff', 4],
+  ['Paradise Island','Marisol',28, 105000, 146500, 629500, '#ffc24d', 26],
+  ['Last Horizon',  'Kane',  33, 158000, 220000, 944000, '#ff6f91', 5]
 ];
 const yh = {
   sprint:'Street sprint', rush:'Checkpoint rush', chase:'Pursuit',
@@ -36,7 +40,8 @@ function canyon(name,format,route,rec,options={}) {
   // A fully sealed course is a road race. Cars keep their road tires for it.
   return {name,format,canyon:true,course,road:course.sealed>.98,length:course.length,rec,...options};
 }
-const emerald=(name,format,route,rec,options={})=>canyon(name,format,route,rec,{region:frontierRegions[0],...options});
+const regional=index=>(name,format,route,rec,options={})=>canyon(name,format,route,rec,{region:frontierRegions[index],...options});
+const emerald=regional(0),polar=regional(1),island=regional(2);
 function loopRace(name,path,loan) {
   const start=path.split(' ')[0];
   return street(name,'loop',path+' '+path+' '+start,loan);
@@ -170,6 +175,70 @@ const Ds = [
     emerald('Silver Lake Lap','sprint','2:3-1 1:2-5 9:3-1 5:1-4',[49,'Quick wherever the road turns to dirt']),
     emerald('Coast to Castle','sprint','0:26>10',[17,'Five and a half kilometres, mostly flat out'],{night:true}),
     emerald('Rhys Takes the Crown','duel','0:20-11 4:7-11',[17,'Only the Kumo keeps up on the straights'])
+  ],[
+    polar('Harbor Frost','sprint','0:1-7',[22,'All-wheel grip on a cold coast road'],{loan:22}),
+    polar('Frozen Lake Ring','circuit','6:0-8',[55,'Studded tires bite where others slide'],{laps:3,loan:55,ice:true}),
+    polar('White Forest','sprint','7:0-4',[48,'Sure-footed on packed snow']),
+    polar('Black Ice Slide','drift','6:0-8',[47,'One long slide after another'],{laps:2,loan:47,ice:true,goal:2000}),
+    polar('Northport Nights','sprint','4:0-4',[22,'Bright lamps and all-wheel drive'],{night:true}),
+    polar('Medical Run','delivery','10:0-3',[53,'Heavy, calm and hard to upset'],{loan:53}),
+    polar('Resort Climb','trial','1:4-8',[20,'Supercharged pull up the mountain'],{loan:20}),
+    polar('Glass Lake','terrain',[[-1150,110],[-1265,110],[-1380,110],[-1490,110],[-1590,155],[-1640,255],[-1670,350],[-1700,465],[-1645,565],[-1545,610],[-1460,685],[-1360,740],[-1245,740],[-1130,740],[-1020,730],[-920,680],[-825,620],[-730,568],[-680,495],[-690,385],[-700,300]],[55,'Nothing else turns this well on bare ice'],{ice:true}),
+    polar('Snowplow Chase','chase','5:0-5',[23,'Long legs for a long coast road'],{loan:23}),
+    polar('Aurora Run','sprint','0:22-27',[23,'Smooth and fast under the northern lights'],{night:true}),
+    polar('Fjord Slide','drift','3:0-5',[20,'Rear-wheel drive and too much power'],{loan:20,goal:1500}),
+    polar('Snowdrift Leap','stunt',[[740,-1510],[630,-1500],[520,-1490],[430,-1510],[365,-1495],[350,-1483],[325,-1475],[315,-1467],[205,-1425],[155,-1475],[186,-1500],[265,-1405],[275,-1310],[300,-1270],[302,-1190],[270,-1055],[185,-980],[160,-870],[185,-790],[205,-758],[255,-725],[232,-685],[122,-682],[70,-680]],[54,'Made to land big jumps'],{loan:54,goal:120}),
+    polar('Frosthaven Streets','circuit',{blocks:[[460,1400],[280,1400],[280,1500],[160,1500],[160,1800],[760,1800],[760,1600],[880,1600],[880,1500],[640,1500],[640,1400]]},[22,'Grips early out of tight corners'],{laps:2}),
+    polar('Long White','sprint','8:0-5',[55,'Quick from the summit to the lake']),
+    polar('Astrid on the Summit','duel','0:7-14',[23,'Her own car, with the roof up'])
+  ],[
+    polar('Summit Drop','trial','0:15-21',[4,'Huge brakes for a huge drop'],{loan:4}),
+    polar('Resort to Harbor','sprint','1:8-0',[24,'Stable when the road falls away'],{loan:24}),
+    polar('Glacier Descent','trial','0:14-7',[4,'Brakes late and turns flat']),
+    polar('Avalanche','sprint','11:3-0',[56,'Rolls straight over deep snow'],{loan:56}),
+    polar('Runaway','chase','0:20-26',[34,'Built for long night runs'],{loan:34}),
+    polar('Cableway Circuit','circuit','9:0-4 4:0-2 1:4-6',[55,'Quick on snow and asphalt'],{laps:2}),
+    polar('Night Patrol','chase','2:0-4',[25,'All-wheel drive out of every bend'],{loan:25,night:true}),
+    polar('Icefall Slide','drift','0:18-12',[34,'Steps out early and holds the angle'],{loan:34,goal:2000}),
+    polar('Ice Wall','terrain',[[-1760,-740],[-1655,-820],[-1541,-810],[-1405,-925],[-1325,-912],[-1310,-843],[-1387,-747],[-1385,-660],[-1430,-530],[-1420,-420],[-1455,-335],[-1420,-215],[-1385,-126],[-1445,-20],[-1500,80],[-1445,180],[-1330,180],[-1225,145],[-1150,110]],[56,'Climbs and descends anything']),
+    polar('Frosthaven Grand Prix','circuit',{blocks:[[520,1400],[160,1400],[160,1600],[280,1600],[280,1800],[880,1800],[880,1400]]},[25,'Grip for tight corners, power for the rest'],{laps:3}),
+    polar('Cold Cargo','delivery','3:5-0',[24,'Planted and predictable downhill'],{loan:24}),
+    polar('Blizzard Pass','trial','0:9-18',[25,'The surest car over the pass']),
+    polar('Polar Leap','stunt',[[-430,-1550],[-510,-1470],[-625,-1400],[-718,-1373],[-747,-1329],[-635,-1230],[-620,-1138],[-655,-1005],[-695,-900],[-665,-790],[-605,-688],[-592,-635],[-575,-608],[-518,-537],[-540,-440],[-557,-395],[-550,-362],[-517,-335],[-420,-305],[-300,-250]],[56,'Lands softly on huge tires'],{loan:56,goal:280}),
+    polar('Last Light','sprint','0:14>3',[25,'Ten kilometres at full speed'],{night:true}),
+    polar('Viktor Downhill','duel','0:15-27',[25,'Match his grip and brake later'])
+  ],[
+    island('Ocean Drive','sprint','0:4-9',[26,'Light and sharp along the cliffs'],{loan:26}),
+    island('Ocean City Streets','circuit',{blocks:[[710,1140],[530,1140],[530,1240],[410,1240],[410,1540],[1010,1540],[1010,1340],[1130,1340],[1130,1240],[890,1240],[890,1140]]},[27,'Leaps out of slow corners'],{laps:2,loan:27}),
+    island('Marina Sprint','sprint','5:7-0',[27,'Low, light and open to the sea air']),
+    island('Coral Crossing','trial','5:0-4',[28,'Flat out across the water'],{loan:28}),
+    island('Sunset Slide','drift','0:20-24',[34,'Long slides past the beach clubs'],{loan:34,goal:1500}),
+    island('Villa Run','chase','1:0-7',[26,'Quick through fast jungle bends'],{loan:26}),
+    island('Rooftop Riot','stunt',{blocks:[[535,1440],[1130,1440],[1130,1140],[410,1140],[410,1440]]},[28,'All-wheel drive up the ramps'],{laps:3,loan:28,goal:360,spacing:400,roof:true}),
+    island('Promenade Night','sprint','0:24>6',[28,'Finds grip on warm night asphalt'],{night:true}),
+    island('Yacht Keys','delivery','3:0-4',[26,'Easy to place, easy to stop'],{loan:26}),
+    island('Jungle Cut','sprint','8:0-5',[55,'Fast between the trees']),
+    island('Beach Dash','terrain',[[-530,1790],[-460,1705],[-390,1615],[-320,1525],[-300,1455],[-310,1345],[-315,1235],[-315,1120],[-240,1035],[-135,1005],[-65,915],[-43,850],[-20,755],[40,685],[125,625],[209,578],[300,605],[340,550]],[54,'Floats over sand and roots'],{loan:54}),
+    island('Lagoon Circuit','circuit','12:0-4 7:3-1',[55,'At home on dirt and asphalt'],{laps:2}),
+    island('Airport Speedway','circuit','4:0-7',[28,'Top speed for the runway'],{laps:2}),
+    island('Palm Slide','drift','7:5-0',[27,'Short and eager to rotate'],{loan:27,goal:1800}),
+    island('Marisol on the Coast','duel','0:1-11',[28,'Only the Dardo keeps her in sight'])
+  ],[
+    island('Runway One','sprint','0:18-20 4:0-3',[32,'Over 400 km/h on the runway'],{loan:32}),
+    island('Volcano Climb','trial','0:16-11',[5,'Electric-quick out of every hairpin'],{loan:5}),
+    island('Lava Slide','drift','0:15-9',[30,'A V12 with no interest in going straight'],{loan:30,goal:2000}),
+    island('Island Enduro','sprint','0:20-18 15:0-4 9:2-5 16:0-2 11:3-5 3:1-0',[57,'Asphalt, dirt, rock. All the same to it'],{loan:57}),
+    island('Temple Run','sprint','15:0-4 8:1-5',[57,'The fastest car without a road']),
+    island('Caldera Leap','stunt',[[-150,-1760],[-135,-1870],[-105,-1980],[-5,-2093],[75,-2135],[175,-2072],[237,-2090],[285,-2142],[362,-2130],[440,-2085],[480,-2055],[510,-2025],[602,-1970],[700,-1910],[715,-1860],[720,-1810],[725,-1710],[790,-1620],[818,-1540]],[57,'Long travel for long jumps'],{loan:57,goal:360}),
+    island('Final Delivery','delivery','6:0-5',[31,'Silent, smooth and very quick'],{loan:31}),
+    island('Ocean City Grand Prix','circuit',{blocks:[[770,1140],[410,1140],[410,1540],[1130,1540],[1130,1140]]},[29,'Race-bred brakes and grip'],{laps:4,loan:29}),
+    island('Black Sand','terrain',[[-980,-1290],[-943,-1253],[-905,-1100],[-873,-995],[-825,-880],[-735,-820],[-680,-785],[-657,-725],[-645,-650],[-600,-590],[-505,-570],[-350,-540],[-281,-540],[-225,-515],[-85,-470],[10,-410],[115,-380],[225,-410],[292,-405],[395,-375],[449,-370],[505,-385],[578,-334],[595,-202],[625,-135],[660,-30],[692,75],[720,180],[730,230]],[57,'Eats rock and volcanic sand']),
+    island('Millionaire Night','sprint','1:7-0',[31,'Instant power on a dark road'],{night:true}),
+    island('Crown Chase','chase','0:13-20',[35,'A prototype built to hunt'],{loan:35}),
+    island('Jungle Circuit','circuit','9:0-5 18:2-4',[57,'Hard on the gas out of mud'],{laps:2}),
+    island('Terminal Velocity','trial','0:22-17',[33,'The fastest car ever sold here'],{loan:33}),
+    island('All Islands','sprint','0:4>3',[35,'Fifteen kilometres of everything']),
+    island('The Last Lap','duel','0:0>1',[33,'Bring the fastest car you own'])
   ]
 ];
 // Credits for near misses and slides in Frontier missions rise every chapter.
@@ -245,7 +314,7 @@ function configureMission(event,level) {
     difficulty:chapter*.2+(finale?.085:0)+[-.55,0,.32,.55][level],
     timeScale:[1.25,1,.94,.89][level],
     goalPoints:Math.round((event.goal||0)*scale),
-    headStart:event.format==='chase'?Math.round((40+chapter*8)*scale):0
+    headStart:event.format==='chase'?Math.round((40+Math.min(chapter,6)*8)*scale):0
   });
 }
 Ds.forEach((events,chapter)=>{
@@ -398,9 +467,9 @@ function el(event,car){
     case 'drift':return 'Bank '+event.goalPoints+' drift points before time runs out. Hold DRIFT into a bend, then straighten to score.';
     case 'trial':return event.road?'Beat the clock through every gate. Watch for traffic.':event.course.free?'Climb from gate to gate before time runs out. Pick your own line.':'Beat the clock through every gate. Cutting across open ground is allowed.';
     case 'terrain':return 'No road here. Beat '+event.rivals+' rivals'+(event.laps>1?' over '+event.laps+' laps':'')+' and find your own line from gate to gate.';
-    case 'stunt':return 'Fly '+event.goalPoints+' m in total over the '+(event.region?'crests':'dunes')+' and reach the finish in time.';
+    case 'stunt':return 'Fly '+event.goalPoints+' m in total '+(event.roof?'off the garage roof':'over the '+(event.region?'crests':'dunes'))+' and reach the finish in time.';
     case 'delivery':return 'Bring the load in on time. Any impact or reset ends the run.';
-    case 'circuit':return 'Win '+event.laps+(event.road?' laps on asphalt against ':event.region?' laps of mixed roads against ':' laps of gravel and dirt against ')+' '+event.rivals+' rivals.';
+    case 'circuit':return 'Win '+event.laps+(event.ice?' laps of the frozen lake against ':event.road?' laps on asphalt against ':event.region&&event.course.sealed>.02?' laps of mixed roads against ':event.region?' laps of jungle trail against ':' laps of gravel and dirt against ')+' '+event.rivals+' rivals.';
     case 'sprint':return 'Finish first against '+event.rivals+' rivals. Pass every gate, shortcuts are fair game.';
   }
   switch(event.format){

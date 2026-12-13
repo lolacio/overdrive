@@ -5,9 +5,9 @@ const game=engine();
 const {os,Ds,je,bh,Wm,Fr,qo,Gm,Qf,migrateCareer,configureMission,chooseDifficulty,isTimed}=game;
 const sw=fs.readFileSync('sw.js','utf8');
 assert(sw.includes(filename)&&sw.includes('version="'+filename.slice(5,-3)+'"'));
-assert.deepEqual(Ds.map(ch=>ch.length),[15,15,15,15,15,15,15,15]);
-assert.equal(new Set(os.map(e=>e.name)).size,120);
-assert.deepEqual(Ds.map(ch=>ch.reduce((sum,e)=>sum+e.reward,0)),[26000,48500,86500,140000,210000,315000,475000,710000]);
+assert.deepEqual(Ds.map(ch=>ch.length),Array(12).fill(15));
+assert.equal(new Set(os.map(e=>e.name)).size,180);
+assert.deepEqual(Ds.map(ch=>ch.reduce((sum,e)=>sum+e.reward,0)),[26000,48500,86500,140000,210000,315000,475000,710000,1065000,1595000,2390000,3590000]);
 const saved={money:1200,levels:{0:[1,0,0,0]},id:0,career:{0:{win:true},5:{win:true},11:{win:true},35:{win:true}}};
 migrateCareer(saved);
 assert(saved.career[0].win&&saved.career[14].win&&!saved.career[35]);
@@ -18,7 +18,7 @@ migrateCareer(saved);
 assert.equal(JSON.stringify(saved),migrated);
 const profile={id:0,levels:{0:[]},victories:{street:[],circuit:[]}};
 game.setSave(profile);
-const bands={D:[2000,15000],C:[18000,55000],B:[60000,300000],A:[180000,700000],S:[550000,1500000],X:[1800000,8000000],elite:[9000000,15000000]};
+const bands={D:[2000,15000],C:[18000,55000],B:[60000,300000],A:[180000,980000],S:[550000,2400000],X:[2400000,8000000],elite:[9000000,15000000]};
 je.forEach((car,id)=>{
   assert.equal(game.purchaseCost(id),car.price);
   assert(game.js(car)<=2);
@@ -26,11 +26,13 @@ je.forEach((car,id)=>{
   const [min,max]=bands[car.elite?'elite':car.grade];
   assert(car.price>=min&&car.price<=max,car.name);
 });
-profile.victories.street=[0,1,2,3];
-assert.equal(game.purchaseCost(34),0);
+// Only a full career earns the Helix P1. Ghost 73 is always bought.
+profile.career=Object.fromEntries(os.slice(1).map(e=>[e.id,{win:true}]));
 assert.equal(game.purchaseCost(35),12000000);
-profile.victories={street:Array(9),circuit:Array(4)};
+profile.career[os[0].id]={win:true};
 assert.equal(game.purchaseCost(35),0);
+assert.equal(game.purchaseCost(34),je[34].price);
+profile.career={};
 const scores={},levels={0:[]},clean={clock:60,count:0,reset:0};
 for(const [index,ch] of Ds.entries()){
   for(let i=0;i<11;i++){
@@ -90,8 +92,8 @@ for(const event of game.desertRaces){
   for(const gate of event.course.gates.slice(1)){race.warp(gate);race.step(.001,{turn:0,gas:0,brake:0,hand:false,nitro:false})}
   assert(race.result().won,event.name);
 }
-assert.deepEqual(os.filter(e=>e.canyon&&e.format==='terrain').map(e=>e.rivals),[3,3,3,3,3,3,3,3]);
-assert.deepEqual(os.filter(e=>e.canyon&&e.format==='drift').map(e=>e.goal),[600,1000,1200,1400,1200,1600]);
+assert.deepEqual(os.filter(e=>e.canyon&&e.format==='terrain').map(e=>e.rivals),Array(12).fill(3));
+assert.deepEqual(os.filter(e=>e.canyon&&e.format==='drift').map(e=>e.goal),[600,1000,1200,1400,1200,1600,2000,1500,2000,1500,1800,2000]);
 const streets=os.filter(e=>!e.canyon),frontier=os.filter(e=>e.canyon);
 for(let level=0;level<4;level++){
   os.forEach(e=>configureMission(e,level));
@@ -173,4 +175,4 @@ assert.equal(finish(os[4]).reason,'Drift target missed');
 assert(finish(os[4],45).won);
 assert.equal(finish(os[6],0,1).reason,'Delivery damaged');
 assert(finish(os[6]).won);
-console.log('Passed 120 events × 4 difficulty levels, unlocks, awards, purchases, migration and offline manifest');
+console.log('Passed 180 events × 4 difficulty levels, unlocks, awards, purchases, migration and offline manifest');

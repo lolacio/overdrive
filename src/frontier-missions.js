@@ -32,8 +32,27 @@ function coursePace(course,car,world,skill=1,kit=true){
       crest=Math.max(crest,((y-world.sample(a.x,a.z))/back-(world.sample(b.x,b.z)-y)/on)*2/(back+on));
     }
     if(crest<.0006)continue;
-    for(let j=i;j<n&&path[j].s<path[i].s+90;j++)turn=Math.max(turn,Math.abs(path[j].bend));
+    // A fast car flies further, so it needs a longer straight to land on.
+    for(let j=i;j<n&&path[j].s<path[i].s+Math.max(90,limit[i]*2.6);j++)turn=Math.max(turn,Math.abs(path[j].bend));
     limit[i]=Math.min(limit[i],Math.max(14,Math.sqrt(9.81*(turn>.0012?.5:1.7)/crest))*skill);
+  }
+  // Short bumps at junctions are steeper than the samples show. Follow the
+  // flight from each one and slow down until the car stays near the road.
+  if(world.region&&!course.free)for(let i=1;i<n-1;i++){
+    const p=path[i],a=Math.sin(p.h)*1.4,b=-Math.cos(p.h)*1.4;
+    const y=world.sample(p.x,p.z),grade=Math.max(...[-2.5,0,2.5].map(side=>{
+      const x=p.x-b*side/1.4,z=p.z+a*side/1.4;return (world.sample(x+a,z+b)-world.sample(x-a,z-b))/2.8;
+    }));
+    for(let pass=0;pass<9&&limit[i]>20;pass++){
+      const v=limit[i];let j=i,high=0;
+      for(const t of [.35,.7,1.05]){
+        while(j<n-1&&path[j].s<p.s+v*t)j++;
+        if(path[j].s<p.s+v*t)break;
+        high=Math.max(high,y+v*grade*t-4.905*t*t-world.sample(path[j].x,path[j].z));
+      }
+      if(high<1.1)break;
+      limit[i]=v*.93;
+    }
   }
   for(let i=n-2;i>=0;i--)
     limit[i]=Math.min(limit[i],Math.sqrt(limit[i+1]**2+2*8*car.brakes*feel[i].grip*(path[i+1].s-path[i].s)));
@@ -51,7 +70,11 @@ function coursePace(course,car,world,skill=1,kit=true){
 // Who turns up: sports cars on asphalt, rally cars on gravel, 4x4s on open ground.
 const roadField=[12,2,18,41,40],rallyField=[45,48,46,47,49],truckField=[51,53,50,52,48];
 const gtField=[14,15,16,21,12],muscleField=[3,16,19,21,15],forestField=[48,53,49,46,51];
-const courseField=event=>event.road?[roadField,roadField,gtField,muscleField][event.chapter-4]||roadField:
+// Chapters 9 to 12 bring supercars, then hypercars, and the newest off-road cars.
+const roadFields=[roadField,roadField,gtField,muscleField,[22,20,17,14,3],[4,24,34,23,20],[26,27,4,24,25],[5,29,30,31,28]];
+const snowField=[55,48,49,46,47],iceField=[55,51,54,53,48],jungleField=[57,55,48,49,46],islandField=[57,55,54,51,56];
+const courseField=event=>event.road?roadFields[event.chapter-4]||roadField:
+  event.chapter>7?event.course.free?event.chapter>9?islandField:iceField:event.chapter>9?jungleField:snowField:
   event.course.free&&event.chapter>4?event.region?forestField:truckField:rallyField;
 const courseSlack={trial:1.32,delivery:1.5,drift:1.9,stunt:2};
 function canyonMission(event,car){
@@ -66,7 +89,7 @@ function canyonMission(event,car){
   const own=coursePace(course,car,world,1,!event.road);
   // Rivals mostly match the player's car, so a better car still helps. They
   // follow one line, so they give up some pace where the player can cut corners.
-  const skill=[.74,.83,.885,.93][event.level]+event.slot*.002+Math.max(0,event.chapter-5)*.006+(event.finale?.015:0)-(course.free?event.chapter>4?event.finale?.1:.07:.045:0);
+  const skill=Math.min(.985,[.74,.83,.885,.93][event.level]+event.slot*.002+Math.max(0,event.chapter-5)*.006+(event.finale?.015:0))-(course.free?event.chapter>4?event.finale?.1:.07:.045:0);
   const ids=courseField(event),rivals=Array.from({length:event.rivals},(_,i)=>{
     const id=event.finale||event.format==='chase'?event.driver:ids[(event.id+i*2)%5],model=Go(id);
     const mixed={...model};

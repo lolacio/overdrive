@@ -132,7 +132,8 @@ function surfaceFeel(car,type,kit,ice){
   const t=car.terrain;
   if(t){
     const {dirt,sand,climb}=t;
-    return {grip:ice&&type===2?.58:[.9,1+.02*dirt,.8+.03*sand,.9+.012*climb,.93+.018*dirt][type],
+    // Studded tires bite on ice.
+    return {grip:ice&&type===2?t.ice||.58:[.9,1+.02*dirt,.8+.03*sand,.9+.012*climb,.93+.018*dirt][type],
       drive:ice&&type===2?.86:[.9,.98+.014*dirt,.82+.024*sand,.96+.01*climb,.95+.013*dirt][type],
       resist:[.23,.4-.014*dirt,.82-.05*sand,.45,.55-.02*dirt][type],
       top:type===0?.92:type===2?.94:1,climb:1-.035*climb};

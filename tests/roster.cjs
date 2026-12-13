@@ -5,19 +5,20 @@ const {engine} = require('./engine.cjs');
 const current=engine(), legacy=engine('game-1c78724f6bc013.js');
 const {cy,Ps,je,os,Go,vh,selectStarter}=current;
 const manifest=JSON.parse(fs.readFileSync('sw.js','utf8').match(/models=(\[.*?\])/)[1]);
-assert.equal(manifest.length,76);
-assert.equal(je.length,55);
-assert.equal(cy.length,110);
-assert.equal(new Set(cy).size,110);
-assert.equal(new Set(Ps).size,38);
-assert.deepEqual(Ps.filter(current.offRoad).sort((a,b)=>a-b),[45,46,47,48,49,50,51,52,53,54]);
+assert.equal(manifest.length,116);
+assert.equal(je.length,58);
+assert.equal(cy.length,116);
+assert.equal(new Set(cy).size,116);
+assert.equal(new Set(Ps).size,58);
+assert.deepEqual(Ps.filter(current.offRoad).sort((a,b)=>a-b),[45,46,47,48,49,50,51,52,53,54,55,56,57]);
 assert.deepEqual([...Ps],[...Ps].sort((a,b)=>je[a].price-je[b].price));
 assert.equal(new Set([50,51,52,53,54].map(id=>Go(id).loose)).size,5);
-const returned=[2,3,12,14,15,16,17,18,19,21];
+// Studded tires hold ice better than any other car.
+assert(Go(55).terrain.ice>Go(56).terrain.ice&&Go(56).terrain.ice>.58);
 assert.equal(Ps.filter(id=>je[id].grade==='D').length,9);
 assert.equal(Ps.filter(id=>je[id].grade==='C').length,9);
 for(const [id,car] of je.entries()){
-  assert.equal(Ps.includes(id),['D','C'].includes(car.grade)||!!car.terrain||returned.includes(id));
+  assert(Ps.includes(id));
   if(id<36)assert.equal(car.name,legacy.je[id].name);
   for(const index of [id,id+je.length]){
     assert.equal(manifest.includes(cy[index]),Ps.includes(id));
@@ -28,7 +29,7 @@ for(const [id,car] of je.entries()){
     assert(model.materials.some(m=>m.name==='Stop'));
     assert(model.materials.some(m=>m.name==='Paint'));
     if(id>=36)assert.equal(model.nodes[0].name,car.name.replaceAll(' ','_'));
-    const face={2:'vanta',14:'kite',15:'sora'}[id];
+    const face={2:'vanta',14:'kite',15:'sora',23:'lenz',30:'veloce'}[id];
     if(face)assert(cy[index].startsWith('cars/'+face+(index===id?'-face-':'-grid-')));
     else if(id<36&&(index!==0))assert(cy[index].startsWith('cars/'+(id+(index===id?0:36))+'-'));
   }
@@ -45,5 +46,5 @@ for(const event of os){
 }
 const save={id:35,levels:{0:[],35:[2,3]},money:7289};
 selectStarter(save);
-assert.deepEqual(save,{id:0,parkedCar:35,levels:{0:[],35:[2,3]},money:7289});
-console.log('Verified 18 starters, 10 sports cars, 10 off-road cars, 17 archived cars, 110 models, price order, career grid, rewards and saved ownership');
+assert.deepEqual(save,{id:35,levels:{0:[],35:[2,3]},money:7289});
+console.log('Verified 45 road cars, 13 off-road cars, 116 models, price order, career grid, rewards and saved ownership');

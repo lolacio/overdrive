@@ -52,10 +52,20 @@ function roadSplines(region){
 function canyonCourse(spec,laps=1,spacing=230,region=null){
   const {splines,paved}=roadSplines(region);
   const free=Array.isArray(spec),roads=new Set(),sealed=[];
-  const town=spec.street||spec.blocks?.flatMap((p,i,all)=>{
+  let town=spec.street||spec.blocks?.flatMap((p,i,all)=>{
     const a=all.at(i-1),b=all[(i+1)%all.length];
     if((p[0]-a[0])*(b[1]-p[1])===(p[1]-a[1])*(b[0]-p[0]))return [p];
-    return [a,b].map(q=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);return [p[0]+(q[0]-p[0])*16/d,p[1]+(q[1]-p[1])*16/d]});
+    // A true arc. A straight cut would meet the lamp post on the corner.
+    const unit=q=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1]);return [(q[0]-p[0])/d,(q[1]-p[1])/d]},u=unit(a),v=unit(b);
+    return [0,30,60,90].map(angle=>{
+      const i=16-16*Math.sin(angle*tt/180),j=16-16*Math.cos(angle*tt/180);
+      return [p[0]+u[0]*i+v[0]*j,p[1]+u[1]*i+v[1]*j];
+    });
+  });
+  // Even steps along the straights keep the curve from swinging wide at a corner.
+  if(spec.blocks)town=town.flatMap((p,i,all)=>{
+    const q=all[(i+1)%all.length],n=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/22));
+    return Array.from({length:n},(_,k)=>[p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n]);
   });
   let path=[],stops;
   // An open-ground loop repeats its points and ends where it began.
