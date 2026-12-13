@@ -51,6 +51,7 @@ function bayShader(shader,drive,lettering){
       vec2 pitch=vec2(paneV.z/max(1.,floor(paneV.z/2.25)),4.4);
       vec2 coord=paneV.xy/pitch,cell=floor(coord),f=fract(coord);
       vec2 edge=min(f,1.-f)*pitch,aa=max(fwidth(paneV.xy),vec2(.003));
+      float subpixel=smoothstep(.72,2.1,max(aa.x/pitch.x,aa.y/pitch.y));
       float room=hash(cell+floor(seed*256.)*.07421875);
       vec2 frame=1.-smoothstep(vec2(.043,.075),vec2(.045,.08)+aa,edge);
       float grille=max(frame.x,frame.y)*(1.-smoothstep(.32,1.9,max(aa.x,aa.y)));
@@ -64,12 +65,17 @@ function bayShader(shader,drive,lettering){
       float shade=.78+.22*room;
       sky=clamp(sky+.29*cloud*smoothstep(-.1,.4,level),0.,1.);
       vec3 tint=mix(base*.21,base*1.25,sky);
+      float sunset=pow(max(0.,dot(ray,normalize(vec3(-64.,72.,-112.)))),10.);
+      tint+=vec3(.85,.49,.23)*sunset*(.44+cloud*.41);
+      tint+=vec3(.14,.125,.105)*(1.-smoothstep(.02,.27,abs(level)));
       float reflectedFloor=abs(fract(level*17.+.5)-.5);
       tint*=1.-.31*(1.-smoothstep(.03,.15,reflectedFloor))*(1.-smoothstep(.12,.46,level));
       float blind=smoothstep(.56,.58,room)*smoothstep(.5+room*.4,.53+room*.4,f.y);
       vec3 roomLight=mix(vec3(1.,.61,.24),vec3(.69,.87,1.),step(.75,room));
       skinGlow=(tint*.32+vec3(.09)*blind)*shade*(1.-dark);
       skinGlow+=dark*roomLight*step(.62,fract(room*23.))*(.22+.64*room)*(.6+.4*f.y);
+      skinGlow=mix(skinGlow,mix(tint*.29,vec3(.184,.149,.105),dark),subpixel);
+      room=mix(room,.5,subpixel);
       skinGlow*=1.-max(band,grille);
       diffuseColor.rgb=mix(base*(.72+.28*room),base*.29,band);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.074,.09,.099),grille);
@@ -459,6 +465,7 @@ function bayLibrary(scene,drive){
     street:[bayStreetKit,580,250,90]
   };
   function place(kind,id,x,y,z,yaw,slope=0){
+    drive.bayLight.building(kind,id,x,z,yaw);
     const key=kind+id;
     if(!groups.has(key))groups.set(key,{kind,id,items:[],meshes:[]});
     const matrix=new Ze().makeRotationY(yaw);matrix.elements[1]=slope;matrix.setPosition(x,y,z);
@@ -466,32 +473,45 @@ function bayLibrary(scene,drive){
   }
   let u=Infinity,v=Infinity,look=Infinity;
   function update(x,z){
-    const angle=drive.state.h;
+    const angle=bayViewAngle();
     if((x-u)**2+(z-v)**2<36&&Math.abs(look-angle)<.11)return;
     look=drive.live?angle:Infinity;
-    const visible=expeditionView(drive,212,118);
+    const visible=expeditionView(drive,245,160);
     u=x;v=z;
     for(const {kind,id,items,meshes} of groups.values()){
       const [make,limit,mid,near]=models[kind];
-      const reach=kind==='street'&&id>1&&id<5?145:limit;
-      const quality=drive.profile.building/1100;
+      const reach=kind==='street'&&id>1&&id<5?245:kind==='tower'?9100:limit;
+      // Preserve balcony lines on towers and detail on small streetside
+      // fittings. Compare against the facade, not just the lot centre.
+      const quality=.58+drive.profile.building/1600;
+      const offset=kind==='tower'||kind==='resort'?40:kind==='ship'||kind==='terminal'?64:12;
+      const full=near*quality+offset,medium=mid*quality+offset*2;
       for(const mesh of meshes)if(mesh)mesh.count=0;
       for(const p of items){
         const d=(p.x-x)**2+(p.z-z)**2;
         if(d>reach*reach||!visible(p.x,p.z,d)){p.level=-1;continue}
-        const level=d<(near*quality+(p.level===2?18:0))**2?2:d<(mid*quality+(p.level>=1?30:0))**2?1:0;
+        const level=d<(full+(p.level===2?30:0))**2?2:d<(medium+(p.level>=1?51:0))**2?1:0;
         p.level=level;
         if(!meshes[level]){
           const mesh=new on(bayTemplate(make,id,level),mat,items.length);
           mesh.count=0;mesh.castShadow=mesh.receiveShadow=level>0;
-          meshes[level]=mesh;scene.add(mesh);
+          mesh.slots=[];meshes[level]=mesh;scene.add(mesh);
         }
         const mesh=meshes[level];
-        mesh.setMatrixAt(mesh.count++,p.matrix);
+        const slot=mesh.count++;
+        if(mesh.slots[slot]!==p){
+          mesh.setMatrixAt(slot,p.matrix);
+          mesh.slots[slot]=p;
+          mesh.dirty=true;
+        }
       }
       for(const mesh of meshes)if(mesh){
         mesh.visible=mesh.count!==0;
-        if(mesh.visible){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere()}
+        if(mesh.visible&&(mesh.dirty||mesh.previousCount!==mesh.count)){
+          if(mesh.dirty)bayUpload(mesh.instanceMatrix,mesh.count);
+          mesh.computeBoundingSphere();
+          mesh.previousCount=mesh.count;mesh.dirty=false;
+        }
       }
     }
   }
@@ -575,14 +595,17 @@ function solaraStreets(scene,drive,plant){
       if(!pearl&&length>72){
         const {at,y,yaw}=station(side>0?2.2:length-2.2,side);
         const [x,z]=at(1.21);
-        lib.place('street',5,x,y,z,yaw);
-        drive.block(x,z,.21);
+        if(!w.locate(x,z,null,.6)){
+          lib.place('street',5,x,y,z,yaw);
+          drive.block(x,z,.21);
+        }
       }
       for(let k=0;k<count;k++){
         const n=k+seed,d=(k+(side>0?.57:.43))*gap+(rand()-.5)*1.67;
         if(d<8.5||d>length-8.5)continue;
         function prop(dist,r,kind,id,a,b){
           const {at,y,yaw}=station(dist,side),[x,z]=at(r);
+          if(w.locate(x,z,null,Math.max(a,b)*.5+.24,start.road))return;
           lib.place(kind,id,x,y,z,yaw);
           footprint(x,z,yaw,a,b);
           contact.add(x,z,yaw,a/2,b/2,.54,.54,y);
@@ -609,5 +632,69 @@ function solaraStreets(scene,drive,plant){
     }
   }
   city.courtyards();
+  bayInfill(drive,lib,plant,reserve,contact);
   return (x,z)=>{lib.update(x,z);contact.update(x,z);city.update(x,z)};
+}
+
+// Complete the open approaches between the original district boundaries.
+// Roadside groups turn toward the lane. Leave the river, stunt landings,
+// airfield, golf greens and port working areas open.
+function bayInfill(drive,lib,plant,reserve,contact){
+  const {world:w}=drive,rand=oi(314918),{abs,cos,sin,floor}=Math;
+  function protectedLand(x,z){
+    return x< -3900&&z>1100&&z<2330||x>3040&&z<2090||
+      z< -2230||z>3060||x< -5520||
+      w.garages.some(g=>x>g.x-85&&x<g.exit+95&&abs(z-g.z)<90);
+  }
+  const corridors=new Set(['Marina Way','Breakwater','Canal Walk','Gallery Walk',
+    'River Avenue','Beach Access','Banyan Lane','S2 · Meridian','S1 · Orbital','Villa Verde']);
+  for(const road of w.roads){
+    if(!corridors.has(road.name))continue;
+    for(const side of [-1,1]){
+      let next=50+rand()*80;
+      for(const p of road.path){
+        if(p.s<next||p.bridge||p.tube||p.high||p.junction<.95)continue;
+        next=p.s+62+rand()*38;
+        const r=(road.width+(p.street?38:48)+rand()*12)*side;
+        const x=p.x+r*cos(p.h),z=p.z+r*sin(p.h),yaw=-p.h-side*tt/2;
+        if(protectedLand(x,z)||w.shore(x,z)<64||!drive.vacant(x,z,34))continue;
+        const city=x> -3100&&x<1790,waterfront=x>1650||z>2100;
+        const kind=city&&abs(x)<1490&&z<900&&rand()<.28?'tower':
+          waterfront&&rand()<.41?'club':city&&rand()<.58?'shop':'villa';
+        const [a,b,count]={tower:[46,36,6],shop:[29,20,8],club:[36,29,5],villa:[36,23,4]}[kind];
+        const c=cos(yaw),s=sin(yaw),h=w.ground(x,z);
+        if(h<3||abs(p.y-h)>2)continue;
+        let clear=true,top=h;
+        for(let i=-3;i<=3;i++)for(let j=-2;j<=2;j++){
+          const u=x+8*i*c+11*j*s,v=z-8*i*s+11*j*c,y=w.ground(u,v);
+          if(abs(y-h)>.68||w.locate(u,v,null,9))clear=false;
+          top=Math.max(y,top);
+        }
+        const span=58*(abs(c)+abs(s));
+        if(!clear||!reserve(x,z,span,span,true))continue;
+        lib.place(kind,floor(rand()*count),x,top-.16,z,yaw);
+        drive.blockBox(x,z,yaw,a,b);
+        contact.add(x,z,yaw,a/2,b/2,2,.39);
+        for(const sign of [-1,1]){
+          const u=x+sign*25*c,v=z-sign*25*s;
+          plant(u,v,.86+.45*rand(),waterfront?1:2);
+          plant(u+s*17,v+c*17,.81+.22*rand(),0);
+        }
+      }
+    }
+  }
+  // Broken stands of tall shade trees with a lower palm layer rather
+  // than a uniform grid. Each trunk has its own road and collision check.
+  for(let i=0;i<1850;i++){
+    const x=rand()*8850-5690,z=rand()*5300-2230;
+    if(protectedLand(x,z)||w.paving(x,z)||w.shore(x,z)<24||!drive.vacant(x,z,26))continue;
+    const type=z>2040?floor(rand()*2):[2,3,5][i%3],n=4+floor(rand()*8);
+    for(let j=0;j<n;j++){
+      const r=13*Math.sqrt(j),a=j*2.4+x;
+      const u=x+r*cos(a),v=z+r*sin(a)*.78;
+      if(protectedLand(u,v)||w.paving(u,v)||w.ground(u,v)<2.3||w.locate(u,v,null,14)||
+         !drive.vacant(u,v,8)||!reserve(u,v,11,11,true))continue;
+      plant(u,v,.68+rand()*.72,j%4===1?i%2:type);
+    }
+  }
 }

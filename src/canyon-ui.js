@@ -15,7 +15,7 @@ function openWorlds(){
     ['Emerald Hills','Kingsbridge','Lake roads · Forest rally','Trail'],
     ['Black Ice','Frosthaven','Glaciers · Ice circuit','Winter'],
     ['Paradise Island','Ocean City','Beaches · Volcano · Runway','Trail'],
-    ['Solara Bay','Phase 7','12 districts · 144 km²','Road']
+    ['Solara Bay','Phase 8','12 districts · 144 km²','Road']
   ];
   ci('Open Worlds','<div class="worldShelf">'+places.map(([name,place,desc,tires],i)=>{
     const book=i===1?he:he.frontier?.[name];
@@ -184,7 +184,7 @@ function canyonMenu(){
     <section><div class="caption">${w.solara?'Solara Bay':'The Frontier'} &nbsp; / &nbsp; ${drive?'Waypoints':'Start location'}</div>
     <div class="outposts">${places}</div><div class="heading">${stop.name}</div>
     <div class="sub">${stop.desc} · ${Math.round(stop.y)} m</div>${kit}${lighting}${actions}${region?'':ke('desert','Races · 8 events →','secondary')}${activity}
-    ${w.solara?'<div class="sub">Phase 7 · Wetlands, Country Estates and Rockridge</div>':`<div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div>`}</section></div>`,drive?'map':'canyon');
+    ${w.solara?'<div class="sub">Phase 8 · City lighting and scenery</div>':`<div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div>`}</section></div>`,drive?'map':'canyon');
   const canvas=wt('canyonChart');
   canyonChart(canvas,w,drive?.state,canyonStart,true);
   canvas.onclick=e=>{

@@ -9,6 +9,12 @@ for(const {id,path,length} of w.roads){
   meters+=length;
   for(const p of path){
     assert(Number.isFinite(p.y)&&p.y>0);
+    // Test edges as well as the centre. A road can look clear from
+    // the middle while grass breaks through the outside lane on a turn.
+    if(!p.high&&!p.tube)for(const u of [-.98,-.48,0,.48,.98]){
+      const r=w.roads[id].width*u;
+      assert(w.ground(p.x+r*Math.cos(p.h),p.z+r*Math.sin(p.h))<p.y,w.roads[id].name);
+    }
     const branch=w.locate(p.x,p.z,p.y,0,id);
     if(id>=w.wild.first&&branch)assert(Math.abs(p.y-branch.y)<.5,w.roads[id].name);
     if(branch&&Math.abs(p.y-branch.y)<.5){

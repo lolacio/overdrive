@@ -408,7 +408,7 @@ function wildDistricts(drive,lib,plant,contact){
       const x=p.x+r*cos(p.h),z=p.z+r*sin(p.h),y=w.ground(x,z);
       if(!clear(x,z,5)||reserved(x,z)||y<1.5||w.lakeLevel(x,z)>y-1||nearTower(x,z))continue;
       if(y>70&&rand()<.39){
-        put('rockery',floor(rand()*3),x,y-.28,z,rand()*zn);drive.block(x,z,2.13);
+        put('rockery',floor(rand()*3),x,y-.28,z,rand()*zn);drive.block(x,z,2.13,y-.65);
       }else if(x< -1800||x>330||kind==='trail')plant(x,z,.78+rand()*.7,x>330?floor(rand()*3):rand()<.5?2:5,y);
       else{
         put('cypress',j%2,x,y,z,0);drive.block(x,z,.37);

@@ -57,33 +57,39 @@ function solaraMaterials(drive){
       }
       diffuseColor.rgb=mix(meadow,shell,beach);
     `);
+    baySurfaceLight(s,drive,false);
   };
   road.onBeforeCompile=s=>{
     s.uniforms.twilight=drive.light;s.uniforms.driver=drive.driver;
+    s.uniforms.roadRough={value:maps.rough};
     s.uniforms.pavement={value:maps.tar};s.uniforms.unpaved={value:maps.trail};s.uniforms.grainMap={value:maps.normal};
     s.vertexShader='attribute vec4 lane;varying vec4 line;varying vec3 land;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n line=lane;land=position;');
-    s.fragmentShader='uniform float twilight;uniform vec4 driver;uniform sampler2D pavement,unpaved,grainMap;varying vec4 line;varying vec3 land;\n'+s.fragmentShader
+    s.fragmentShader='uniform float twilight;uniform vec4 driver;uniform sampler2D pavement,unpaved,grainMap,roadRough;varying vec4 line;varying vec3 land;\n'+s.fragmentShader
       .replace('#include <color_fragment>',`
         vec2 uvRoad=land.xz*.173;
         bool junction=line.z>32.;
         float across=abs(line.x),width=abs(line.z)-(junction?40.:0.),edge=width-across;
         float aa=clamp(fwidth(line.x)*.54,.015,.45);
+        float alongAA=clamp(fwidth(line.y)*.5,.01,2.4);
         float tyre=abs(mod(across-.38,4.6)-2.3);
         vec3 tar=texture2D(pavement,uvRoad).rgb;
         vec3 gravel=texture2D(unpaved,uvRoad).rgb;
         vec3 paint=vec3(.033,.038,.047)+tar*.49;
-        paint*=.855+.145*smoothstep(.1,.43,abs(tyre-.87));
+        // Both ribbons at a crossing must shade the same piece of asphalt
+        // identically, even when their depth values round to the same pixel.
+        float trackFade=junction?smoothstep(.1,4.,line.w):clamp(line.w,0.,1.);
+        paint*=1.-.145*trackFade*(1.-smoothstep(.1,.43,abs(tyre-.87)));
         float yellow=1.-smoothstep(.084-aa,.084+aa,abs(across-.168));
         float white=1.-smoothstep(.108-aa,.108+aa,abs(edge-.68));
-        float dash=step(9.5,width)*step(7.,mod(line.y,12.))*(1.-smoothstep(.087-aa,.087+aa,abs(across-5.4)));
+        float dash=step(9.5,width)*(1.-smoothstep(2.5-alongAA,2.5+alongAA,abs(mod(line.y,12.)-9.5)))*(1.-smoothstep(.087-aa,.087+aa,abs(across-5.4)));
         float mask=(junction?smoothstep(5.,6.,line.w):line.w)*(1.-smoothstep(90.,320.,length(vViewPosition)));
         paint=mix(paint,vec3(.975,.554,.043),yellow*mask);
         paint=mix(paint,vec3(.91,.904,.84),max(white,dash)*mask);
         paint=mix(paint,vec3(.35,.335,.318),mask*(1.-smoothstep(.12,.17,edge)));
         if(junction){
-          float zebra=step(.38,fract((line.x+.33)*.85))*step(1.1,line.w)*step(line.w,4.45);
-          float stopLine=step(abs(line.w-5.7),.19)*step(0.,line.x);
+          float zebra=(1.-smoothstep(.31-aa*.8,.31+aa*.8,abs(fract((line.x+.33)*.85)-.69)))*step(1.1,line.w)*step(line.w,4.45);
+          float stopLine=(1.-smoothstep(.19-alongAA,.19+alongAA,abs(line.w-5.7)))*step(0.,line.x);
           float fade=(1.-smoothstep(45.,155.,length(vViewPosition)))*step(.79,edge);
           paint=mix(paint,vec3(.885,.87,.784),max(zebra,stopLine)*fade);
         }
@@ -114,6 +120,7 @@ function solaraMaterials(drive){
           if(r<.38||r>7.61)paint=vec3(.68,.64,.55);
           if(abs(r-2.02)<.21||abs(r-6.47)<.10)paint=vec3(.11,.137,.145);
           paint*=mix(1.,.62+.38*min(seam.x,seam.y),1.-smoothstep(30.,120.,length(vViewPosition)));
+          if(line.w<.114)paint=vec3(.39,.362,.32)*(.83+tar*1.24);
           paint*=.7+.3*smoothstep(0.,.06,line.w);
         }
         diffuseColor.rgb=paint;
@@ -123,22 +130,32 @@ function solaraMaterials(drive){
           vec2 delta=land.xz-driver.xy;
           float front=dot(delta,driver.zw),lateral=abs(dot(delta,vec2(driver.w,-driver.z)));
           float beam=smoothstep(0.,4.,front)*(1.-smoothstep(8.,43.,front))*(1.-smoothstep(1.,3.6+max(front,0.)*.29,lateral));
+          float tail=1.-smoothstep(.34,2.65,length(vec2(lateral-.76,(front+2.55)*.91)));
+          totalEmissiveRadiance+=twilight*vec3(.078,.002,.001)*tail*tail;
           float phase=fract(line.y*.023);
-          float halo=exp(-32.*(phase-.5)*(phase-.5))*smoothstep(0.,7.,abs(line.x));
+          float halo=trackFade*exp(-32.*(phase-.5)*(phase-.5))*smoothstep(0.,7.,abs(line.x));
           vec3 tint=land.z>880.&&land.z<2160.&&abs(land.x)<1350.?mix(vec3(.04,.35,.68),vec3(.84,.032,.34),step(0.,line.x)):vec3(.68,.46,.26);
-          totalEmissiveRadiance+=twilight*paint*(vec3(.92,.93,1.)*beam*1.34+tint*halo*.91);
+          totalEmissiveRadiance+=twilight*paint*(vec3(.92,.93,1.)*beam*1.34+tint*halo*(land.z>880.&&land.z<2160.&&abs(land.x)<1350.?.84:.18));
+        }
+      `).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        if(line.z>0.){
+          float tracks=trackFade*(1.-smoothstep(.08,.56,abs(tyre-.87)));
+          roughnessFactor=.52+.3*texture2D(roadRough,uvRoad).r-.105*tracks-.13*twilight;
         }
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         vec2 bump=texture2D(grainMap,uvRoad).rg*2.-1.;
         normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,bump.y)*.56*(1.-smoothstep(38.,92.,length(vViewPosition))));
       `);
+    baySurfaceLight(s,drive,true);
   };
   return {ground,road,concrete:lt(0xffffff,.07,.74,{vertexColors:true,side:Ut})};
 }
 
 function solaraScene(scene,drive){
   const w=drive.world,{sin,cos,abs,floor,min,max}=Math,materials=solaraMaterials(drive);
+  const light=drive.bayLight=bayLightField(drive);
   const sectors=[],trees=Array.from({length:6},()=>({items:[]}));
   const span=600,across=w.span/span,rand=oi(8731);
   for(let j=0;j<across;j++)for(let i=0;i<across;i++){
@@ -148,11 +165,16 @@ function solaraScene(scene,drive){
   const sector=(x,z)=>sectors[floor((x+w.edge)/span)+floor((z+w.edge)/span)*across];
   function plant(x,z,k,type,base){
     const y=base??w.ground(x,z);
-    if(base==null&&(y<1.4||w.locate(x,z,3,4)))return;
+    // Check all decks at a flyover, even from a lower lane. Plants above
+    // the Crown Tunnel are safe when their roots clear its roof.
+    if(base==null&&y<1.4)return;
+    const road=w.locate(x,z,null,base==null?4:.55);
+    if(road&&(!road.a.tube||y<road.y+10))return;
     const m=new Ze().makeRotationY(rand()*zn);
     m.scale(Wt(k,k*(.83+.31*rand()),k));m.setPosition(x,y,z);
+    light.tree(x,z,k);
     trees[type].items.push({x,z,m});
-    drive.block(x,z,.31*k);
+    drive.block(x,z,.31*k,y-.6);
   }
   for(const road of w.roads){
     const {path,width,kind}=road;
@@ -160,6 +182,9 @@ function solaraScene(scene,drive){
       const a=path[i],part=sector(a.x,a.z).parts,last=part.at(-1);
       if(last?.road===road&&last.end===i)last.end++;
       else part.push({road,start:i,end:i+1});
+      if(i%9===0&&!a.street&&!a.bridge&&!a.tube&&!a.reef&&!a.gallery&&!road.jump&&!road.passage&&
+          kind!=='trail'&&a.junction>.9&&!(a.z< -2310&&a.x<2320&&kind==='street'))
+        for(const side of [-1,1])light.lamp(a.x+side*width*.72*cos(a.h),a.z+side*width*.72*sin(a.h));
       if(a.z< -2180&&a.x<2320||a.street||road.jump||road.passage||i%5||kind==='ramp'||a.bridge||a.tube||a.gallery||a.reef||a.junction<1)continue;
       for(const side of [-1,1]){
         if(a.z< -1100&&rand()<.54)continue;
@@ -188,25 +213,34 @@ function solaraScene(scene,drive){
     const v=[],norm=[],tri=[],h=w.height;
     const row=span/w.step/grid+1;
     const sx=(tile.x+w.edge)/w.step,sz=(tile.z+w.edge)/w.step;
-    for(let j=0;j<row;j++)for(let i=0;i<row;i++){
-      const k=sx+i*grid+(sz+j*grid)*stride;
-      v.push(tile.x+i*grid*w.step,h[k],tile.z+j*grid*w.step);
+    function point(i,j){
+      const k=sx+i+(sz+j)*stride;
+      v.push(tile.x+i*w.step,h[k],tile.z+j*w.step);
       const dx=(h[k-1]??h[k])-(h[k+1]??h[k]),dz=(h[k-stride]??h[k])-(h[k+stride]??h[k]);
       const f=1/Math.hypot(dx,20,dz);
       norm.push(dx*f,20*f,dz*f);
-      if(i&&j){
-        if(portal&&w.tunnelCut(tile.x+(i-.5)*w.step,tile.z+(j-.5)*w.step))continue;
-        const a=j*row+i-row-1;
-        tri.push(a,a+row,a+1,a+1,a+row,a+row+1);
-      }
+      return v.length/3-1;
     }
-    // Extend borders down the slope to close mixed-resolution seams.
-    for(const index of [i=>i,i=>i*row,i=>row*row-1-i,i=>row*row-1-i*row]){
-      for(let i=0;i<row;i++){
-        const a=index(i),n=v.length/3;
-        v.push(v[a*3],v[a*3+1]-14,v[a*3+2]);norm.push(0,1,0);
-        if(i)tri.push(index(i-1),a,n,index(i-1),n,n-1,n,a,index(i-1),n-1,n,index(i-1));
+    for(let j=0;j<row;j++)for(let i=0;i<row;i++)point(i*grid,j*grid);
+    for(let j=1;j<row;j++)for(let i=1;i<row;i++){
+      if(portal&&w.tunnelCut(tile.x+(i-.5)*w.step,tile.z+(j-.5)*w.step))continue;
+      const a=j*row+i-row-1;
+      if(grid===1||i>1&&j>1&&i<row-1&&j<row-1){
+        tri.push(a,a+row,a+1,a+1,a+row,a+row+1);
+        continue;
       }
+      // Far tiles share every perimeter sample and normal with near tiles.
+      // A fan also handles corners where two edges change resolution.
+      const x=(i-1)*grid,z=(j-1)*grid,center=point(x+1,z+1);
+      const edge=[a];
+      if(i===1)edge.push(point(x,z+1),point(x,z+2));
+      edge.push(a+row);
+      if(j===row-1)edge.push(point(x+1,z+3),point(x+2,z+3));
+      edge.push(a+row+1);
+      if(i===row-1)edge.push(point(x+3,z+2),point(x+3,z+1));
+      edge.push(a+1);
+      if(j===1)edge.push(point(x+2,z),point(x+1,z));
+      for(let k=0;k<edge.length;k++)tri.push(center,edge[k],edge[(k+1)%edge.length]);
     }
     const land=new bt();land.setAttribute('position',new Ke(v,3));land.setAttribute('normal',new Ke(norm,3));land.setIndex(tri);
     Xt(group,land,materials.ground).receiveShadow=near;
@@ -289,7 +323,7 @@ function solaraScene(scene,drive){
           }
           for(const side of [-1,1]){
             const t=side*r;
-            quad(at(a,t,0),at(b,t,0),at(b,t,deck?-1.42:-4),at(a,t,deck?-1.42:-4),concrete);
+            if(!near||!a.walk)quad(at(a,t,0),at(b,t,0),at(b,t,deck?-1.42:-4),at(a,t,deck?-1.42:-4),concrete);
             if(covered){
               quad(at(a,t,0),at(a,t,8.5),at(b,t,8.5),at(b,t,0),0x737c83);
               if(near){
@@ -355,13 +389,15 @@ function solaraScene(scene,drive){
     return group;
   }
   for(const tile of sectors)tile.far=build(tile,false);
-  const radius=drive.profile.ground*.8+350;
+  const radius=drive.profile.ground*.85+390;
   // Hysteresis keeps a boundary from churning. Teleports build the inner
   // neighbourhood immediately, then load the nearest pending tiles first.
-  let lastX=Infinity,lastZ=Infinity,pending=[];
+  let lastX=Infinity,lastZ=Infinity,farRange=0,pending=[];
   return (x,z)=>{
     streets(x,z);forest(x,z);traffic(x,z);
-    if((lastX-x)**2+(lastZ-z)**2>55**2){
+    const horizon=drive.state.y>165?9400:drive.state.y<140?6400:farRange||6400;
+    if((lastX-x)**2+(lastZ-z)**2>55**2||farRange!==horizon){
+      farRange=horizon;
       lastX=x;lastZ=z;pending=[];
       for(const tile of sectors){
         const d=Math.hypot(x-tile.x-300,z-tile.z-300);
@@ -371,7 +407,7 @@ function solaraScene(scene,drive){
           tile.near=null;
         }
         if(d<radius&&!tile.near)pending.push(tile);
-        tile.far.visible=!tile.near&&d<6400;
+        tile.far.visible=!tile.near&&d<horizon;
       }
       pending.sort((a,b)=>b.d-a.d);
     }

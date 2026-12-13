@@ -444,6 +444,30 @@ function solaraWorld(){
     return a+b<=1?height[k]*(1-a-b)+height[k+1]*a+height[k+stride]*b:
       height[k+stride+1]*(a+b-1)+height[k+1]*(1-b)+height[k+stride]*(1-a);
   }
+  // Limit only the terrain triangles that actually pierce the road ribbon.
+  // Split the correction by barycentric weight so the verges retain their
+  // shape. Leave the upper portal surface and grade-separated roads intact.
+  function clearBed(x,z,y){
+    const u=(x+edge)/step,v=(z+edge)/step,i=floor(u),j=floor(v);
+    let b=u-i,c=v-j,k=i+j*stride,d=1;
+    if(b+c>1){k+=stride+1;b=1-b;c=1-c;d=-1}
+    const a=1-b-c,m=k+d,n=k+d*stride;
+    const excess=height[k]*a+height[m]*b+height[n]*c-y+.07;
+    if(excess<=0)return;
+    const cut=excess/(a*a+b*b+c*c);
+    height[k]-=cut*a;height[m]-=cut*b;height[n]-=cut*c;
+  }
+  for(const {path,width} of roads)for(let i=0;i<path.length;i++){
+    const p=path[i],q=path[i+1]||p;
+    if(p.tube||p.high)continue;
+    const a=cos(p.h),b=sin(p.h),c=cos(q.h),d=sin(q.h);
+    const n=Math.ceil(width/2);
+    for(let j=-n;j<=n;j++){
+      const r=j*width/n,x=p.x+r*a,z=p.z+r*b;
+      clearBed(x,z,p.y);
+      if(!q.tube&&!q.high)clearBed((x+q.x+r*c)/2,(z+q.z+r*d)/2,(p.y+q.y)/2);
+    }
+  }
   // Match a tyre to a continuous deck, taking height into account at flyovers.
   function locate(x,z,ref,margin=0,exclude=-1){
     const list=bins.get(cell(floor(x/64),floor(z/64)));

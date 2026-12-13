@@ -122,18 +122,59 @@ function dustTraffic(w,trails=[]){
     const sealed=w.region&&w.paved(id);
     add(path,1,Math.max(2,Math.round(s/330)),sealed?15:9+id%3,.37,sealed?3.05:2.15);
   }
+  // Predict crossing arrivals near the player at 8 Hz. The route order
+  // breaks ties. Ignore traffic on a different deck at the same junction.
+  let checkIn=0;
+  const nearby=[];
+  function yieldAtCrossings(player){
+    nearby.length=0;
+    for(const c of cars){
+      c.yieldDist=Infinity;
+      if((player.x-c.x)**2+(player.z-c.z)**2<225**2)nearby.push(c);
+    }
+    for(let i=0;i<nearby.length;i++){
+      const a=nearby[i],fx=Math.sin(a.h),fz=-Math.cos(a.h);
+      for(let j=i+1;j<nearby.length;j++){
+        const b=nearby[j],x=b.x-a.x,z=b.z-a.z;
+        if(a.path===b.path||Math.abs(a.y-b.y)>2.6||x*x+z*z>64**2)continue;
+        const gx=Math.sin(b.h),gz=-Math.cos(b.h),det=fx*gz-fz*gx;
+        if(Math.abs(det)<.55)continue;
+        const u=(x*gz-z*gx)/det,v=(x*fz-z*fx)/det;
+        if(u< -3||v< -3||u>48||v>48)continue;
+        const delta=u/a.v-v/b.v;
+        if(Math.abs(delta)>.95)continue;
+        if(delta>.12)a.yieldDist=Math.min(a.yieldDist,u);
+        else b.yieldDist=Math.min(b.yieldDist,v);
+      }
+    }
+  }
   function tick(dt,player){
+    if(w.solara&&player&&(checkIn-=dt)<=0){
+      yieldAtCrossings(player);checkIn=.125;
+    }
     for(const c of cars){
       const path=c.path;
+      const gap=Tt((cars[c.next].s-c.s)*c.dir,c.length);
+      let room=Math.min(gap,c.yieldDist??Infinity);
       if(player){
         const dx=player.x-c.x,dz=player.z-c.z;
-        const ahead=dx*Math.sin(c.h)-dz*Math.cos(c.h);
         c.hold=Math.max(0,c.hold-dt);
-        if(ahead>0&&ahead<6&&Math.abs(dx*Math.cos(c.h)+dz*Math.sin(c.h))<1.96)c.hold=.25;
+        if(dx*dx+dz*dz<65**2&&(!w.solara||Math.abs(player.y-c.y)<2.6)){
+          const ahead=dx*Math.sin(c.h)-dz*Math.cos(c.h);
+          if(ahead>0&&Math.abs(dx*Math.cos(c.h)+dz*Math.sin(c.h))<2.08){
+            room=Math.min(room,ahead);
+            if(ahead<6)c.hold=.25;
+          }
+        }
       }
-      const gap=Tt((cars[c.next].s-c.s)*c.dir,c.length);
       if(gap<6)c.hold=.18;
-      if(c.hold===0)c.s=Tt(c.s+c.dir*c.v*dt,c.length);
+      if(w.solara){
+        const speed=c.speed??c.v;
+        const target=Math.min(c.v,Math.sqrt(15*Math.max(0,room-6)));
+        c.speed=c.hold?0:pe(target,Math.max(0,speed-9*dt),speed+3.6*dt);
+        c.braking=c.speed<speed-.01||c.speed<.5;
+      }
+      if(c.hold===0)c.s=Tt(c.s+c.dir*(c.speed??c.v)*dt,c.length);
       if(path[c.index].s>c.s){
         if(c.index===0)c.index=path.length-2;
         while(c.index>0&&path[c.index].s>c.s)c.index--;

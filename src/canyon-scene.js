@@ -429,6 +429,12 @@ function canyonScene(drive,model){
   const scene=new vs(),sky=_y(scene,{sky:region?.sky||0x3885bf,haze:region?.haze||0xffd5a0,sun:0xffe1a8,dir:[-.48,.44,-.76]},!region);
   const dusk=region||drive.night;
   if(dusk)frontierSky(sky,drive);
+  if(w.solara){
+    baySky(sky);
+    drive.light.value=drive.night?1:0;
+    // Increase depth precision on the 11.5 km frustum without clipping the hood.
+    Wn.near=he.cam===2?.19:.58;
+  }
   scene.background=new we(0xffd1a1);
   scene.fog=new _a(region?.haze||0xffd1a1,region?.00044:.00096);
   const sun=new Qi(0xffebc3,2.46);
@@ -441,6 +447,23 @@ function canyonScene(drive,model){
   Object.assign(sun.shadow.camera,{left:-spread,right:spread,top:spread,bottom:-spread,near:.1,far:540});
   sun.shadow.normalBias=.06;sun.shadow.bias=-.00009;
   const fill=new br(0xc8e1ff,region?0xa59684:0xeeb394,1.34);
+  function bayLighting(dark){
+    scene.fog.color.set(dark?0x252945:0xc6dce7);
+    scene.environmentIntensity=dark?.29:.63;
+    sun.color.set(dark?0x9cbaff:0xffe1bb);
+    sun.intensity=dark?.76:3.34;
+    fill.color.set(dark?0x8aa9ff:0xbad9ff);
+    fill.groundColor.set(dark?0xb18083:0xd1ad89);
+    fill.intensity=dark?.62:1.13;
+  }
+  if(w.solara){
+    bayLighting(!!drive.night);
+    sun.target.position.set(drive.state.x,drive.state.y,drive.state.z);
+    sun.position.copy(sun.target.position).addScaledVector(sunDir,360);
+    sun.shadow.camera.far=690;
+    sun.shadow.normalBias=.045;
+    sun.shadow.bias=-.000055;
+  }
   scene.add(sun,sun.target,fill);
   if(w.solara)solaraSea(scene,w,drive);else if(region)frontierHorizon(scene,w,drive);
 
@@ -468,7 +491,7 @@ function canyonScene(drive,model){
   let heading=s.h,night=null;
   return {scene,render(dt){
     drive.time.value=s.clock;
-    if(w.solara)scene.fog.density=nt(.00044,.000156,pe((s.y-95)/190));
+    if(w.solara)scene.fog.density=nt(.00034,.000147,pe((s.y-95)/190));
     const {world,car}=drive;
     if(dusk){
       const dark=!!(s.trial||drive.night);
@@ -479,6 +502,7 @@ function canyonScene(drive,model){
         sun.color.set(dark?0x90acff:w.ice?0xfff7ef:0xffedcb);
         sun.intensity=dark?.64:w.ice?1.93:2.46;
         fill.intensity=dark?.45:1.37;
+        if(w.solara)bayLighting(dark);
       }
       const a=drive.driver.value;
       a[0]=s.x;a[1]=s.z;a[2]=Math.sin(s.h);a[3]=-Math.cos(s.h);
@@ -510,17 +534,18 @@ function canyonScene(drive,model){
     Wn.position.set(x,y,z);
     const look=hood?21:11;
     Wn.lookAt(s.x+fx*look,s.y+(hood?.87:.75)+pe(Math.tan(s.pitch),-.38,.38)*look*.77,s.z+fz*look);
+    if(w.solara)Wn.near=hood?.19:.58;
     Wn.fov=60+as.fov;Wn.updateProjectionMatrix();
     sky.position.copy(Wn.position);
     focus.set(s.x+Math.sin(heading)*lead,0,s.z-Math.cos(heading)*lead);
-    focus.y=(s.y+world.sample(focus.x,focus.z))/2;
+    focus.y=(s.y+world.sample(focus.x,focus.z,w.solara?s.y:undefined))/2;
     // Move the shadow map in whole texels so edges don't crawl at speed.
     const texel=2*spread/shadowSize;
     for(const axis of [sunRight,sunUp]){
       const at=axis.dot(focus);
       focus.addScaledVector(axis,Math.round(at/texel)*texel-at);
     }
-    sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(sunDir,270);
+    sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(sunDir,w.solara?360:270);
     drive.opponents.forEach((r,i)=>{
       const car=pack[i];
       car.root.visible=(r.x-s.x)**2+(r.z-s.z)**2<520**2;
@@ -535,6 +560,7 @@ function canyonScene(drive,model){
     sg(scene,Wn,0,s.v,he.quality,0,nr);
     canyonHUD(drive,speed);
   },destroy(){
+    if(w.solara){Wn.near=.06;Wn.updateProjectionMatrix()}
     env.dispose();
     const textures=new Set(Object.values(drive.maps||{}));
     drive.canopy?.dispose();

@@ -505,8 +505,10 @@ function coastalDistricts(drive,lib,plant,reserve,contact){
         const q=path[j+1];
         if(q?.walk&&!w.locate(q.x,q.z,q.y,12,id)){
           const [a,b]=offset(q,side*(width+1.14));
-          if(group%2===0)solid('garden',seed%2,a,q.y+.115,b,yaw,5.4,1.61);
-          else if(group%5===1)solid('street',2,a,q.y+.115,b,yaw+tt,1.94,.52);
+          if(!w.locate(a,b,null,2.8,id)&&!w.locate(a,b,null,.65)){
+            if(group%2===0)solid('garden',seed%2,a,q.y+.115,b,yaw,5.4,1.61);
+            else if(group%5===1)solid('street',2,a,q.y+.115,b,yaw+tt,1.94,.52);
+          }
           if(group%7===3&&name!=='Private Drive'){
             const [u,v]=offset(q,side*(width+5.21));
             drive.parked.push({x:u,y:q.y+.115,z:v,h:q.h+(side<0?tt:0),paint:(group+id)%12});

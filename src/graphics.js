@@ -10,6 +10,16 @@ const graphicsTiers=[
 // Distances reach past the point where an object is a pixel or two wide, so
 // nothing appears in view. Skipping what is behind the camera pays for it.
 // Keep nearby objects in every direction, because their shadows can be seen.
+function bayViewAngle(){
+  // Follow the actual eased camera on turns, including when the car slides.
+  const m=Wn.matrixWorld.elements;
+  return Math.atan2(-m[8],m[10]);
+}
+function bayUpload(attribute,count){
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,attribute.itemSize*count);
+  attribute.needsUpdate=true;
+}
 function expeditionView(drive,keep,margin){
   // Draw everything until the first frame, including into the reflection probe.
   if(!drive.live)return ()=>true;
@@ -147,6 +157,7 @@ function expeditionFleet(scene,drive){
   shadows.frustumCulled=false;scene.add(shadows);
   contact.updateMatrix();
   const matrix=new Ze();
+  const full=profile.car*(w.solara?1.21:1),mid=profile.mid*(w.solara?1.27:1);
   let clock=0;
   return (x,z)=>{
     const now=drive.state.clock,dt=Math.min(.2,now-clock);clock=now;
@@ -156,22 +167,26 @@ function expeditionFleet(scene,drive){
     for(const c of cars){
       const d=(c.x-x)**2+(c.z-z)**2;
       if(d>profile.traffic**2||!seen(c.x,c.z,d))continue;
-      const level=d>profile.mid**2?2:d>profile.car**2?1:0;
+      const level=d>(mid+(c.detail===1?24:0))**2?2:d>(full+(c.detail===0?13:0))**2?1:0;
+      if(w.solara)c.detail=level;
       const id=c.display==null?c.paint%expeditionModels.length:expeditionModels.length+c.display,mesh=fleet[id][level],slot=mesh.count++;
       const r=Math.cos(c.h),t=Math.sin(c.h),y=c.y??w.sample(c.x,c.z);
       const slope=(a,b)=>c.y!=null?0:Math.atan((w.sample(c.x+a,c.z+b)-w.sample(c.x-a,c.z-b))*.5);
       anchor.position.set(c.x,y+.021,c.z);
       anchor.rotation.set(c.pitch??slope(t,-r),-c.h,slope(r,t),'YXZ');anchor.updateMatrix();
       mesh.setMatrixAt(slot,anchor.matrix);mesh.setColorAt(slot,paint[c.paint%paint.length]);
-      c.spin=((c.spin||0)-(c.hold?0:c.v||0)*dt/je[bodies[id]].z[9])%zn;
-      mesh.geometry.attributes.motion.setXY(slot,c.spin,c.hold?1:0);
+      c.spin=((c.spin||0)-(c.hold?0:c.speed??c.v??0)*dt/je[bodies[id]].z[9])%zn;
+      mesh.geometry.attributes.motion.setXY(slot,c.spin,c.hold||c.braking?1:0);
       if(d<450**2)shadows.setMatrixAt(shadows.count++,matrix.multiplyMatrices(anchor.matrix,contact.matrix));
     }
-    shadows.instanceMatrix.needsUpdate=true;
+    shadows.visible=shadows.count>0;
+    if(shadows.visible)bayUpload(shadows.instanceMatrix,shadows.count);
     for(const group of fleet)for(const mesh of group){
       mesh.visible=mesh.count>0;
       if(!mesh.visible)continue;
-      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=mesh.geometry.attributes.motion.needsUpdate=true;
+      bayUpload(mesh.instanceMatrix,mesh.count);
+      bayUpload(mesh.instanceColor,mesh.count);
+      bayUpload(mesh.geometry.attributes.motion,mesh.count);
     }
   };
 }

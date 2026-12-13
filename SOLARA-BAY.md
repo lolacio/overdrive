@@ -71,6 +71,16 @@ Solara Bay now has 186 connected routes totalling 407.7 km, including two unsign
 - src/solara-wild.js defines the roads, scenery and placements. The map, water shader and vehicle recovery use the lake datums in world.lakeLevel. The summit fog eases with altitude. Forest visibility uses 320 m cells and partial instance uploads, with the same detailed tree models supplying the distant images.
 - Focused checks covered road connectivity, all starts, new approach grades, terrain, lake boundaries, simulated takeoffs and landings, plus model construction and obstacle clearance. Visual inspection, high-speed district transitions and sustained device performance remain for Phase 8.
 
+## Phase 8 · Lighting and map cleanup · 1.22.0
+
+Try **1 Downtown** in daylight for the new glazing and street shadows, **4 Neon District** at night for the lamps and reflected light, and **12 Rockridge Heights** for the longer skyline view.
+
+- Sun, moon, sky and water share a light direction. A static 2048 × 2048 RGBA field in src/solara-light.js supplies ground contact shading, extended shadows, lamplight and canopy cover. The close shadow map still resolves small details. Road highlights use the existing roughness texture.
+- All 600 m terrain sectors now have matching perimeter samples. Pavement clearance uses the terrain triangles, with exemptions for the upper surface of Crown Tunnel and for flyovers. Adjusted camera depth precision, kerb faces, road markings and distant glazing to reduce shimmer.
+- Longer detailed views of trees, vehicles and buildings use shared tree transforms, bounded close-tree buffers, partial buffer uploads and cached static instance lists. The skyline reaches 9.1 km. No change to output resolution or shadow texture resolution.
+- Infill adds 178 villas, 75 hotels, 56 shops, 13 towers and 5,196 trees across the transitions between districts. Tree clearance accounts for overhead roads and the tunnel roof. Local traffic now brakes for obstacles and predicts crossing arrivals.
+- Checked 186 routes, 12 starts, road centres and edges, flyovers, tunnels and stunt runs. A straight eastbound physics run on S2 crossed four districts without contact. A separate scenery-only run reached 333 km/h using a raised speed cap in the test harness. A ten-minute traffic simulation covered 690 cars. Inspected day and night WebGL renders during development. Sustained device frame rates, memory usage and remaining visual issues still need on-device playtesting.
+
 ## District register
 
 | Travel ID | District | District features | Phase |
@@ -97,7 +107,6 @@ Solara Bay now has 186 connected routes totalling 407.7 km, including two unsign
 
 ## Remaining work · one phase per prompt
 
-8. Audit terrain seams, floating objects, collisions, road connectivity, grades, skyline and scenery transitions, traffic, sparse areas, geometry, textures, shadows, memory and sustained iPad performance. Cover high-speed district crossings and extended play across the entire map.
 9. Create the exclusive endgame vehicle collection. Each vehicle needs a distinct use.
 10. Balance handling, upgrades, prices and progress against the current campaign.
 11. Design and implement missions 1–15.
