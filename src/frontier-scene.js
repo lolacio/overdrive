@@ -471,7 +471,7 @@ function frontierScenery(scene,drive,kit){
       const r=roadside?.45+rand()*.64:.91+rand()*4.1;
       if(!open(x,z,2*r))return;
       place(boulder,x,y,z,rand()*6,r);shadow(x,z,2.6*r,.63);
-      drive.block(x,z,r);return;
+      drive.block(x,z,r,y-.6*r,y+1.75*r);return;
     }
     if(!roadside&&patch<.35)return;
     const type=isle?(w.dune(x,z)>.1||roadside?floor(rand()*2):2+floor(rand()*2)):ice?floor(rand()*3):patch>.61?floor(rand()*2):2+floor(rand()*2);

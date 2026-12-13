@@ -189,6 +189,7 @@ function dustTraffic(w,trails=[]){
       c.h=angle+(c.dir===1?0:Math.PI);
       c.x=p.x+(q.x-p.x)*t+Math.cos(c.h)*c.lane;
       c.z=p.z+(q.z-p.z)*t+Math.sin(c.h)*c.lane;
+      if(c.shunt)impactOffset(c,dt);
     }
   }
   tick(0);

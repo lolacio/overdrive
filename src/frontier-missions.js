@@ -79,6 +79,7 @@ function canyonMission(event,car){
   const place=(r,dt=0)=>{
     const point=coursePoint(path,Math.min(length,r.s),r.lane);
     r.x=point.x;r.z=point.z;r.h=point.h;r.index=point.index;
+    if(r.shunt)impactOffset(r,dt);
     const a=Math.sin(r.h),b=-Math.cos(r.h),at=world.sample;
     const ground=at(r.x,r.z),slope=Math.atan((at(r.x+a*1.4,r.z+b*1.4)-at(r.x-a*1.4,r.z-b*1.4))/2.8);
     const roll=Math.atan((at(r.x-b,r.z+a)-at(r.x+b,r.z-a))/2);
@@ -114,7 +115,8 @@ function canyonMission(event,car){
       const points=Math.round(slide);slide=0;state.meters=0;
       if(points>=8){state.points+=event.format==='drift'?points:0;award('DRIFT',points,points*.9)}
     }
-    if(state.air)jump+=dt*state.v;
+    if(state.tumbling)jump=0;
+    else if(state.air)jump+=dt*state.v;
     else if(jump){
       const far=Math.round(jump);jump=0;
       if(far>=6){if(event.format==='stunt')state.points+=far;award('JUMP '+far+' M',0,far*1.5)}

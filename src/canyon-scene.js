@@ -269,7 +269,7 @@ function canyonScenery(scene,drive){
         prev=ring;
       }
       contact.add(x,z,0,r*.8,r*.7,.25+r*.6,.5);
-      if(r>1)drive.block(x,z,r*.77);
+      if(r>.58)drive.block(x,z,r*.77,y-.45,y+r*.8);
     }else{
       const sage=choice<.75,tints=sage?[0x6f7544,0x7f8250,0x5f6a3e]:[0xb99a5c,0xc8ab6b,0xa98a4e];
       for(let j=0;j<6;j++){
@@ -510,30 +510,41 @@ function canyonScene(drive,model){
     const speed=s.v*3.6/car.speed;
     Ja(model.root,{x:s.x,y:s.y,z:s.z,g:s.pitch,h:s.body},.024);
     model.root.rotation.z=s.roll;
+    // Rotate about the cabin, keeping the wheels or roof above the surface.
+    const pivot=car.z[4]*.5;
+    model.root.position.y+=pivot+s.lift;
+    model.root.translateY(-pivot);
     if(fitKit&&fitted!==drive.kit){
       fitted=drive.kit;
-      model.wheels.forEach((wheel,i)=>{
+      model.wheels.forEach(wheel=>{
         const scale=fitted?1.09:1;
         wheel.scale.set(fitted?1.105:1,scale,scale);
-        wheel.position.y=axle[i]*scale;
       });
     }
     if(fitKit&&drive.kit)model.body.position.y+=.079;
+    model.body.position.y-=s.compression;
     model.tail.emissive.setRGB(s.braking?9:2.5,s.braking?.106:.012,.01);
-    for(const wheel of model.wheels){
+    for(let i=0;i<model.wheels.length;i++){
+      const wheel=model.wheels[i],index=(wheel.position.z<0?0:2)+(wheel.position.x<0?0:1);
+      const offset=s.air?-.065:s.travel[index];
+      wheel.position.y=nt(wheel.position.y,axle[i]*wheel.scale.y+offset,dt?1-Math.exp(-dt*32):1);
       wheel.rotation.order='YXZ';
       wheel.rotation.x-=(s.reverse?-1:1)*s.v*dt/(car.z[9]*wheel.scale.y);
       if(wheel.position.z<0)wheel.rotation.y=-s.wheelAngle;
     }
-    heading+=Math.atan2(Math.sin(s.h-heading),Math.cos(s.h-heading))*(dt?1-Math.exp(-dt*8):1);
+    const crash=s.tumbling||s.overturned;
+    const cameraGrade=crash?0:pe(Math.tan(s.pitch),-.31,.31);
+    heading+=Math.atan2(Math.sin(s.cameraH-heading),Math.cos(s.cameraH-heading))*(dt?1-Math.exp(-dt*8):1);
     // Tall and long cars need the camera higher and further back.
-    const hood=he.cam===2,tall=Math.max(0,car.z[4]-1.45),dist=hood?-1.04:(he.cam===1?9.3:6.9)+as.lag+tall*1.5+Math.max(0,car.z[1]-2.3);
+    const hood=he.cam===2&&!crash,tall=Math.max(0,car.z[4]-1.45),dist=hood?-1.04:(he.cam===1?9.3:6.9)+as.lag+tall*1.5+Math.max(0,car.z[1]-2.3);
     const h=hood?s.body:heading,fx=Math.sin(h),fz=-Math.cos(h);
     const x=s.x-fx*dist,z=s.z-fz*dist,up=hood?car.z[3]+.33:(he.cam===1?3.55:2.57)+tall*1.25;
-    const y=Math.max((world.solara?world.sample(x,z,s.y):world.sample(x,z))+(hood?1:1.18),s.y+up-dist*pe(Math.tan(s.pitch),-.31,.31)*.83);
-    Wn.position.set(x,y,z);
+    const y=Math.max((world.solara?world.sample(x,z,s.y):world.sample(x,z))+(hood?1:1.18),s.y+up-dist*cameraGrade*.83);
+    const kick=s.shake*(hood?.045:.105);
+    Wn.position.set(x,y+kick*Math.sin(s.clock*107),z);
     const look=hood?21:11;
-    Wn.lookAt(s.x+fx*look,s.y+(hood?.87:.75)+pe(Math.tan(s.pitch),-.38,.38)*look*.77,s.z+fz*look);
+    Wn.lookAt(s.x+fx*look,s.y+(hood?.87:.75)+cameraGrade*look*.77,s.z+fz*look);
+    Wn.rotateZ(kick*.15*Math.sin(s.clock*79));
     if(w.solara)Wn.near=hood?.19:.58;
     Wn.fov=60+as.fov;Wn.updateProjectionMatrix();
     sky.position.copy(Wn.position);

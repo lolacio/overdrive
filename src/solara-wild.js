@@ -303,7 +303,7 @@ function wildDistricts(drive,lib,plant,contact){
       const a=zn*k/91,r=.97+rand()*.21;
       const u=x+rx*r*cos(a),v=z+rz*r*sin(a),h=w.ground(u,v);
       if(h<y-.64||h>y+11||!clear(u,v))continue;
-      put('rockery',k%3,u,h-.34,v,a);drive.block(u,v,2.2);
+      put('rockery',k%3,u,h-.34,v,a);drive.block(u,v,2.2,h-.65,h+1.23+.825*(k%3));
     }
   });
   let id=0;
@@ -408,7 +408,8 @@ function wildDistricts(drive,lib,plant,contact){
       const x=p.x+r*cos(p.h),z=p.z+r*sin(p.h),y=w.ground(x,z);
       if(!clear(x,z,5)||reserved(x,z)||y<1.5||w.lakeLevel(x,z)>y-1||nearTower(x,z))continue;
       if(y>70&&rand()<.39){
-        put('rockery',floor(rand()*3),x,y-.28,z,rand()*zn);drive.block(x,z,2.13,y-.65);
+        const rock=floor(rand()*3);
+        put('rockery',rock,x,y-.28,z,rand()*zn);drive.block(x,z,2.13,y-.65,y+1.29+.825*rock);
       }else if(x< -1800||x>330||kind==='trail')plant(x,z,.78+rand()*.7,x>330?floor(rand()*3):rand()<.5?2:5,y);
       else{
         put('cypress',j%2,x,y,z,0);drive.block(x,z,.37);

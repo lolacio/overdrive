@@ -539,8 +539,9 @@ function coastalDistricts(drive,lib,plant,reserve,contact){
           const [u,v]=offset(p,side*(width+10+rand()*16));
           const h=w.ground(u,v);
           if(h>.95&&!w.locate(u,v,h,10)&&reserve(u,v,9,9,true)){
-            put('rockery',floor(rand()*3),u,h-.27,v,rand()*zn);
-            drive.block(u,v,2.57);
+            const rock=floor(rand()*3);
+            put('rockery',rock,u,h-.27,v,rand()*zn);
+            drive.block(u,v,2.57,h-.65,h+1.3+.825*rock);
           }
         }
         if(p.reef&&side>0)continue;

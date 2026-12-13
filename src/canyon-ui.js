@@ -286,7 +286,7 @@ function canyonHUD(drive,speed){
   const service=!drive.car.terrain&&(w.service||dustService)(s);
   wt('pitService').hidden=!service;
   if(service&&!s.trial)hint='Garage · E or Tires to switch setup';
-  St('message',s.edgeTime>s.clock?'Off route · Returned to road':hint);
+  St('message',s.overturned?'Overturned · Recovering…':s.edgeTime>s.clock?'Returned to road':hint);
   if(!drive.mapTime||Math.abs(s.clock-drive.mapTime)>.055){
     drive.mapTime=s.clock;canyonChart(wt('map'),drive.world,s,drive.target,false);
   }

@@ -178,17 +178,35 @@ section('function Ly(i,e){','function Hi(){','function Ly(i,e){const wins=he.vic
 replace('t.geometry.dispose(),t.material.dispose()', 't.geometry.dispose(),t.material.map?.dispose(),t.material.dispose()');
 
 // Reuse the existing fixed-size exhaust particle pool for tire dust.
-replace('vec3 col=data.z>1.5?', 'vec3 col=data.z>2.5?vec3(.72,.38,.15):data.z>1.5?');
 replace('j.kind===1?.97:j.kind===2?', 'j.kind===3?.24:j.kind===1?.97:j.kind===2?');
-replace('if(A=T.count,T.drift>.22&&T.v>7)', 'A=T.count;if(T.terrain>0&&!T.air&&T.v>4){for(let B of[-1,1])F(3,B*(r-.12),.12,a)}else if(!T.air&&T.drift>.22&&T.v>7)');
-replace('s(v,r-.12,a,T.drift>.27&&T.v>7,P)', 's(v,r-.12,a,!T.air&&!T.terrain&&T.drift>.27&&T.v>7,P)');
+replace('if(A=T.count,T.drift>.22&&T.v>7)', 'A=T.count;if(T.terrain>0&&!T.air&&!T.overturned&&T.v>4){for(let B of[-1,1])F(3,B*(r-.12),.12,a)}else if(!T.air&&!T.overturned&&T.drift>.22&&T.v>7)');
+replace('s(v,r-.12,a,T.drift>.27&&T.v>7,P)', 's(v,r-.12,a,!T.air&&!T.overturned&&!T.terrain&&T.drift>.27&&T.v>7,P)');
+
+// Extend the existing bounded spark/smoke pool for dust and fragments. The
+// road modes sharing this shader keep their previous particles and sounds.
+replace('vec3 col=data.z>1.5?',`if(data.z>3.5)shape=1.-smoothstep(.57,.73,abs(uv.x)+abs(uv.y*.68));
+ vec3 col=data.z>3.5?vec3(.095,.081,.072):data.z>2.5?vec3(.54,.38,.235):data.z>1.5?`);
+replace('re=B===1?12:2.7','re=B===4?9:B===3?5:B===1?12:2.7');
+replace('j.kind===1&&(j.vel.y-=C*12.6)','(j.kind===1||j.kind===4)&&(j.vel.y-=C*12.6)');
+replace('j.kind===1?54:152+677*se','j.kind===4?79:j.kind===1?54:152+677*se');
+replace('if(A!==T.count&&T.smack>.1)',`
+ if(T.travel){
+   if(A!==T.count&&T.smack>.16){
+     for(let k=0;k<11*T.smack;k++)F(4,T.hitX,.43,T.hitZ);
+     if(T.terrain)for(let k=0;k<16*T.smack;k++)F(3,T.hitX,.29,T.hitZ);
+   }
+ }
+ if(A!==T.count&&T.smack>.1)`);
+replace('ed=i.count}function Cy(',`else if(i.landing>0&&i.landing!==i.heardLanding){
+   i.heardLanding=i.landing;Us(54,.095);
+ }ed=i.count}function Cy(`);
 
 // Red Canyon is isolated from career, highway and city simulation.
 const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
-replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.22.0")');
+replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/impact.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
+replace('At("Version","1.5.1")','At("Version","1.23.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">6 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&/^section[01]$/.test(i)){if(offRoad(ft)!==(i==="section1")){ft=Ps.find(id=>offRoad(id)===(i==="section1"));Hn()}return}`);

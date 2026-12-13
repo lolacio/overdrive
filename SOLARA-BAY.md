@@ -81,6 +81,15 @@ Try **1 Downtown** in daylight for the new glazing and street shadows, **4 Neon 
 - Infill adds 178 villas, 75 hotels, 56 shops, 13 towers and 5,196 trees across the transitions between districts. Tree clearance accounts for overhead roads and the tunnel roof. Local traffic now brakes for obstacles and predicts crossing arrivals.
 - Checked 186 routes, 12 starts, road centres and edges, flyovers, tunnels and stunt runs. A straight eastbound physics run on S2 crossed four districts without contact. A separate scenery-only run reached 333 km/h using a raised speed cap in the test harness. A ten-minute traffic simulation covered 690 cars. Inspected day and night WebGL renders during development. Sustained device frame rates, memory usage and remaining visual issues still need on-device playtesting.
 
+## Driving update · 1.23.0
+
+Try a glancing rock hit in **Rockridge Heights** or a jump from **Civic Jump**. The open terrain driving model covers Solara Bay, Red Canyon, Emerald Hills, Black Ice, Paradise Island and events that use those maps. Legacy highway and circuit physics are separate.
+
+- Three contact discs approximate the chassis. Impacts use relative speed, angle and car mass. Traffic and rivals briefly move and rotate off their lines, then settle back onto their routes.
+- Four ground samples drive suspension travel. Low rocks can launch the car. Offset impacts can start a barrel roll, severe drops can bounce, and trail vehicles have more suspension travel and softer landings. Overturned cars recover after 2.3 seconds. Missions recover at the last gate.
+- Crash fragments and dust share the existing particle pool. The camera stays level during rolls and returns to the selected view after landing. No new physics library or persistent damage.
+- Run `node tests/impact.cjs` for controlled impacts, falls, clearance and recovery. Device frame rates and the feel of camera feedback still need playtesting.
+
 ## District register
 
 | Travel ID | District | District features | Phase |

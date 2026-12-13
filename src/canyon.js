@@ -164,10 +164,10 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
       }
     return true;
   }
-  function block(x,z,r,floor=-Infinity){
-    const post={x,z,r,floor};
-    for(let i=Math.floor((x-r-2)/40);i<=Math.floor((x+r+2)/40);i++)
-      for(let j=Math.floor((z-r-2)/40);j<=Math.floor((z+r+2)/40);j++){
+  function block(x,z,r,floor=-Infinity,rockTop){
+    const post={x,z,r,floor,rockTop,ceiling:rockTop};
+    for(let i=Math.floor((x-r-3)/40);i<=Math.floor((x+r+3)/40);i++)
+      for(let j=Math.floor((z-r-3)/40);j<=Math.floor((z+r+3)/40);j++){
         const key=i+j*512;
         if(!walls.has(key))walls.set(key,[]);
         walls.get(key).push(post);
@@ -176,7 +176,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
   // One oriented box per city building instead of dozens of circular posts.
   function blockBox(x,z,yaw,width,depth,ceiling=Infinity){
     const c=Math.cos(yaw),s=Math.sin(yaw),a=width*.5,b=depth*.5;
-    const u=Math.abs(c)*a+Math.abs(s)*b+2,v=Math.abs(s)*a+Math.abs(c)*b+2;
+    const u=Math.abs(c)*a+Math.abs(s)*b+3,v=Math.abs(s)*a+Math.abs(c)*b+3;
     const wall={x,z,c,s,a,b,ceiling};
     for(let i=Math.floor((x-u)/40);i<=Math.floor((x+u)/40);i++)
       for(let j=Math.floor((z-v)/40);j<=Math.floor((z+v)/40);j++){
@@ -186,67 +186,156 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
       }
   }
   let velocity=0,yawRate=0,slide=0,vert=0,reverseDelay=0,topSpeed=car.terrain?1:kit?.94:1;
-  const s=state;
+  const s=state,[width,length,axle,,height]=car.z;
+  const mass=car.mass||1500,travel=car.terrain?.23:.12;
+  const wheels=s.travel=new Float32Array(4);
+  let vault=null,lateral=0,spin=0,pitchRate=0,rollRate=0,spring=0,stuck=0,contactTime=-10,rockTime=-10;
+  // Height offsets are relative to the axle plane. A wheel hanging over a
+  // ledge cannot pull the car down before the other tyres leave the ramp.
   function tilt(){
     const x=s.x,z=s.z,fx=Math.sin(s.h),fz=-Math.cos(s.h);
-    if(world.solara){
-      const ref=s.y,dist=car.z[2],wide=car.z[0];
-      const axis=(a,b,r)=>{
-        const ahead=sample(x+a*r,z+b*r,ref),behind=sample(x-a*r,z-b*r,ref);
-        // At the lip follow the last few metres of ramp, not the landing below.
-        return s.air?0:Math.abs(ahead-behind)>4?(ahead<behind?(s.floor-behind)/r:(ahead-s.floor)/r):(ahead-behind)/(2*r);
-      };
-      s.floor=sample(x,z,ref);s.terrain=surface(x,z,ref);
-      s.grade=axis(fx,fz,dist);s.cross=axis(-fz,fx,wide);
-      return;
-    }
-    const deck=region?world.deck(x,z):0;
-    const above=deck>0&&(deck<.25||s.onDeck||s.y>sample(x,z)+deck-.45);
-    s.onDeck=above;
-    const floor=(u,v)=>sample(u,v)+(above?world.deck(pe(u,world.cx-108,world.cx+94),pe(v,world.cz+93,world.cz+107)):0);
-    const slope=(a,b,d)=>(floor(x+a*d,z+b*d)-floor(x-a*d,z-b*d))/(2*d);
-    s.grade=slope(fx,fz,car.z[2]);s.cross=slope(-fz,fx,car.z[0]);
-    s.terrain=surface(x,z);s.floor=floor(x,z);
+    const deck=region&&!world.solara?world.deck(x,z):0;
+    s.onDeck=deck>0&&(deck<.25||s.onDeck||s.y>sample(x,z)+deck-.45);
+    const ref=world.solara?s.y:undefined;
+    s.floor=sample(x,z,ref)+(s.onDeck?deck:0);s.terrain=surface(x,z,ref);
+    if(s.air&&s.y>s.floor+2){s.grade=s.cross=0;return}
+    const probe=(a,b)=>{
+      const u=x+fx*a-fz*b,v=z+fz*a+fx*b;
+      const y=sample(u,v,ref)+(s.onDeck?world.deck(pe(u,world.cx-108,world.cx+94),pe(v,world.cz-93,world.cz+107)):0);
+      const diff=y-s.floor;
+      return Math.abs(diff)>2.5?NaN:diff;
+    };
+    const track=width*.86;
+    let fl=probe(axle,-track),fr=probe(axle,track),rl=probe(-axle,-track),rr=probe(-axle,track);
+    if(!Number.isFinite(fl))fl=-rr||0;
+    if(!Number.isFinite(fr))fr=-rl||0;
+    if(!Number.isFinite(rl))rl=-fr;
+    if(!Number.isFinite(rr))rr=-fl;
+    s.grade=pe((fl+fr-rl-rr)/(4*axle),-.95,.95);
+    s.cross=pe((fr+rr-fl-rl)/(4*track),-.95,.95);
+    const a=s.grade*axle,b=s.cross*track;
+    wheels[0]=pe(fl-a+b,-travel,travel);wheels[1]=pe(fr-a-b,-travel,travel);
+    wheels[2]=pe(rl+a+b,-travel,travel);wheels[3]=pe(rr+a-b,-travel,travel);
   }
   function warp(point){
-    velocity=yawRate=slide=vert=reverseDelay=0;
-    s.trial=null;s.onDeck=false;s.y=world.solara?point.y:-Infinity;
-    for(const c of traffic.cars)if(Math.hypot(point.x-c.x,point.z-c.z)<6)c.s=Tt(c.s+12*c.dir,c.length);
+    velocity=yawRate=slide=vert=reverseDelay=lateral=spin=pitchRate=rollRate=spring=stuck=0;
+    vault=null;s.rail=false;s.cameraH=point.h;contactTime=rockTime=-10;
+    s.trial=null;s.onDeck=false;s.landing=-10;s.y=world.solara?point.y:-Infinity;
+    for(const c of traffic.cars)if(Math.hypot(point.x-c.x,point.z-c.z)<6){
+      c.s=Tt(c.s+12*c.dir,c.length);c.shunt=null;
+    }
     traffic.tick(0);
-    s.wheelAngle=s.accel=s.edgeTime=0;s.braking=false;
-    Object.assign(s,{x:point.x,z:point.z,h:point.h,body:point.h,v:0,smack:0,reverse:false,boost:0,turn:0,drift:0,air:false});
+    s.wheelAngle=s.accel=s.edgeTime=s.compression=s.shake=s.lift=s.flight=0;s.braking=false;
+    Object.assign(s,{x:point.x,z:point.z,h:point.h,body:point.h,v:0,smack:0,reverse:false,boost:0,turn:0,drift:0,air:false,tumbling:false,overturned:false});
     tilt();s.y=s.floor;s.pitch=Math.atan(s.grade);s.roll=Math.atan(s.cross);
   }
   warp(world.stops[start]);
-  // Push the player off another car. Rivals move with the race, so only a real
-  // difference in speed counts as a hit against them.
-  function strike(c,rival=false){
-    const dx=s.x-c.x,dz=s.z-c.z;
-    if(dx*dx+dz*dz>23||s.y-s.floor>2||world.solara&&Math.abs(c.y-s.y)>2.6)return false;
-    const along=pe(dx*Math.sin(c.h)-dz*Math.cos(c.h),-1.3,1.3);
-    const u=dx-along*Math.sin(c.h),v=dz+along*Math.cos(c.h),r=car.z[0]+1;
-    const d=Math.hypot(u,v);
-    if(d>=r||d<.001)return false;
-    s.x+=u/d*(r-d+.03);s.z+=v/d*(r-d+.03);
-    if(rival){
-      const closing=velocity-c.v*Math.cos(s.h-c.h);
-      const end=Math.abs(along)>1.29;
-      if(end&&Math.abs(closing)>5){
-        s.hitX=0;s.hitZ=-Math.sign(closing)*car.z[1];
-        s.smack=pe(Math.abs(closing)/26);s.count++;
-      }
-      velocity=end?velocity-closing*.9:velocity*.996;
-      return true;
+  function impact(speed,x,z){
+    if(speed<2||s.clock-contactTime<.24&&speed/29<s.smack+.35)return;
+    s.hitX=x;s.hitZ=z;s.smack=pe(speed/29);s.shake=Math.max(s.shake,s.smack);
+    s.count++;contactTime=s.clock;
+  }
+  function collide(o,other){
+    const hit=chassisHit(s,car,o,other);
+    if(!hit)return false;
+    const {nx,nz,arm,depth,forward,side}=hit;
+    const ratio=other?other.mass/(mass+other.mass):1;
+    const push=depth+.002;
+    s.x+=nx*push;s.z+=nz*push;
+    let closing=-velocity*forward-lateral*side;
+    if(other){
+      const pace=o.hold?0:o.speed??o.v;
+      closing+=pace*(Math.sin(o.h)*nx-Math.cos(o.h)*nz);
+      if(o.shunt)closing+=o.shunt.vx*nx+o.shunt.vz*nz;
     }
-    c.hold=.8;
-    if(Math.abs(velocity)>3){
-      s.hitX=0;s.hitZ=-Math.sign(velocity)*car.z[1];
-      s.smack=pe(Math.abs(velocity)/26);s.count++;velocity*=-.16;
+    if(closing<=0)return true;
+    const rock=o.rockTop!=null;
+    const rise=rock?o.rockTop-s.y:0;
+    const canLaunch=rise>0&&rise<3.2&&closing>10&&s.clock-rockTime>.35;
+    // Carry some forward speed over low rocks when there is enough lift
+    // to clear them. Ignore just that rock while climbing its sloped face.
+    const clear=canLaunch&&rise<1.55&&closing>23;
+    if(clear)vault=o;
+    const normal=closing*ratio*(clear?.42:rock?1.05:1.14);
+    velocity+=forward*normal;lateral+=side*normal;
+    const friction=pe(closing*.004,0,.19);
+    velocity*=1-friction;lateral*=1-friction;
+    spin=pe(spin+side*arm*normal*.091*1500/mass,-5.4,5.4);
+    if(other&&closing>1)shuntCar(o,hit,closing*1.14*(1-ratio),s);
+    impact(closing*(other?.55+.6*ratio:1),-side*width,-arm+forward*width);
+    // A low shoulder acts as a ramp. Tall outcrops take a solid frontal
+    // impact, while an offset strike imparts much more roll than pitch.
+    if(canLaunch){
+      const launch=pe((closing-7)*(.46-.07*rise)*Math.sqrt(1500/mass),0,15);
+      vert=Math.max(vert,launch);
+      rollRate=pe(-side*launch*.68*height/1.4,-7,7);
+      pitchRate=pe(launch*arm/length*.43,-4.4,4.4);
+      s.air=true;s.tumbling=launch>5;rockTime=s.clock;
     }
     return true;
   }
+  function strike(c,rival=false){
+    const dx=s.x-c.x,dz=s.z-c.z;
+    if(dx*dx+dz*dz>36||Math.abs((c.y??sample(c.x,c.z))-s.y)>1.75)return false;
+    // Cache the dimensions and stock mass only for traffic within reach.
+    const model=rival?c.model:(c.collisionModel??=Go(expeditionModels[c.paint%expeditionModels.length]));
+    return collide(c,model);
+  }
+  function suspension(dt){
+    const slope=Math.atan(s.grade),bank=Math.atan(s.cross);
+    const groundRate=(velocity*s.grade+lateral*s.cross)/Math.hypot(1,s.grade);
+    vert-=9.81*dt;s.y+=vert*dt;
+    if(s.y>s.floor+.001){
+      s.air=s.y-s.floor>.08||s.air;
+      if(s.air){
+        s.flight+=dt;
+        if(!s.tumbling){
+          s.pitch=nt(s.pitch,Math.atan2(vert,Math.max(8,s.v)),dt*3);
+          s.roll*=Math.exp(-dt*.6);
+        }
+        s.pitch+=pitchRate*dt;s.roll+=rollRate*dt;
+        pitchRate*=Math.exp(-dt*.19);rollRate*=Math.exp(-dt*.19);
+      }
+    }else{
+      const drop=groundRate-vert,hard=s.flight>.09&&drop>4;
+      s.air=false;s.y=s.floor;vert=groundRate;
+      if(hard){
+        spring=Math.min(4,drop*.22);s.landing=s.clock;
+        s.shake=Math.max(s.shake,pe((drop-4)/26));
+        const severe=drop>(car.terrain?23:19);
+        if(severe||s.tumbling){
+          impact(drop,Math.sign(s.roll-bank)*width,-Math.sign(s.pitch-slope)*length);
+          const bounce=pe(drop*(car.terrain?.18:.28),0,8);
+          if(bounce>1.6){
+            vert+=bounce;s.air=true;
+            pitchRate=pe(pitchRate*.52-Math.sin(s.pitch-slope)*drop*.16,-5,5);
+            rollRate=pe(rollRate*.62-Math.sin(s.roll-bank)*drop*.21,-7,7);
+            s.tumbling=true;
+          }
+          velocity*=.72;lateral*=.72;
+        }
+      }
+      s.flight=0;
+      if(!s.air){
+        pitchRate=rollRate=0;s.tumbling=false;
+        // Convert a nose-over landing to an equivalent roof-down attitude.
+        if(Math.cos(s.pitch-slope)<0){s.h+=tt;velocity*=-1;lateral*=-1;s.roll+=tt;s.pitch=tt-s.pitch}
+        s.overturned=Math.cos(s.roll-bank)<0;
+        s.pitch=slope+ja(s.pitch-slope)*Math.exp(-dt*15);
+        const target=bank+(s.overturned?tt:0);
+        s.roll=target+ja(s.roll-target)*Math.exp(-dt*14);
+      }
+    }
+    spring-=(s.compression*235+spring*17)*dt;
+    s.compression=pe(s.compression+spring*dt,-travel*.55,travel);
+    const roll=s.roll-(s.air?0:bank),pitch=s.pitch-(s.air?0:slope);
+    const support=Math.abs(Math.sin(roll)*Math.cos(pitch))*width+Math.abs(Math.sin(pitch))*length+
+      Math.abs(Math.cos(roll)*Math.cos(pitch))*height*.5;
+    s.lift=Math.max(0,support-height*.5-.06-(s.y-s.floor));
+  }
   function step(dt,input){
-    s.clock+=dt;s.smack*=Math.exp(-dt*5);
+    s.clock+=dt;s.smack*=Math.exp(-dt*5);s.shake*=Math.exp(-dt*7);
+    const free=s.air||s.overturned;
     const type=s.terrain,rough=type!==0,hand=input.hand;
     const {grip,drive,resist:resistance,top:pace,climb}=surfaceFeel(car,type,kit,world.ice);
     if(input.brake&&velocity<.1&&!input.gas)reverseDelay+=dt;else reverseDelay=0;
@@ -254,73 +343,79 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     const braking=reverse?input.gas:input.brake;
     const gas=reverse?input.brake:input.gas;
     s.braking=!!(braking||hand);
-    const boost=input.nitro&&s.nitro>0&&gas&&!reverse&&!s.air;
+    const boost=input.nitro&&s.nitro>0&&gas&&!reverse&&!free;
     s.nitro=pe(s.nitro+(boost?-1:car.refill)*dt,0,car.tank);
     s.boost=nt(s.boost,boost?1:0,dt*10);
     topSpeed+=(pace-topSpeed)*Math.min(1,dt*1.5);
     const top=reverse?10:car.speed/3.6*topSpeed;
     const load=pe(s.v/top,0,1.4);
     const power=gas*(car.acc*drive*car.traction*(1-.85*load**2.4)+(boost?car.thrust:0));
-    const force=s.air?0:(reverse?-1:1)*power-9.81*(s.grade>0?climb:1)*s.grade/Math.hypot(1,s.grade);
-    const drag=s.air?0:resistance+.48*load**2+(braking*14*car.brakes+(hand?5.8:0))*grip;
+    const force=free?0:(reverse?-1:1)*power-9.81*(s.grade>0?climb:1)*s.grade/Math.hypot(1,s.grade);
+    const drag=free?0:resistance+.48*load**2+(braking*14*car.brakes+(hand?5.8:0))*grip;
     const prev=velocity;
     velocity+=force*dt;
     velocity=Math.sign(velocity)*Math.max(0,Math.abs(velocity)-drag*dt);
-    if(!gas&&Math.abs(velocity)<.12&&Math.abs(force)<3)velocity=0;
-    velocity=pe(velocity,-11,top*1.3);
+    if(!free&&!gas&&Math.abs(velocity)<.12&&Math.abs(force)<3)velocity=0;
+    if(!free){
+      velocity=pe(velocity,Math.min(-11,prev),top*1.3);
+      lateral*=Math.exp(-dt*grip*(hand?1.45:3.65));
+    }
+    if(s.overturned){velocity*=Math.exp(-dt*2);lateral*=Math.exp(-dt*2)}
     s.accel=(velocity-prev)/dt;
     const steer=input.turn*(.75+.25*Math.abs(input.turn));
     const curve=1/Math.hypot(4.15,s.v*s.v/(car.grip*grip*(1.24+.038*Math.min(32,s.v))));
     s.wheelAngle=nt(s.wheelAngle,steer*pe(curve*car.z[2]*2,.09,.58),dt*14);
     const yaw=steer*velocity*curve*(hand?1.32:1);
-    yawRate=nt(yawRate,s.air?0:yaw,dt*(hand?6:10)*car.response);
-    s.h+=yawRate*dt;
+    yawRate=free?0:nt(yawRate,yaw,dt*(hand?6:10)*car.response);
+    // Rotate the chassis independently of its momentum during a spin.
+    const turn=spin*dt;
+    if(turn){
+      const a=Math.sin(turn),b=Math.cos(turn),v=velocity;
+      velocity=b*v+a*lateral;lateral=b*lateral-a*v;
+      spin*=Math.exp(-dt*(s.air?.35:2.45));
+      if(Math.abs(spin)<.01)spin=0;
+    }
+    s.h+=yawRate*dt+turn;
     s.turn=pe(yawRate*velocity/(car.grip*1.8),-1,1);
     s.drift=nt(s.drift,pe(Math.abs(s.turn)*(hand?1.2:rough?.32*(car.loose||1):.09)),dt*6);
     slide=nt(slide,Math.sign(s.turn)*s.drift*.48,dt*6);
-    s.body=s.h+slide;
-    const distance=velocity*dt/Math.hypot(1,s.grade);
-    s.x+=Math.sin(s.h)*distance;s.z-=Math.cos(s.h)*distance;
+    const distance=velocity*dt/(s.air?1:Math.hypot(1,s.grade));
+    s.x+=Math.sin(s.h)*distance+Math.cos(s.h)*lateral*dt;
+    s.z-=Math.cos(s.h)*distance-Math.sin(s.h)*lateral*dt;
     traffic.tick(dt,s);
     for(const c of traffic.cars)strike(c);
     const obstacles=walls.get(hash(s.x,s.z));
     if(obstacles)for(const o of obstacles){
-      if(s.y>o.ceiling||s.y+2<o.floor)continue;
-      let dx=s.x-o.x,dz=s.z-o.z;
-      if(o.a!=null){
-        const a=pe(dx*o.c-dz*o.s,-o.a,o.a),b=pe(dx*o.s+dz*o.c,-o.b,o.b);
-        dx-=a*o.c+b*o.s;dz-=b*o.c-a*o.s;
-      }
-      const r=(o.r||0)+car.z[0],d2=dx*dx+dz*dz;
-      if(d2>=r*r)continue;
-      const len=Math.sqrt(d2)||.001;
-      s.x+=dx/len*(r+.02-len);s.z+=dz/len*(r+.02-len);
-      if(Math.abs(velocity)>2){
-        s.smack=pe(Math.abs(velocity)/30);s.count++;
-        s.hitX=-car.z[0]*(dx*Math.cos(s.h)+dz*Math.sin(s.h))/len;
-        s.hitZ=-Math.sign(velocity)*car.z[1];
-      }
-      velocity*=-.13;
+      if(s.y>o.ceiling||s.y+height<o.floor||o===vault&&s.clock-rockTime<.4)continue;
+      if(o.r&&(s.x-o.x)**2+(s.z-o.z)**2>(o.r+length)**2)continue;
+      collide(o,null);
     }
-    if(world.solara&&world.constrain(s,car.z[0])){
-      if(!s.rail&&Math.abs(velocity)>4){s.count++;s.smack=.35;velocity*=.78}
+    const beforeX=s.x,beforeZ=s.z;
+    if(world.solara&&world.constrain(s,width)){
+      const dx=s.x-beforeX,dz=s.z-beforeZ,d=Math.hypot(dx,dz);
+      if(d>.0001){
+        const f=(dx*Math.sin(s.h)-dz*Math.cos(s.h))/d,r=(dx*Math.cos(s.h)+dz*Math.sin(s.h))/d;
+        const speed=Math.max(0,-velocity*f-lateral*r);
+        velocity+=1.06*speed*f;lateral+=1.06*speed*r;
+        if(!s.rail)impact(speed,-r*width,f*length);
+      }
       s.rail=true;
     }else s.rail=false;
-    if(Math.abs(s.x)>boundary||Math.abs(s.z)>boundary||region&&sample(s.x,s.z,s.y)<(world.solara?world.lakeLevel(s.x,s.z):0)-.35){
+    if(Math.abs(s.x)>boundary||Math.abs(s.z)>boundary||region&&s.y<(world.solara?world.lakeLevel(s.x,s.z):0)-.35){
       warp(world.nearest(s.x,s.z));s.edgeTime=s.clock+2;return;
     }
-    s.v=Math.abs(velocity);s.reverse=velocity<-.08;
+    s.v=Math.hypot(velocity,lateral);s.reverse=velocity<-.08;
+    if(!s.tumbling&&!s.overturned)s.cameraH=s.h;
     s.s+=distance;s.distance+=Math.abs(distance);
     if(!s.mission&&!world.solara){if(region)frontierActivities(world,s);else dustActivities(s)}
     tilt();
-    const groundRate=velocity*s.grade/Math.hypot(1,s.grade);
-    vert-=9.81*dt;
-    s.y+=vert*dt;
-    if(s.y<=s.floor+.001){
-      s.y=s.floor;vert=groundRate;s.air=false;
-    }else s.air=s.y-s.floor>.08;
-    s.pitch=nt(s.pitch,Math.atan(s.air?vert/Math.max(6,s.v):s.grade),dt*14);
-    s.roll=nt(s.roll,Math.atan(s.cross),dt*13);
+    suspension(dt);
+    s.body=s.h+slide;
+    const trapped=!s.air&&(s.overturned||s.v<1&&input.gas&&!input.brake&&!hand&&s.clock-contactTime<4);
+    stuck=trapped?stuck+dt:0;
+    if(stuck>(s.overturned?2.3:3.4)){
+      warp(world.nearest(s.x,s.z));s.edgeTime=s.clock+2;
+    }
   }
   return {canyon:true,car,world,traffic,state,step,block,blockBox,vacant,get kit(){return kit},
     switchKit(){if(!car.terrain)kit=!kit},warp,strike,zone:()=>0,opponents:[],
