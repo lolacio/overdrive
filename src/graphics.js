@@ -1,6 +1,7 @@
 // The four lightweight models are already generated and cached by starters.py.
 // Load them only when entering an expedition. The player model stays separate.
 const expeditionModels=[36,37,38,42];
+const expeditionBodies=w=>w.solara?[...expeditionModels,44,40]:expeditionModels;
 const graphicsTiers=[
   {tree:100,building:620,reach:9000,car:52,mid:150,traffic:1800,grass:80,ground:900,aniso:2,shadow:0},
   {tree:140,building:850,reach:9000,car:85,mid:230,traffic:1800,grass:115,ground:1200,aniso:4,shadow:2048},
@@ -108,7 +109,8 @@ function expeditionFleet(scene,drive){
   if(!drive.maps)return ()=>{};
   const cars=[...drive.traffic.cars,...drive.parked],profile=drive.profile,w=drive.world;
   const paint=trafficPaint.map(value=>new we(value));
-  const fleet=expeditionModels.map((id,index)=>{
+  const bodies=expeditionBodies(w);
+  const fleet=bodies.map((id,index)=>{
     const body=ko[id+je.length],material=lt(0xffffff,.24,.45,{side:Ut});
     material.envMapIntensity=1.36;
     material.onBeforeCompile=shader=>{
@@ -155,13 +157,13 @@ function expeditionFleet(scene,drive){
       const d=(c.x-x)**2+(c.z-z)**2;
       if(d>profile.traffic**2||!seen(c.x,c.z,d))continue;
       const level=d>profile.mid**2?2:d>profile.car**2?1:0;
-      const id=c.paint%fleet.length,mesh=fleet[id][level],slot=mesh.count++;
+      const id=c.display==null?c.paint%expeditionModels.length:expeditionModels.length+c.display,mesh=fleet[id][level],slot=mesh.count++;
       const r=Math.cos(c.h),t=Math.sin(c.h),y=c.y??w.sample(c.x,c.z);
       const slope=(a,b)=>c.y!=null?0:Math.atan((w.sample(c.x+a,c.z+b)-w.sample(c.x-a,c.z-b))*.5);
       anchor.position.set(c.x,y+.021,c.z);
       anchor.rotation.set(c.pitch??slope(t,-r),-c.h,slope(r,t),'YXZ');anchor.updateMatrix();
       mesh.setMatrixAt(slot,anchor.matrix);mesh.setColorAt(slot,paint[c.paint%paint.length]);
-      c.spin=((c.spin||0)-(c.hold?0:c.v||0)*dt/je[expeditionModels[id]].z[9])%zn;
+      c.spin=((c.spin||0)-(c.hold?0:c.v||0)*dt/je[bodies[id]].z[9])%zn;
       mesh.geometry.attributes.motion.setXY(slot,c.spin,c.hold?1:0);
       if(d<450**2)shadows.setMatrixAt(shadows.count++,matrix.multiplyMatrices(anchor.matrix,contact.matrix));
     }

@@ -19,6 +19,7 @@ function solaraAtlas(w){
   }
   c.putImageData(im,0,0);
   c.translate(side/2,side/2);c.scale(side/w.span,side/w.span);
+  parkLinks(c,w,true);
   c.lineJoin='round';c.lineCap='round';
   for(const kind of ['trail','street','avenue','ramp','motorway']){
     const width={trail:14,street:18,avenue:24,ramp:17,motorway:34}[kind];

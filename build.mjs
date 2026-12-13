@@ -187,8 +187,8 @@ replace('s(v,r-.12,a,T.drift>.27&&T.v>7,P)', 's(v,r-.12,a,!T.air&&!T.terrain&&T.
 const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
-replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.18.0")');
+replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
+replace('At("Version","1.5.1")','At("Version","1.19.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">6 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&/^section[01]$/.test(i)){if(offRoad(ft)!==(i==="section1")){ft=Ps.find(id=>offRoad(id)===(i==="section1"));Hn()}return}`);
@@ -200,7 +200,7 @@ replace('Je?.name||sn[i].name','canyonLaunch?(canyonLaunch.race?.name||frontierC
 replace('n=Je?Wm(Je,t):kt?', 'n=canyonLaunch?expedition(t):Je?Wm(Je,t):kt?');
 replace('return Uy();let e=me.state','return Uy();if(me.mission)return desertResult();let e=me.state');
 replace('if(kt)for(let r of[0,1,6,7])','if(kt&&!canyonLaunch)for(let r of[0,1,6,7])');
-replace('try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0))])}', 'if(n.canyon)for(const id of expeditionModels)s.add(id);try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0)),n.canyon?prepareExpedition(n,he.quality):null])}');
+replace('try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0))])}', 'if(n.canyon)for(const id of expeditionBodies(n.world))s.add(id);try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0)),n.canyon?prepareExpedition(n,he.quality):null])}');
 replace('function ky(){ag(),Os=me.zone(),','function ky(){ag();Os=me.zone();if(me.canyon){Wn.far=me.world.region?11500:3200;Wn.updateProjectionMatrix();li.toneMappingExposure=.97;Mn=canyonScene(me,bn);return;}');
 replace('if(Wy(e,i),Vy(e),kt)return Gy(i);','Wy(e,i);Vy(e);if(me.canyon)return Mn.render(i);if(kt)return Gy(i);');
 replace('TouchCtl.rebuilt()}function St(',`TouchCtl.rebuilt();if(me.mission){

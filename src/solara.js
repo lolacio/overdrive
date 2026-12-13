@@ -118,15 +118,49 @@ function solaraWorld(){
   }
   road('Beacon Point','street',[[4450,4940],[4540,5100],[4570,5320],[4570,5630]]);
   for(const r of roads)if(['Cape Loop','Pearl Crescent'].includes(r.name))trafficLoops.push({id:r.id,n:r.name==='Cape Loop'?6:3,v:13});
+  // Split all approaches at the tangent of each garden circle. No straight
+  // ribbon or vehicle path continues across the fountain island.
+  const westStart=roads.length,circles=[-2825,-2020],piazza=490;
+  for(const x of circles){
+    road('Piazza delle Palme','avenue',Array.from({length:16},(_,k)=>
+      [x+38*cos(k*zn/16),piazza+38*sin(k*zn/16)]),true);
+    for(const side of [-1,1])road('Museum Steps','street',[[x,piazza+side*38],[x,piazza+side*160]]);
+  }
+  const arcade=road('Via Aurelia','avenue',[[-2787,piazza],[-2058,piazza]]);
+  road('Via Aurelia','avenue',[[-3020,piazza],[-2863,piazza]]);
+  road('Via Aurelia','avenue',[[-1982,piazza],[-1810,piazza]]);
+  road('Cortile','street',[[-3020,-485],[-1810,-485]]);
+  road('Opera Lane','street',[[-3020,155],[-1810,155]]);
+  road('Atelier Row','street',[[-3020,-164],[-1810,-164]]);
+  road('Via Roma','avenue',[[-2230,970],[-2230,1280],[-2490,1460],[-2630,1520]]);
+  const enclaves=[];
+  for(const [x,z,entry] of [[-5270,525,122],[-4410,2360,2104]]){
+    const loop=road('Laurel Mews','street',Array.from({length:12},(_,k)=>
+      [x+201*sin(k*zn/12),z-122*cos(k*zn/12)]),true);
+    const approach=road('Cypress Gate','street',[[x,entry],[x,z-122]]);
+    enclaves.push({x,z,loop,approach});
+    trafficLoops.push({id:loop,n:3,v:10});
+  }
+  // Coordinates shared by the cut grass texture, pins and atlas. Each
+  // quadratic runs from the tee, through a bend, to the putting green.
+  const links=[
+    [-4706,1491,-5020,1510,-5348,1386],[-5345,1460,-5070,1570,-4698,1569],
+    [-4710,1651,-5075,1674,-5355,1570],[-5330,1776,-5030,1905,-4717,1879],
+    [-4706,1966,-4970,1984,-5314,1870],[-5292,1967,-5010,2076,-4708,2064],
+    [-4470,1452,-4355,1389,-4259,1357],[-4247,1440,-4357,1488,-4476,1530],
+    [-4458,1635,-4355,1586,-4248,1524],[-4568,1865,-4336,1783,-4197,1685],
+    [-4161,1778,-4359,1898,-4560,1960],[-4554,2072,-4280,2017,-4103,1890]
+  ];
+  const westEnd=roads.length;
   const districts=[
     ['Downtown',-640,-500,'Civic Jump 125 m south · Arbor Tunnel'],
     ['Palm Beach',-1680,walkZ(-1680),'Resort promenade · Sunbridge underpass'],
     ["Millionaire's Islands",1670,3920,'Yacht Basin · Pearl Causeway'],
     ['Neon District',850,1530,'Prism Jump 135 m south · Pulse Tunnel'],
-    ['Arts Quarter',-2230,650,'Gallery Walk · canal crossings'],
+    ['Arts Quarter',-2605,piazza,'Via Aurelia · sculpture gardens'],
     ['Port Solara',4270,1440,'Harbour Circuit · East Pier'],
     ['International Airport',3800,-3300,'Terminal Drive · Aviation Parkway'],
-    ['Laurel Park',-4980,830,'Garden terraces · Country Club Drive'],
+    ['Laurel Park',-4656,1455,'Country Club Drive · Cypress gates'],
     ['Cypress Wetlands',870,-4910,'Heron Trail · loose gravel'],
     ['Country Estates',-1200,-5490,'Vineyard Way · Oak Hollow'],
     ['Coastal Keys',380,5150,'Reef tunnels · Beacon Point'],
@@ -153,6 +187,13 @@ function solaraWorld(){
   function shore(x,z){
     let d=min(strand(x)-z,
       5360+212*sin(z/418)+131*cos(z/263)-x,x+5770+93*sin(z/384),z+5820+64*cos(x/263));
+    if(x< -4800&&x> -5300&&z>1500&&z<2040){
+      // Two long, shallow water hazards between adjacent fairways.
+      for(const [u,v] of [[-5080,1584],[-5020,1927]]){
+        const r=hypot((x-u)*.25,z-v-.17*(x-u));
+        d=min(d,(r-13)*3);
+      }
+    }
     if(z>3100){
       const sx=x+44*sin(z/115+x/146),sz=z+52*cos(x/185+z/245);
       for(const [a,b,r] of pearls)d=max(d,r*1.09-hypot(sx-a,(sz-b)*1.16));
@@ -319,27 +360,31 @@ function solaraWorld(){
     const grid=['Civic Quarter','Mirage','Promenade','River Avenue','Garden Walk','Lido Boulevard','Crown Avenue','Club Row','North Quay'].includes(name);
     const express=id===cross||id===coast;
     const strip=['Palm Promenade','Yacht Basin','Pearl Causeway','Pearl Crescent','Private Drive','Resort Row','Ocean Drive','Beach Access','Cape Loop','Beacon Point'].includes(name);
-    if(!grid&&!express&&!strip)continue;
+    const west=['Arts Quarter','Gallery Walk','Laurel Crescent','Garden Terrace','Villa Verde','Country Club Drive','Banyan Lane'].includes(name)||id>=westStart&&id<westEnd;
+    if(!grid&&!express&&!strip&&!west)continue;
     for(let i=0;i<path.length-1;i++){
       const a=path[i],b=path[i+1];
       if(a.bridge||b.bridge||a.high)continue;
-      if(strip){
+      if(west){
+        if(name==='Villa Verde'&&a.z<0||a.z>2440||a.x> -1420)continue;
+        a.street='west';
+      }else if(strip){
         if(a.z<2450)continue;
         a.street='shore';
       }else{
         if(express&&(abs(a.x)>1500||a.z< -1940||a.z>2200))continue;
         a.street=a.z>=880?'mirage':'civic';
       }
-      const gap=strip?6:1.5;
+      const gap=strip||west?6:1.5;
       if(!locate(a.x,a.z,a.y,gap,id)&&!locate(b.x,b.z,b.y,gap,id))a.walk=true;
-      if(grid){
+      if(grid||west&&id<westStart){
         const branch=locate(a.x,a.z,a.y,14,id);
         if(branch)a.crossing=branch.d-branch.road.width;
       }
     }
   }
   function paving(x,z){
-    return abs(x)<1336&&z> -1050&&z<2140||abs(x)<1370&&abs(z+1940)<66;
+    return x> -3070&&x< -1760&&abs(z)<1020||abs(x)<1336&&z> -1050&&z<2140||abs(x)<1370&&abs(z+1940)<66;
   }
   function sidewalk(x,z,ref){
     const hit=locate(x,z,ref,8);
@@ -392,6 +437,6 @@ function solaraWorld(){
   }
   const stops=districts.map(([name,x,z,desc])=>({...nearest(x,z),name,desc}));
   return {region:solaraRegion,solara:true,isle:true,edge,span,step,size,stride,height,roads,paths,stops,
-    ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,seafront,quay,islets,
+    circles,piazza,arcade,enclaves,links,ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,seafront,quay,islets,
     cards:[],service:()=>false,paved:i=>roads[i].kind!=='trail'};
 }

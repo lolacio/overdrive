@@ -41,6 +41,16 @@ Road 116 is Palm Promenade, 117 is Yacht Basin, 118–120 are the private drives
 
 Focused checks covered network connectivity, all 12 starts, the two Sunbridge heights, marina depth, private islands, tunnel entries and a few driver views in Chromium. Extended play, iPad frame timing and the full terrain and collision audit remain for Phase 8.
 
+## Phase 5 · Laurel Park and the Arts Quarter · 1.19.0
+
+Solara Bay has 139 connected paths totalling 348.1 km. Visit either new start from the Open Worlds map by day or night. This phase changes free drive only.
+
+- **5 Arts Quarter** starts eastbound on Via Aurelia. Look left for the first car showroom, pass beneath the two gallery bridges and follow the boulevard to the bronze fountain. The museum courtyard opens on the left between the bridges. Two garden circles link the shopping street to the grid. Turn south toward Gallery Walk for the other retail blocks and Via Roma.
+- **8 Laurel Park** faces south on Country Club Drive. The clubhouse and four tennis courts are on the left, with fairways on both sides of the drive. Turn left at the second Garden Terrace intersection, then right through Cypress Gate for the private loop. The other gated community is south of Villa Verde, west of Country Club Drive.
+- Two sets of six golf holes share a grass mask and the map's curved fairway paths. The ponds use the existing water renderer. Tennis, golf and the four dealerships are scenery. The display cars use the generated Senka GT and Rei RS. The player garage, mission progression, credits and saves are unchanged.
+- src/solara-suburbs.js contains the models and lot placement. The arch spans and gatehouses leave both lanes clear. Road IDs 122–127 are the garden circles and their approaches, 128–130 are Via Aurelia, 131–134 are the cross streets and Via Roma, and 135–138 are the two private loops and gates.
+- Focused checks cover connected routes, all starts, the four approaches at each circle, both gated loops and dry tees and greens. Long drives, detailed collision checks and device frame timing remain for Phase 8.
+
 ## District register
 
 | Travel ID | District | District features | Phase |
@@ -49,10 +59,10 @@ Focused checks covered network connectivity, all 12 starts, the two Sunbridge he
 | 2 | Palm Beach | Resorts, Palm Promenade, clubs and beaches | 4 · built |
 | 3 | Millionaire's Islands | Yacht Basin, Pearl Causeway and private estates | 4 · built |
 | 4 | Neon District | Mirage arch, observation wheel, retail, Prism Jump and Pulse Tunnel | 3 · built |
-| 5 | Arts Quarter | Mediterranean architecture, plazas and galleries | 5 |
+| 5 | Arts Quarter | Via Aurelia, museum courts, boutiques and showrooms | 5 · built |
 | 6 | Port Solara | Cranes, shipping terminals, containers, routes through warehouses | 6 |
 | 7 | International Airport | Runways, terminal, private jets and drivable hangars | 6 |
-| 8 | Laurel Park | Gated estates, country club, golf and tennis | 5 |
+| 8 | Laurel Park | Gated estates, country club, golf and tennis | 5 · built |
 | 9 | Cypress Wetlands | Mangroves, trails and low bridges | 7 |
 | 10 | Country Estates | Rural estates and vineyards | 7 |
 | 11 | Coastal Keys | Reef tunnels, ocean bridges and Beacon Point | 4 · built |
@@ -60,14 +70,13 @@ Focused checks covered network connectivity, all 12 starts, the two Sunbridge he
 
 ## Implementation notes
 
-- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–121 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
+- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–138 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
 - Use world.ground for land, world.sample(x,z,referenceHeight) for vehicle decks and world.locate(x,z,referenceHeight,margin) for road clearance. Leave shoulders and junctions clear. District numbers in the UI start at 1, district() and stops start at 0.
 - src/solara-scene.js streams high-detail terrain and infrastructure in 600 m sectors over resident lower-resolution geometry. Reuse shared materials, instance repeated assets, provide distant silhouettes and dispose sector geometry on eviction. src/solara-map.js draws the atlas and minimap from the same world. Traffic uses the generated vehicle fleet in src/graphics.js.
 - Build with node build.mjs and run node tests/solara.cjs for connectivity, spawn, tunnel and deck checks. Ship the content-hashed script, index.html and sw.js together. Keep checks focused between phases. The owner tests on an M4 iPad. Sustained 60 FPS is a target and has not been measured here.
 
 ## Remaining work · one phase per prompt
 
-5. Build Laurel Park and the Arts Quarter. Include gated communities, modern villas, tree-lined avenues, landscaped roundabouts, golf, tennis, country clubs, luxury outdoor retail, premium car dealerships and Mediterranean architecture.
 6. Build the international airport and Port Solara. Include multiple runways and taxiways, detailed aircraft, private terminals, accessible hangars, multi-storey parking, ships, cranes, container courses, service tunnels and maintenance roads.
 7. Build out tropical wetlands, dense forests, countryside estates, farms, cliffside villas, mountain roads, off-road trails, waterfalls, lakes, city overlooks, hidden roads and jumps.
 8. Audit terrain seams, floating objects, collisions, road connectivity, grades, skyline and scenery transitions, traffic, sparse areas, geometry, textures, shadows, memory and sustained iPad performance. Cover high-speed district crossings and extended play across the entire map.

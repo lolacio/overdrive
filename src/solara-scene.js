@@ -3,10 +3,12 @@
 function solaraMaterials(drive){
   const maps=drive.maps;
   const ground=lt(0xffffff,0,.93),road=lt(0xffffff,0,.79,{side:Ut,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  maps.links=parkTurf(drive.world);
   ground.onBeforeCompile=s=>{
+    s.uniforms.links={value:maps.links};
     s.uniforms.lawn={value:maps.grass};s.uniforms.dunes={value:maps.sand};s.uniforms.rock={value:maps.rock};
     s.vertexShader='varying vec3 land;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n land=position;');
-    s.fragmentShader='uniform sampler2D lawn,dunes,rock;varying vec3 land;\n'+er+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='uniform sampler2D lawn,dunes,rock,links;varying vec3 land;\n'+er+'\n'+s.fragmentShader.replace('#include <color_fragment>',`
       vec2 p=land.xz;
       float n=.67*noise2(p*.007)+.33*noise2(p*.037);
       vec3 turf=texture2D(lawn,p*.136).rgb;
@@ -17,7 +19,19 @@ function solaraMaterials(drive){
       float slope=1.-abs(normalize(cross(dFdx(land),dFdy(land))).y);
       meadow=mix(meadow,vec3(.16,.15,.142)*(.48+3.9*crag),smoothstep(.027,.22,slope+.028*n));
       bool block=(abs(p.x)<1336.&&p.y> -1050.&&p.y<2140.)||(abs(p.x)<1370.&&abs(p.y+1940.)<66.);
+      if(p.x< -1759.&&p.x> -3070.&&abs(p.y)<1020.)block=true;
+      if(p.x< -3200.&&p.y>0.&&p.y<2440.)beach=1.-smoothstep(1.,2.8,land.y);
+      vec2 golfUV=(p-vec2(-5550.,1200.))/vec2(1536.,1024.);
+      if(all(greaterThan(golfUV,vec2(0.)))&&all(lessThan(golfUV,vec2(1.)))){
+        vec3 mask=texture2D(links,vec2(golfUV.x,1.-golfUV.y)).rgb;
+        float stripe=smoothstep(-.13,.13,sin(p.x*.32+p.y*.14));
+        vec3 cut=vec3(.13,.37,.065)*(.68+1.9*turf)*(.9+.16*stripe);
+        meadow=mix(meadow,cut,mask.r);
+        meadow=mix(meadow,vec3(.34,.57,.128)*(.79+.99*turf),mask.g);
+        meadow=mix(meadow,vec3(.98,.81,.54)*(.5+1.3*sand),mask.b);
+      }
       if(block){
+        beach=1.-smoothstep(.45,1.68,land.y);
         vec2 joints=abs(fract(p*.35)-.5);
         float line=smoothstep(.003,.017+length(fwidth(p))*.2,min(joints.x,joints.y));
         meadow=(vec3(.20,.194,.184)+.17*crag)*(.85+.15*line);

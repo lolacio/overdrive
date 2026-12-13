@@ -49,6 +49,20 @@ for(const [x,z,r] of w.islets){
   assert(w.ground(x,z)>3);
   assert(w.ground(x,z+r+28)<0);
 }
+// Garden circles have four connected approaches and an unpaved road
+// centre reserved for the fountain. Gates meet the private loops.
+assert.equal(w.stops[4].road,w.arcade);
+for(const x of w.circles){
+  assert(!w.locate(x,w.piazza));
+  const ring=w.locate(x+38,w.piazza)?.road;
+  assert(ring.loop&&links[ring.id].size===4);
+}
+for(const {loop,approach} of w.enclaves){
+  assert(links[approach].has(loop)&&links[approach].size===2);
+}
+for(const [x,z,,,u,v] of w.links){
+  assert(w.ground(x,z)>0&&w.ground(u,v)>0);
+}
 const reef=w.paths[w.coast].filter((p,i,path)=>p.reef&&!path[i-1]?.reef);
 assert.equal(reef.length,2);
 assert(drive.traffic.cars.every(c=>Number.isFinite(c.pitch+c.y)));

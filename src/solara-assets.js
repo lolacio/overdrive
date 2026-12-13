@@ -7,12 +7,14 @@ const bayFinish={
 };
 function bayLettering(){
   // One mipmapped mask for fascia, hotel crowns, direction panels and flags.
-  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=1024;
+  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=2048;
   const pen=canvas.getContext('2d');
-  pen.fillStyle='black';pen.fillRect(0,0,2048,1024);
+  pen.fillStyle='black';pen.fillRect(0,0,canvas.width,canvas.height);
   pen.fillStyle='white';pen.textAlign='center';pen.textBaseline='middle';
   const names=['A U R A','VELORA','MAISON LUNE','O R O','SABLE','PALMA','NOVA CLUB','ACQUA',
-    'MERIDIAN','THE COVE','SOLARA','MIRAGE','ARCADIA','V E S P E R','BAY LINE','ROOF   ↑   JUMP'];
+    'MERIDIAN','THE COVE','SOLARA','MIRAGE','ARCADIA','V E S P E R','BAY LINE','ROOF   ↑   JUMP',
+    'LAUREL CLUB','CYPRESS','A U R E L I A','MUSEO','TORINO GT','CAVALLO','L E N O X','GALLERIA',
+    'FIORI','ATELIER  Nº 7','LUCIA','P I A Z Z A','MARÉ','ROSSA','VIA ROMA','BEL CANTO'];
   names.forEach((name,i)=>{
     const x=256+i%4*512,y=128+Math.floor(i/4)*256;
     pen.font=(i%3?'bold 86px sans-serif':'90px serif');
@@ -74,10 +76,10 @@ function bayShader(shader,drive,lettering){
       skinGlow=base*(.19+.16*ripples);metalnessFactor=.49;roughnessFactor=.13;
     }else if(kind>=20){
       float label=float(kind-20);
-      vec2 offset=vec2(mod(label,4.),3.-floor(label*.25));
+      vec2 offset=vec2(mod(label,4.),7.-floor(label*.25));
       vec2 lettering=clamp(paneV.xy/paneV.zw,.01,.99);
       if(!gl_FrontFacing)lettering.x=1.-lettering.x;
-      float ink=texture2D(logos,(offset+lettering)*.25).r;
+      float ink=texture2D(logos,(offset+lettering)*vec2(.25,.125)).r;
       diffuseColor.rgb=mix(vec3(.013,.024,.029),base,ink);
       roughnessFactor=.34;metalnessFactor=.31;
       skinGlow=base*ink*mix(.86,4.1,dark);
@@ -418,6 +420,11 @@ function bayLibrary(scene,drive){
   mat.onBeforeCompile=s=>bayShader(s,drive,labels);
   mat.envMapIntensity=1.24;
   const models={
+    cortile:[parkArcade,2350,394,156],museum:[parkMuseum,4600,660,225],
+    loggia:[parkLoggia,2400,500,165],fountain:[parkFountain,1850,390,148],
+    salon:[parkSalon,1950,340,147],cypress:[parkCypress,1250,335,106],
+    manor:[parkManor,1930,368,152],lodge:[parkLodge,2650,476,196],
+    court:[parkCourt,1200,372,154],pin:[parkPin,720,300,123],
     rockery:[coastRockery,1150,332,121],gate:[coastGate,1600,340,126],
     resort:[coastResort,5150,590,194],estate:[coastEstate,2850,380,147],
     lido:[coastClub,1650,330,131],shade:[coastParasols,740,182,81],
@@ -492,6 +499,7 @@ function solaraStreets(scene,drive,plant){
   }
   const city=cityDistricts(scene,drive,lib,plant,reserve);
   coastalDistricts(drive,lib,plant,reserve,contact);
+  suburbDistricts(drive,lib,plant,reserve,contact);
   function frontage(path,first,end,width){
     const start=path[first],length=path[end].s-start.s;
     if(length<19)return;
@@ -571,7 +579,7 @@ function solaraStreets(scene,drive,plant){
   }
   for(const {path,width} of w.roads){
     for(let i=0;i<path.length-1;i++){
-      if(!path[i].walk||path[i].street==='shore')continue;
+      if(!path[i].walk||path[i].street==='shore'||path[i].street==='west')continue;
       const first=i;
       while(path[i]?.walk)i++;
       frontage(path,first,i,width);
