@@ -533,7 +533,7 @@ function canyonScene(drive,model){
       const offset=s.air?-.065:s.travel[index];
       wheel.position.y=nt(wheel.position.y,axle[i]*wheel.scale.y+offset,grounded||!dt?1:1-Math.exp(-dt*32));
       wheel.rotation.order='YXZ';
-      wheel.rotation.x-=(s.reverse?-1:1)*s.v*dt/(car.z[9]*wheel.scale.y);
+      wheel.rotation.x-=(s.reverse?-1:1)*tyreSpeed(car,s,wheel,s.v)*dt/(car.z[9]*wheel.scale.y);
       if(wheel.position.z<0)wheel.rotation.y=-s.wheelAngle;
     }
     // Smooth the chase camera independently of the tyre contacts.

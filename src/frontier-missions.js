@@ -15,7 +15,7 @@ function coursePace(course,car,world,skill=1,kit=true){
     const bend=Math.abs(path[i].bend);
     // The grip limit rises with speed, as it does for the player.
     for(let k=0,w=v;k<4&&bend>.0005;k++){
-      w=Math.min(v,Math.sqrt(.5*car.grip*feel[i].grip*(1.24+.038*Math.min(32,w))/bend));
+      w=Math.min(v,Math.sqrt(.5*car.grip*feel[i].grip*tyreDownforce(car,w)*(1.24+.038*Math.min(32,w))/bend));
       if(k===3)v=w;
     }
     // Crests launch the car. Lift slightly before a sharp drop.
@@ -38,10 +38,12 @@ function coursePace(course,car,world,skill=1,kit=true){
   for(let i=n-2;i>=0;i--)
     limit[i]=Math.min(limit[i],Math.sqrt(limit[i+1]**2+2*8*car.brakes*feel[i].grip*(path[i+1].s-path[i].s)));
   let v=1.5,time=0;
+  const tyres={};
   for(let i=0;i<n-1;i++){
     v=Math.min(v,limit[i]);limit[i]=v;
     const d=path[i+1].s-path[i].s,load=v/top,f=feel[i];
-    const push=car.acc*f.drive*car.traction*(1-.85*load**2.4)-f.resist-.48*load*load-9.81*climb[i]*(climb[i]>0?f.climb:1);
+    tyreForces(tyres,car,v,1,0,0,f.grip);
+    const push=car.acc*f.drive*car.traction*tyres.pull*(1+car.turbo*pe((v-16)/19))*(1-.85*load**2.4)-f.resist-.48*load*load-9.81*climb[i]*(climb[i]>0?f.climb:1);
     const next=Math.sqrt(Math.max(4,v*v+2*push*d));
     time+=d/Math.max(1.2,(v+Math.min(next,limit[i+1]))/2);v=next;
   }

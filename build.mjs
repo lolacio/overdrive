@@ -63,7 +63,7 @@ replace('f=(n?.headStart?.885:.918)+.062*l','f=(n?.headStart?.885:.918)+.062*l-(
 replace('ce=s.difficulty,Me=1-', 'ce=s.difficulty-(s.traffic?.35:0),Me=1-');
 
 // Prices, standalone race multipliers, and challenge cars with a buy-now alternative.
-replace('Am(je);var Fo=', 'Am(je);\n'+read('src/economy.js')+'\nvar Fo=');
+replace('Am(je);var Fo=', 'Am(je);\n'+read('src/economy.js')+'\n'+read('src/handling.js')+'\nvar Fo=');
 replace('D:1,C:1.25,B:1.75,A:3,S:6,X:14','D:1,C:1.1,B:1.25,A:1.5,S:1.75,X:2');
 section('function Ch(i){','function Ly(','');
 replace('Ch(t)||(n.price?qi(n.price)+" CR":"Claim")','purchaseCost(t)?qi(purchaseCost(t))+" CR":"Claim"');
@@ -75,6 +75,31 @@ replace('i==="street"&&t.length===4&&Kn','!he.levels[34]&&i==="street"&&t.length
 replace('he.victories.circuit.length===sn.length','!he.levels[35]&&he.victories.circuit.length===sn.length');
 replace('t=e.grade;if(!ph(ft))','t=e.elite?"X+":e.grade;if(!ph(ft))');
 replace("'+n.grade+'</span><div class=\"info\">","'+(n.elite?'X+':n.grade)+'</span><div class=\"info\">");
+
+// All player engines receive the same chassis and tyre response. Retain each
+// route's steering geometry, progress, collision system and scoring rules.
+replace('function Go(i,e=[]){','function Go(i,e=[]){return tuneChassis(stockCar(i,e))}function stockCar(i,e=[]){');
+replace('let p=pe(Math.abs(x)*1.33','tyreForces(n,i,Math.abs(g),d.gas,d.brake,x);let p=pe(Math.abs(x)*1.33');
+replace('r=.55+.09*t','r=.55*i.chassis.loose+.09*t');
+replace('let b=r?pe((.44+.56*p)', 'if(!r&&n.breakaway>.01)n.side=M;let b=r?pe((.44+.56*p)');
+replace('pe((g-4)/6):0;n.drift=', 'pe((g-4)/6):n.breakaway;n.drift=');
+replace('b?10:y?9:5.3','b?10:y?10:5.3*i.chassis.recovery');
+replace('n.fade=pe((s-.38)/1.12)','n.fade=pe((s-.38)/(1.12*i.chassis.loose))');
+// Circuit and endless.
+replace('q*=1+(t.aero||0)*pe(m/51)**2','q*=tyreDownforce(t,m)');
+replace('H*(1-R)*t.acc*nt','H*(1-R)*t.acc*Z.pull*nt');
+replace('let Ae=De*(1-.17*R','let Ae=De*Z.balance*Z.stability*(1-.17*R');
+replace('skills:Z.skills,nitro:Z.nitro','skills:Z.skills,wheelspin:Z.wheelspin,nitro:Z.nitro');
+replace('m.rotation.x-=e.v*i/me.car.z[9]','m.rotation.x-=tyreSpeed(me.car,e,m,e.v)*i/me.car.z[9]');
+// Street events and city free drive.
+replace('y.boost=S.boost,y.nitro','y.wheelspin=S.wheelspin,y.boost=S.boost,y.nitro');
+replace('let N=e.acc*nt','let N=e.acc*S.pull*nt');
+replace('(1+(e.aero||0)*pe(Z/51)**2)','tyreDownforce(e,Z)*S.balance*S.stability');
+replace('j.rotation.x-=F*f/X','j.rotation.x-=(P===l?tyreSpeed(e.car,x,j,F):F)*f/X');
+// Body lean is visual. Wheels stay on the contact plane.
+replace('let s=me.car.response||1;for(let r=e;', 'let s=me.car.chassis.stiffness;for(let r=e;');
+replace('i.turn*.061/s','i.turn*.061*me.car.chassis.roll/s');
+replace('i.accel*.005,-.061,.047)/s','i.accel*.005,-.061,.047)*me.car.chassis.roll/s');
 
 // Cache immutable geometry and projected road paths. No resolution, density,
 // lighting, physics, draw-distance or frame-rate reductions.
@@ -206,7 +231,7 @@ const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
 replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/impact.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.23.1")');
+replace('At("Version","1.5.1")','At("Version","1.24.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">6 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&/^section[01]$/.test(i)){if(offRoad(ft)!==(i==="section1")){ft=Ps.find(id=>offRoad(id)===(i==="section1"));Hn()}return}`);

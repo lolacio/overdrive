@@ -94,6 +94,15 @@ Try a glancing rock hit in **Rockridge Heights** or a jump from **Civic Jump**. 
 
 Grounded cars follow the wheel contact plane immediately. The chase camera smooths independently, and only tumbling or overturned cars use the crash pivot. Mission rivals and nearby moving traffic use their own wheelbases to follow hills. The impact test now checks both axles of the Kora S1, Ion X and Titan TT entering an 18% climb.
 
+## Vehicle handling · 1.24.0
+
+All 38 released cars and 17 archived cars have individual settings in `src/handling.js`. Archived models stay hidden. Vehicle IDs, ownership, upgrades, difficulty and rewards are unchanged. The roster currently has no motorcycles or dedicated luxury SUVs.
+
+- Steering response uses mass, wheelbase and suspension. Axle load, drive layout, torque and grip affect wheelspin, turn-in and braking. High-speed downforce builds with speed. The garage shows tuned lateral grip.
+- Compare the Kora S1, Brix R, Rook V8 and Kite 86 on the same paved turn. Accelerate through the bend, then try tapping the handbrake. The Kora tends to run wide under power, the Brix recovers quickly, the Rook spins its rear tyres, and the Kite holds a slide. Countersteer to straighten.
+- Compare the Pika R2, Safar and Titan TT on a rough trail. Suspension travel and stiffness affect rough-road handling, compression and landings. Taller vehicles lean more and roll more readily on offset rock impacts.
+- Street, circuit, highway and terrain modes share tyre response. Terrain mission pace estimates include the new launch and aero characteristics. Run `node tests/handling.cjs` and `node tests/impact.cjs` for focused regression checks. Touch feel and sustained frame rates still need device testing.
+
 ## District register
 
 | Travel ID | District | District features | Phase |

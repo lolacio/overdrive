@@ -42,7 +42,8 @@ assert(heavy[0]>light[0]&&heavy[1]>light[1]);
   assert(peak>1&&peak<6);
 }
 // The same low rock produces a forward flip or a barrel roll by contact point.
-for(const offset of [0,1.1]){
+// With the Ion X suspension the wider strike now lands back on its wheels.
+for(const offset of [0,.8,1.1]){
   const d=canyonDrive(Go(5),0,false),s=d.state;
   d.traffic.cars.length=0;
   const x=s.x+120,z=s.z+offset,y=d.world.sample(x,z);
@@ -56,10 +57,10 @@ for(const offset of [0,1.1]){
     if(s.overturned)upsideDown=true;
   }
   assert(pitch>Math.PI*2);
-  if(offset){
-    assert(roll>Math.PI*2&&upsideDown);
-    assert(s.edgeTime>s.clock&&!s.overturned&&!s.air&&s.v===0);
-  }else assert(roll<.1);
+  if(offset)assert(roll>Math.PI*2);
+  else assert(roll<.1);
+  if(offset===.8)assert(upsideDown&&s.edgeTime>s.clock&&!s.overturned&&!s.air&&s.v===0);
+  else assert(!s.overturned&&!s.air);
 }
 // Enter an 18% climb at speed. Long-wheelbase trucks previously lifted
 // more than 20 cm as the crash pivot tried to clear the uphill surface.

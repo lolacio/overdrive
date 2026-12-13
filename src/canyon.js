@@ -187,9 +187,10 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
   }
   let velocity=0,yawRate=0,slide=0,vert=0,reverseDelay=0,topSpeed=car.terrain?1:kit?.94:1;
   const s=state,[width,length,axle,,height]=car.z;
-  const mass=car.mass||1500,travel=car.terrain?.23:.12;
+  const mass=car.mass||1500,tune=car.chassis,travel=tune.travel;
+  const springK=235*tune.stiffness,damping=17*Math.sqrt(tune.stiffness);
   const wheels=s.travel=new Float32Array(4);
-  let vault=null,lateral=0,spin=0,pitchRate=0,rollRate=0,spring=0,stuck=0,contactTime=-10,rockTime=-10;
+  let driftHold=0,driftSide=0,vault=null,lateral=0,spin=0,pitchRate=0,rollRate=0,spring=0,stuck=0,contactTime=-10,rockTime=-10;
   // Height offsets are relative to the axle plane. A wheel hanging over a
   // ledge cannot pull the car down before the other tyres leave the ramp.
   function tilt(){
@@ -221,7 +222,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     wheels[2]=pe(rl+a+b-s.ride,-travel,travel);wheels[3]=pe(rr+a-b-s.ride,-travel,travel);
   }
   function warp(point){
-    velocity=yawRate=slide=vert=reverseDelay=lateral=spin=pitchRate=rollRate=spring=stuck=0;
+    s.wheelspin=driftHold=driftSide=velocity=yawRate=slide=vert=reverseDelay=lateral=spin=pitchRate=rollRate=spring=stuck=0;
     vault=null;s.rail=false;s.cameraH=point.h;contactTime=rockTime=-10;
     s.trial=null;s.onDeck=false;s.landing=-10;s.y=world.solara?point.y:-Infinity;
     for(const c of traffic.cars)if(Math.hypot(point.x-c.x,point.z-c.z)<6){
@@ -263,7 +264,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     velocity+=forward*normal;lateral+=side*normal;
     const friction=pe(closing*.004,0,.19);
     velocity*=1-friction;lateral*=1-friction;
-    spin=pe(spin+side*arm*normal*.091*1500/mass,-5.4,5.4);
+    spin=pe(spin+side*arm*normal*.091*tune.yaw,-5.4,5.4);
     if(other&&closing>1)shuntCar(o,hit,closing*1.14*(1-ratio),s);
     impact(closing*(other?.55+.6*ratio:1),-side*width,-arm+forward*width);
     // A low shoulder acts as a ramp. Tall outcrops take a solid frontal
@@ -271,7 +272,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     if(canLaunch){
       const launch=pe((closing-7)*(.46-.07*rise)*Math.sqrt(1500/mass),0,15);
       vert=Math.max(vert,launch);
-      rollRate=pe(-side*launch*.68*height/1.4,-7,7);
+      rollRate=pe(-side*launch*.68*tune.roll,-7,7);
       pitchRate=pe(launch*arm/length*.43,-4.4,4.4);
       s.air=true;s.tumbling=launch>5;rockTime=s.clock;
     }
@@ -305,14 +306,14 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
       if(hard){
         spring=Math.min(4,drop*.22);s.landing=s.clock;
         s.shake=Math.max(s.shake,pe((drop-4)/26));
-        const severe=drop>(car.terrain?23:19);
+        const severe=drop>(car.terrain?23:19)/Math.sqrt(tune.stiffness);
         if(severe||s.tumbling){
           impact(drop,Math.sign(s.roll-bank)*width,-Math.sign(s.pitch-slope)*length);
-          const bounce=pe(drop*(car.terrain?.18:.28),0,8);
+          const bounce=pe(drop*(car.terrain?.18:.28)*Math.sqrt(tune.stiffness),0,8);
           if(bounce>1.6){
             vert+=bounce;s.air=true;
             pitchRate=pe(pitchRate*.52-Math.sin(s.pitch-slope)*drop*.16,-5,5);
-            rollRate=pe(rollRate*.62-Math.sin(s.roll-bank)*drop*.21,-7,7);
+            rollRate=pe(rollRate*.62-Math.sin(s.roll-bank)*drop*.21*tune.roll,-7,7);
             s.tumbling=true;
           }
           velocity*=.72;lateral*=.72;
@@ -330,7 +331,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
         }
       }
     }
-    spring-=(s.compression*235+spring*17)*dt;
+    spring-=(s.compression*springK+spring*damping)*dt;
     s.compression=pe(s.compression+spring*dt,-travel*.55,travel);
     // A delayed pitch used to trigger the crash clearance on ordinary hills.
     // Keep the ballistic height for crest detection, even inside the 8 cm contact band.
@@ -364,24 +365,30 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     topSpeed+=(pace-topSpeed)*Math.min(1,dt*1.5);
     const top=reverse?10:car.speed/3.6*topSpeed;
     const load=pe(s.v/top,0,1.4);
-    const power=gas*(car.acc*drive*car.traction*(1-.85*load**2.4)+(boost?car.thrust:0));
+    const steer=input.turn*(.75+.25*Math.abs(input.turn));
+    tyreForces(s,car,s.v,free||reverse?0:gas,braking,steer,grip);
+    const turbo=1+car.turbo*pe((s.v-16)/19);
+    const power=gas*(car.acc*drive*car.traction*s.pull*turbo*(1-.85*load**2.4)+(boost?car.thrust:0));
     const force=free?0:(reverse?-1:1)*power-9.81*(s.grade>0?climb:1)*s.grade/Math.hypot(1,s.grade);
     const drag=free?0:resistance+.48*load**2+(braking*14*car.brakes+(hand?5.8:0))*grip;
     const prev=velocity;
     velocity+=force*dt;
     velocity=Math.sign(velocity)*Math.max(0,Math.abs(velocity)-drag*dt);
     if(!free&&!gas&&Math.abs(velocity)<.12&&Math.abs(force)<3)velocity=0;
+    const lateralGrip=free?0:1-Math.exp(-dt*grip*tune.recovery*(hand?1.45:3.65));
     if(!free){
       velocity=pe(velocity,Math.min(-11,prev),top*1.3);
-      lateral*=Math.exp(-dt*grip*(hand?1.45:3.65));
+      lateral*=1-lateralGrip;
     }
     if(s.overturned){velocity*=Math.exp(-dt*2);lateral*=Math.exp(-dt*2)}
     s.accel=(velocity-prev)/dt;
-    const steer=input.turn*(.75+.25*Math.abs(input.turn));
-    const curve=1/Math.hypot(4.15,s.v*s.v/(car.grip*grip*(1.24+.038*Math.min(32,s.v))));
-    s.wheelAngle=nt(s.wheelAngle,steer*pe(curve*car.z[2]*2,.09,.58),dt*14);
+    const bumps=rough?pe((tune.stiffness-.85)*s.v/135,0,.12):0;
+    const corner=car.grip*grip*(1-bumps)*tyreDownforce(car,s.v)*s.balance*s.stability;
+    const curve=1/Math.hypot(4.15/tune.lock,s.v*s.v/(corner*(1.24+.038*Math.min(32,s.v))));
+    const lock=steer*pe(curve*axle*2,.09,.58);
+    s.wheelAngle=nt(s.wheelAngle,lock,1-Math.exp(-dt*14*car.response));
     const yaw=steer*velocity*curve*(hand?1.32:1);
-    yawRate=free?0:nt(yawRate,yaw,dt*(hand?6:10)*car.response);
+    yawRate=free?0:nt(yawRate,yaw,1-Math.exp(-dt*(hand?6:10)*car.response));
     // Rotate the chassis independently of its momentum during a spin.
     const turn=spin*dt;
     if(turn){
@@ -392,8 +399,26 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     }
     s.h+=yawRate*dt+turn;
     s.turn=pe(yawRate*velocity/(car.grip*1.8),-1,1);
-    s.drift=nt(s.drift,pe(Math.abs(s.turn)*(hand?1.2:rough?.32*(car.loose||1):.09)),dt*6);
-    slide=nt(slide,Math.sign(s.turn)*s.drift*.48,dt*6);
+    // A tap breaks traction. Hold the throttle to sustain a slide, or
+    // countersteer to recover. The handbrake remains usable even in FWD cars.
+    const counter=driftHold>0&&steer*driftSide<-.13;
+    if(free||reverse||s.v<6||counter||braking>.5)driftHold=0;
+    else if(hand&&Math.abs(steer)>.12){
+      driftHold=.45*tune.loose+.08*car.diff;
+      driftSide=Math.sign(steer);
+    }else driftHold=Math.max(0,driftHold-dt*(gas>.35?.68:1.5));
+    const loose=rough?.32*(car.loose||1):.09;
+    const scrub=pe(Math.abs(s.turn)*loose+s.breakaway);
+    const drift=driftHold?pe((.42+.81*Math.abs(s.turn))*car.slip+.04*car.diff):scrub;
+    const side=driftHold?driftSide:Math.sign(s.turn);
+    s.drift=nt(s.drift,free?0:drift,1-Math.exp(-dt*(counter?12:drift>s.drift?7:6*tune.recovery)));
+    slide=nt(slide,side*s.drift*.48,1-Math.exp(-dt*(counter?11:7)));
+    // Rear slip carries momentum out of the corner. Blend it into the
+    // existing lateral velocity so impacts still work mid-drift.
+    if(!free&&velocity>0){
+      const slip=slide*velocity*.36;
+      lateral-=slip*lateralGrip;
+    }
     const distance=velocity*dt/(s.air?1:Math.hypot(1,s.grade));
     s.x+=Math.sin(s.h)*distance+Math.cos(s.h)*lateral*dt;
     s.z-=Math.cos(s.h)*distance-Math.sin(s.h)*lateral*dt;

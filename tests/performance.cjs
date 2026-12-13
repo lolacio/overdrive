@@ -19,7 +19,15 @@ function roam(engine,steps){
   for(let step=0;step<steps;step++)race.step(1/120,drive);
   return race;
 }
-const baseline=roam(before,1200),current=roam(after,1200);
+// Compare the original linear traffic lookup with binary search under
+// identical player physics. The 1.3 Kora no longer drives the same line.
+const linear=engine(undefined,source=>{
+  const lookup=source.replace('edgeAt(h.s)','n.find(w=>w.start+w.e.len>h.s)')
+    .replace('edgeAt(T)','n.find(v=>v.start+v.e.len>T)');
+  assert(!lookup.includes('edgeAt(h.s)')&&!lookup.includes('edgeAt(T)')&&lookup!==source);
+  return lookup;
+});
+const baseline=roam(linear,1200),current=roam(after,1200);
 assert.deepEqual(current.state,baseline.state);
 const withoutModel=({id,...state})=>state;
 assert.deepEqual(JSON.stringify(current.opponents.map(withoutModel)),JSON.stringify(baseline.opponents.map(withoutModel)));
@@ -36,7 +44,7 @@ function measure(fn){
 for(const [label,run] of [
   ['Prepare all street racing lines',g=>routes.forEach(route=>g.Ay(route,12))],
   ['Load four circuit paths again',g=>{for(let zone=0;zone<4;zone++)g.Ls(zone,false)}],
-  ['Simulate 3s in free roam',g=>roam(g,360)]
+  ['Simulate 3s in free roam',g=>roam(g===before?linear:g,360)]
 ]){
   console.log(label,measure(()=>run(before)),'→',measure(()=>run(after)),'ms');
 }
