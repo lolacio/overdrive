@@ -5,7 +5,8 @@ function solaraSea(scene,w,drive){
   canvas.width=canvas.height=n;
   const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(n,n);
   for(let k=0;k<w.height.length;k++){
-    pixels.data[4*k]=pe((2-w.height[k])/24)*255;
+    const level=w.lakeLevel(k%n*w.step-w.edge,Math.floor(k/n)*w.step-w.edge);
+    pixels.data[4*k]=pe((level+2-w.height[k])/24)*255;
     pixels.data[4*k+3]=255;
   }
   ctx.putImageData(pixels,0,0);
@@ -14,9 +15,9 @@ function solaraSea(scene,w,drive){
   mat.envMapIntensity=1.55;
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,{seabed:{value:depth},tide:drive.time,dusk:drive.light});
-    s.vertexShader='varying vec2 waterXZ;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n waterXZ=vec2(position.x,-position.y);');
-    s.fragmentShader='varying vec2 waterXZ; uniform sampler2D seabed;uniform float tide,dusk;\n'+er+'\n'+s.fragmentShader
+    s.vertexShader='varying float vWaterY;varying vec2 waterXZ;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n vWaterY=modelMatrix[3].y; waterXZ=(modelMatrix*vec4(position,1.)).xz;');
+    s.fragmentShader='varying float vWaterY;varying vec2 waterXZ; uniform sampler2D seabed;uniform float tide,dusk;\n'+er+'\n'+s.fragmentShader
       .replace('#include <color_fragment>',`
         vec2 st=waterXZ,uv=st/12010.+.5;
         float depth=texture2D(seabed,uv).r*24.-2.;
@@ -39,7 +40,7 @@ function solaraSea(scene,w,drive){
         normal=normalize(mat3(viewMatrix)*seaN);
       `).replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
-        vec3 ray=reflect(normalize(vec3(st.x,0.,st.y)-cameraPosition),seaN);
+        vec3 ray=reflect(normalize(vec3(st.x,vWaterY,st.y)-cameraPosition),seaN);
         float glint=pow(max(0.,dot(ray,normalize(vec3(-64.,72.,-112.)))),360.);
         float horizon=pow(1.-clamp(ray.y,0.,1.),4.);
         totalEmissiveRadiance+=(1.-dusk)*(vec3(1.,.88,.66)*glint*2.4+vec3(.038,.25,.265)*horizon);
@@ -48,6 +49,10 @@ function solaraSea(scene,w,drive){
   };
   const ocean=Xt(scene,new mn(36000,36000),mat);
   ocean.rotation.x=-tt/2;ocean.receiveShadow=true;
+  for(const l of w.wild.lakes){
+    const lake=Xt(scene,new mn(l.rx*2.4,l.rz*2.4),mat);
+    lake.rotation.x=-tt/2;lake.position.set(l.x,l.y,l.z);lake.receiveShadow=true;
+  }
 }
 
 // Fluted, curved oceanfront towers. The hotel wings can step back

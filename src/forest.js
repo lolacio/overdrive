@@ -237,6 +237,15 @@ function expeditionForest(scene,drive,species,look=drive.world){
   const spray=shade(new Kt({map:leaves,vertexColors:true,side:Ut,alphaTest:.32}),false,false);
   const farMat=shade(new Kt({map:atlas,side:Ut,alphaTest:.25}),true,false);
   for(const [i,sp] of species.entries()){
+    // Cull distant stands as a unit. Close trees stay available behind
+    // the driver for their shadows, including while turning in place.
+    const bins=new Map();
+    if(w.solara)for(const p of sp.items){
+      const u=Math.floor(p.x/320),v=Math.floor(p.z/320),key=u+v*64;
+      if(!bins.has(key))bins.set(key,{x:u*320+160,z:v*320+160,items:[]});
+      bins.get(key).items.push(p);
+    }
+    sp.cells=w.solara?[...bins.values()]:[{items:sp.items}];
     const card=new mn(20,20);card.translate(0,8,0);
     const uv=card.attributes.uv;
     for(let k=0;k<4;k++)uv.setXY(k,(i%4+uv.getX(k))*.25,(Math.floor(i/4)+uv.getY(k))*.5);
@@ -245,22 +254,34 @@ function expeditionForest(scene,drive,species,look=drive.world){
       model.frustumCulled=false;model.castShadow=j!==2;scene.add(model);return model;
     });
   }
-  let lastX=Infinity,lastZ=Infinity;
+  let lastX=Infinity,lastZ=Infinity,lastAngle=Infinity;
   return (x,z)=>{
     center.value[0]=x;center.value[1]=z;clock.value=drive.state.clock;
-    if((lastX-x)**2+(lastZ-z)**2<8**2)return;
-    lastX=x;lastZ=z;
-    for(const {items,meshes} of species){
+    if((lastX-x)**2+(lastZ-z)**2<8**2&&(!w.solara||Math.abs(drive.state.h-lastAngle)<.083))return;
+    lastX=x;lastZ=z;lastAngle=drive.live?drive.state.h:Infinity;
+    const visible=w.solara&&expeditionView(drive,520,520);
+    for(const {cells,meshes} of species){
       const [wood,leaf,card]=meshes;
       for(const m of meshes)m.count=0;
-      for(const p of items){
-        const d=(p.x-x)**2+(p.z-z)**2;
-        if(d<(profile.tree+9)**2){
-          wood.setMatrixAt(wood.count++,p.m);leaf.setMatrixAt(leaf.count++,p.m);
+      for(const cell of cells){
+        if(visible&&!visible(cell.x,cell.z,(cell.x-x)**2+(cell.z-z)**2))continue;
+        for(const p of cell.items){
+          const d=(p.x-x)**2+(p.z-z)**2;
+          if(d<(profile.tree+9)**2){
+            wood.setMatrixAt(wood.count++,p.m);leaf.setMatrixAt(leaf.count++,p.m);
+          }
+          if(d>(profile.tree*.68-9)**2&&d<(profile.reach+9)**2)card.setMatrixAt(card.count++,p.m);
         }
-        if(d>(profile.tree*.68-9)**2&&d<(profile.reach+9)**2)card.setMatrixAt(card.count++,p.m);
       }
-      for(const m of meshes){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true}
+      for(const m of meshes){
+        m.visible=m.count>0;
+        if(!m.visible)continue;
+        if(w.solara){
+          m.instanceMatrix.clearUpdateRanges();
+          m.instanceMatrix.addUpdateRange(0,16*m.count);
+        }
+        m.instanceMatrix.needsUpdate=true;
+      }
     }
   };
 }

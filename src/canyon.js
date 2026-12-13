@@ -292,7 +292,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
       if(!s.rail&&Math.abs(velocity)>4){s.count++;s.smack=.35;velocity*=.78}
       s.rail=true;
     }else s.rail=false;
-    if(Math.abs(s.x)>boundary||Math.abs(s.z)>boundary||region&&sample(s.x,s.z,s.y)<-.35){
+    if(Math.abs(s.x)>boundary||Math.abs(s.z)>boundary||region&&sample(s.x,s.z,s.y)<(world.solara?world.lakeLevel(s.x,s.z):0)-.35){
       warp(world.nearest(s.x,s.z));s.edgeTime=s.clock+2;return;
     }
     s.v=Math.abs(velocity);s.reverse=velocity<-.08;

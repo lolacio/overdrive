@@ -78,6 +78,13 @@ function bayShader(shader,drive,lettering){
       float ripples=noise2(q*vec2(3.,7.)+poolTime*.52)+.5*noise2(q*vec2(11.,5.)-poolTime*.73);
       diffuseColor.rgb=base*(.6+.48*ripples);skinHeight=ripples*.036;
       skinGlow=base*(.19+.16*ripples);metalnessFactor=.49;roughnessFactor=.13;
+    }else if(kind==19){
+      vec2 st=vec2(worldP.x,worldP.y+poolTime*11.);
+      float ribbon=noise2(st*vec2(1.7,.17));
+      float foam=noise2(st*vec2(3.7,.7)+ribbon*2.);
+      diffuseColor.rgb=mix(base*.67,vec3(.91,1.,1.),smoothstep(.36,.92,.68*ribbon+.55*foam));
+      skinHeight=foam*.054;roughnessFactor=.24;
+      skinGlow=diffuseColor.rgb*.17*(1.-dark);
     }else if(kind>=20){
       float label=float(kind-20);
       vec2 offset=vec2(mod(label,8.),7.-floor(label*.125));
@@ -424,6 +431,10 @@ function bayLibrary(scene,drive){
   mat.onBeforeCompile=s=>bayShader(s,drive,labels);
   mat.envMapIntensity=1.24;
   const models={
+    falls:[(kit,i,l)=>wildFalls(kit,i,l,drive.world.wild.lakes[i].drop),4650,830,225],hide:[wildHide,2660,450,148],
+    launch:[(kit,i,l)=>wildRamp(kit,drive.world.wild.jumps[i],l),1480,367,139],
+    rush:[wildReeds,495,187,69],winery:[wildVintner,3400,512,180],
+    vines:[wildVines,1640,223,78],lookout:[wildLookout,3250,446,165],
     aircraft:[solPlane,3500,640,198],terminal:[solTerminal,4100,525,172],
     control:[solControl,5500,780,233],hangar:[solHangar,3200,480,178],
     runway:[solThreshold,2400,420,135],edgeLamp:[solEdge,950,245,90],
@@ -447,10 +458,10 @@ function bayLibrary(scene,drive){
     villa:[bayVilla,2550,340,148],garden:[bayPlanter,390,200,72],
     street:[bayStreetKit,580,250,90]
   };
-  function place(kind,id,x,y,z,yaw){
+  function place(kind,id,x,y,z,yaw,slope=0){
     const key=kind+id;
     if(!groups.has(key))groups.set(key,{kind,id,items:[],meshes:[]});
-    const matrix=new Ze().makeRotationY(yaw);matrix.setPosition(x,y,z);
+    const matrix=new Ze().makeRotationY(yaw);matrix.elements[1]=slope;matrix.setPosition(x,y,z);
     groups.get(key).items.push({x,z,matrix,level:-1});
   }
   let u=Infinity,v=Infinity,look=Infinity;
@@ -511,6 +522,7 @@ function solaraStreets(scene,drive,plant){
   coastalDistricts(drive,lib,plant,reserve,contact);
   suburbDistricts(drive,lib,plant,reserve,contact);
   freightDistricts(drive,lib,plant,contact);
+  wildDistricts(drive,lib,plant,contact);
   function frontage(path,first,end,width){
     const start=path[first],length=path[end].s-start.s;
     if(length<19)return;

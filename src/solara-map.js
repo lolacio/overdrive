@@ -9,7 +9,7 @@ function solaraAtlas(w){
     [68,91,105],[51,98,87],[32,91,83],[73,107,78],[56,114,108],[60,95,87]];
   for(let j=0,t=0;j<side;j++)for(let i=0;i<side;i++){
     const x=(i/side-.5)*w.span,z=(j/side-.5)*w.span;
-    const h=w.ground(x,z),d=w.district(x,z);
+    const h=w.ground(x,z)-w.lakeLevel(x,z),d=w.district(x,z);
     const line=w.district(x+10,z)!==d||w.district(x,z+10)!==d;
     const relief=pe(1+.043*(w.ground(x+9,z+9)-h)+h*.001,.51,1.71);
     const col=h<0?h> -4?[20,85,107]:[10,44,68]:line?[121,165,159]:h<1.5?[140,178,167]:palette[d];
@@ -24,7 +24,7 @@ function solaraAtlas(w){
   for(const kind of ['trail','street','avenue','ramp','motorway','taxi','runway']){
     const width={trail:14,street:18,avenue:24,ramp:17,motorway:34,taxi:20,runway:52}[kind];
     c.beginPath();
-    for(const r of w.roads)if(r.kind===kind){
+    for(const r of w.roads)if(r.kind===kind&&!r.hidden){
       c.moveTo(r.path[0].x,r.path[0].z);
       for(const p of r.path)c.lineTo(p.x,p.z);
     }

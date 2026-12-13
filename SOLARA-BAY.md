@@ -60,6 +60,17 @@ Solara Bay has 166 connected routes totalling 377.2 km. Both districts are in fr
 - Roads 139–153 serve the airport. Roads 154–165 serve the port. The mesh library in src/solara-freight.js shares geometry and materials across three detail levels. The Skypark garage uses the existing jump and tyre height profiles. The dock basins, apron levels, taxiways and collision paths are in src/solara.js. Flight and cargo operations are outside this phase.
 - Focused validation covered route connectivity, runway elevations, garage decks, berths, model construction and road clearance. Visual checks, full-speed driving and device performance remain for player testing and Phase 8.
 
+## Phase 7 · Northern outskirts and wilderness · 1.21.0
+
+Solara Bay now has 186 connected routes totalling 407.7 km, including two unsigned gravel cuts. Roads 166–185 add 30.5 km. All twelve districts are available in free drive. Campaign events, vehicles, the economy and save data are unchanged.
+
+- **12 Rockridge Heights** faces into Cloudline Drive. Follow the switchbacks to Eyrie Spur and turn south for the skyline. Valley Vista is on Falcon Bend east of the pass. Five cliff villas occupy terraces along those two routes. Take Falls Road south from Crown Tunnel's western approach for the larger lake, or follow Twin Springs north of the tunnel for the smaller one.
+- **10 Country Estates** starts on Vintner Lane. Follow it south through the orchards and east to the wine lodges and trellises. Citrus Road and Orchard Row are gravel. Saddle Creek returns to S3.
+- **9 Cypress Wetlands** starts beside Heron Trail. Look for the observation towers, reeds and floating lilies. Take Reed Channel for a narrow crossing of the lagoon, or Salt Hammock for a paved drive along its southern edge.
+- For the stunt runs, head east off Rockridge Pass near (-4750, -2560) or east off Orchard Row near (-1330, -2790). Quarry Flight and Hayloft Run are omitted from both maps. Timber ramps have amber arrows and open landings.
+- src/solara-wild.js defines the roads, scenery and placements. The map, water shader and vehicle recovery use the lake datums in world.lakeLevel. The summit fog eases with altitude. Forest visibility uses 320 m cells and partial instance uploads, with the same detailed tree models supplying the distant images.
+- Focused checks covered road connectivity, all starts, new approach grades, terrain, lake boundaries, simulated takeoffs and landings, plus model construction and obstacle clearance. Visual inspection, high-speed district transitions and sustained device performance remain for Phase 8.
+
 ## District register
 
 | Travel ID | District | District features | Phase |
@@ -72,21 +83,20 @@ Solara Bay has 166 connected routes totalling 377.2 km. Both districts are in fr
 | 6 | Port Solara | Container Weave, Bonded Tunnel, cargo ships and cranes | 6 · built |
 | 7 | International Airport | Runways, terminal, private jets, open hangars and Skypark Jump | 6 · built |
 | 8 | Laurel Park | Gated estates, country club, golf and tennis | 5 · built |
-| 9 | Cypress Wetlands | Mangroves, trails and low bridges | 7 |
-| 10 | Country Estates | Rural estates and vineyards | 7 |
+| 9 | Cypress Wetlands | Observation towers, marsh trails and low bridges | 7 · built |
+| 10 | Country Estates | Wine lodges, vineyards, farm roads and orchards | 7 · built |
 | 11 | Coastal Keys | Reef tunnels, ocean bridges and Beacon Point | 4 · built |
-| 12 | Rockridge Heights | Cliff villas, lookouts, mountain route detail | 7 |
+| 12 | Rockridge Heights | Cliff villas, lookouts, lakes, falls and switchbacks | 7 · built |
 
 ## Implementation notes
 
-- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–165 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
+- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–185 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
 - Use world.ground for land, world.sample(x,z,referenceHeight) for vehicle decks and world.locate(x,z,referenceHeight,margin) for road clearance. Leave shoulders and junctions clear. District numbers in the UI start at 1, district() and stops start at 0.
 - src/solara-scene.js streams high-detail terrain and infrastructure in 600 m sectors over resident lower-resolution geometry. Reuse shared materials, instance repeated assets, provide distant silhouettes and dispose sector geometry on eviction. src/solara-map.js draws the atlas and minimap from the same world. Traffic uses the generated vehicle fleet in src/graphics.js.
 - Build with node build.mjs and run node tests/solara.cjs for connectivity, spawn, tunnel and deck checks. Ship the content-hashed script, index.html and sw.js together. Keep checks focused between phases. The owner tests on an M4 iPad. Sustained 60 FPS is a target and has not been measured here.
 
 ## Remaining work · one phase per prompt
 
-7. Build out tropical wetlands, dense forests, countryside estates, farms, cliffside villas, mountain roads, off-road trails, waterfalls, lakes, city overlooks, hidden roads and jumps.
 8. Audit terrain seams, floating objects, collisions, road connectivity, grades, skyline and scenery transitions, traffic, sparse areas, geometry, textures, shadows, memory and sustained iPad performance. Cover high-speed district crossings and extended play across the entire map.
 9. Create the exclusive endgame vehicle collection. Each vehicle needs a distinct use.
 10. Balance handling, upgrades, prices and progress against the current campaign.

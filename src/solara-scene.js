@@ -18,6 +18,11 @@ function solaraMaterials(drive){
       vec3 meadow=mix(vec3(.043,.132,.057),vec3(.325,.45,.119),n)*(.51+3.65*turf);
       float slope=1.-abs(normalize(cross(dFdx(land),dFdy(land))).y);
       meadow=mix(meadow,vec3(.16,.15,.142)*(.48+3.9*crag),smoothstep(.027,.22,slope+.028*n));
+      float marsh=smoothstep(290.,620.,p.x)*(1.-smoothstep(2100.,2410.,p.x))*(1.-smoothstep(-3010.,-2240.,p.y));
+      if(marsh>0.){
+        meadow=mix(meadow,vec3(.073,.146,.061)*(.67+2.91*turf),marsh*(1.-smoothstep(1.8,6.9,land.y)));
+        beach*=1.-marsh*.83;
+      }
       bool block=(abs(p.x)<1336.&&p.y> -1050.&&p.y<2140.)||(abs(p.x)<1370.&&abs(p.y+1940.)<66.);
       if(p.x< -1759.&&p.x> -3070.&&abs(p.y)<1020.)block=true;
       if(p.x< -3200.&&p.y>0.&&p.y<2440.)beach=1.-smoothstep(1.,2.8,land.y);
@@ -134,7 +139,7 @@ function solaraMaterials(drive){
 
 function solaraScene(scene,drive){
   const w=drive.world,{sin,cos,abs,floor,min,max}=Math,materials=solaraMaterials(drive);
-  const sectors=[],trees=Array.from({length:4},()=>({items:[]}));
+  const sectors=[],trees=Array.from({length:6},()=>({items:[]}));
   const span=600,across=w.span/span,rand=oi(8731);
   for(let j=0;j<across;j++)for(let i=0;i<across;i++){
     const x=i*span-w.edge,z=j*span-w.edge;
@@ -143,7 +148,7 @@ function solaraScene(scene,drive){
   const sector=(x,z)=>sectors[floor((x+w.edge)/span)+floor((z+w.edge)/span)*across];
   function plant(x,z,k,type,base){
     const y=base??w.ground(x,z);
-    if(y<1.4||base==null&&w.locate(x,z,3,4))return;
+    if(base==null&&(y<1.4||w.locate(x,z,3,4)))return;
     const m=new Ze().makeRotationY(rand()*zn);
     m.scale(Wt(k,k*(.83+.31*rand()),k));m.setPosition(x,y,z);
     trees[type].items.push({x,z,m});
@@ -155,7 +160,7 @@ function solaraScene(scene,drive){
       const a=path[i],part=sector(a.x,a.z).parts,last=part.at(-1);
       if(last?.road===road&&last.end===i)last.end++;
       else part.push({road,start:i,end:i+1});
-      if(a.street||road.jump||road.passage||i%5||kind==='ramp'||a.bridge||a.tube||a.gallery||a.reef||a.junction<1)continue;
+      if(a.z< -2180&&a.x<2320||a.street||road.jump||road.passage||i%5||kind==='ramp'||a.bridge||a.tube||a.gallery||a.reef||a.junction<1)continue;
       for(const side of [-1,1]){
         if(a.z< -1100&&rand()<.54)continue;
         const r=(width+5.9+rand()*(a.z< -1100?21:2))*side;
@@ -299,7 +304,7 @@ function solaraScene(scene,drive){
                 quad(at(a,t,0),at(b,t,0),at(b,t,.68),at(a,t,.68),concrete);
                 beam(at(a,t,.99),at(b,t,.99),.072,rail);
                 beam(at(a,t,0),at(a,t,1.04),.075,rail);
-              }else if(!a.reef&&kind!=='trail'&&!a.street&&!road.jump&&!road.passage&&i%9===0){
+              }else if(!a.reef&&kind!=='trail'&&!a.street&&!road.jump&&!road.passage&&!(a.z< -2310&&a.x<2320&&kind==='street')&&i%9===0){
                 const d=t+side*.8;
                 beam(at(a,d,-.8),at(a,d,8.8),.118,rail,.068);
                 beam(at(a,d,8.8),at(a,d*.75,9.45),.08,rail);

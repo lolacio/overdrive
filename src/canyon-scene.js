@@ -468,6 +468,7 @@ function canyonScene(drive,model){
   let heading=s.h,night=null;
   return {scene,render(dt){
     drive.time.value=s.clock;
+    if(w.solara)scene.fog.density=nt(.00044,.000156,pe((s.y-95)/190));
     const {world,car}=drive;
     if(dusk){
       const dark=!!(s.trial||drive.night);

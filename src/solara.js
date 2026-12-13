@@ -175,6 +175,7 @@ function solaraWorld(){
   road('Crane Way','street',[[4100,330],[4600,330]]);
   road('Cargo Lane','street',[[4100,172],[4600,172]]);
   const freightEnd=roads.length;
+  const wild=wildRoutes(road,roads);
   const districts=[
     ['Downtown',-640,-500,'Civic Jump 125 m south · Arbor Tunnel'],
     ['Palm Beach',-1680,walkZ(-1680),'Resort promenade · Sunbridge underpass'],
@@ -184,10 +185,10 @@ function solaraWorld(){
     ['Port Solara',3410,820,'Container Weave · Dockside cranes'],
     ['International Airport',3025,-3300,'Departures · Skypark Jump · Hangar Row'],
     ['Laurel Park',-4656,1455,'Country Club Drive · Cypress gates'],
-    ['Cypress Wetlands',870,-4910,'Heron Trail · loose gravel'],
-    ['Country Estates',-1200,-5490,'Vineyard Way · Oak Hollow'],
+    ['Cypress Wetlands',870,-4910,'Heron Trail · Reed Channel'],
+    ['Country Estates',-1210,-5400,'Vintner Lane · citrus groves'],
     ['Coastal Keys',380,5150,'Reef tunnels · Beacon Point'],
-    ['Rockridge Heights',-3570,-4660,'Mountain switchbacks · Crown Tunnel']
+    ['Rockridge Heights',-3570,-4660,'Cloudline Drive · Falls Road']
   ];
   // Geographic bands define district boundaries for parcels and the HUD.
   function district(x,z){
@@ -258,11 +259,26 @@ function solaraWorld(){
     if(x>3100&&x<4920&&z> -1110&&z<2010)return smooth(min(x-3100,4920-x,z+1110,2010-z)/130);
     return 0;
   }
-  function base(x,z){
+  function natural(x,z){
     const hill=x<250&&z< -700?upland(x,z)*smooth((-z-700)/1250)*smooth((250-x)/650):0;
     const roll=sin(x/520)*cos(z/411)+.46*cos(x/249+z/190);
     const y=max(3.5,6.7+(1.55+smooth((-x-1730)/1840)*smooth((2800-z)/920)*3.25)*roll+hill);
     return nt(y,z< -2200?8:5.6,platform(x,z));
+  }
+  for(const t of wild.terraces)t.y=natural(t.x,t.z+(t.type==='view'?0:38));
+  function base(x,z){
+    let y=natural(x,z);
+    if(z< -3100&&x<0)for(const t of wild.terraces){
+      const d=max(abs(x-t.x)-43,abs(z-t.z)-46);
+      if(d<64)y=nt(t.y,y,smooth(d/64));
+    }
+    return y;
+  }
+  function lakeLevel(x,z){
+    if(x< -3580&&z< -3180)for(const l of wild.lakes){
+      if(abs(x-l.x)<l.rx*1.21&&abs(z-l.z)<l.rz*1.21)return l.y;
+    }
+    return 0;
   }
   for(let j=0,k=0;j<=size;j++)for(let i=0;i<=size;i++,k++){
     const x=i*step-edge,z=j*step-edge,d=shore(x,z),h=base(x,z);
@@ -275,6 +291,17 @@ function solaraWorld(){
       continue;
     }
     height[k]=d<0?max(-26,d*.16):min(land,sand);
+    if(z< -3100&&x<0)for(const t of wild.terraces){
+      const dist=max(abs(x-t.x)-43,abs(z-t.z)-46);
+      if(dist<35)height[k]=nt(t.y-.16,height[k],smooth(dist/35));
+    }
+    if(x< -3500&&z< -3100)for(const l of wild.lakes){
+      const a=(x-l.x)/l.rx,b=(z-l.z)/l.rz;
+      if(abs(a)>1.65||abs(b)>1.65)continue;
+      const r=hypot(a+.062*sin(b*6),b+.051*sin(a*7)+.03*cos(a*13));
+      const basin=l.y+pe((r-.94)*74,-19,6);
+      height[k]=nt(basin,height[k],smooth((r-1.19)/.38));
+    }
   }
   // Encode independent grades before cutting road beds. Lowland crossings
   // use the same datum, so intersecting streets do not form steps.
@@ -322,6 +349,54 @@ function solaraWorld(){
           if(!bins.has(key))bins.set(key,[]);
           bins.get(key).push(seg);
         }
+    }
+  }
+  // Turnouts on a steep slope need a common level across the full width
+  // of the junction, even where the two spline sample intervals differ.
+  const pads=new Map();
+  for(const road of roads.slice(wild.first))for(const p of road.path){
+    const hit=locate(p.x,p.z,p.y,0,road.id);
+    if(!hit||abs(p.y-hit.y)>4)continue;
+    const other=hit.road,key=min(road.id,other.id)+roads.length*max(road.id,other.id);
+    let sites=pads.get(key);
+    if(!sites)pads.set(key,sites=[]);
+    const found=sites.find(q=>hypot(q.x-p.x,q.z-p.z)<52);
+    if(found&&hit.d>=found.d)continue;
+    const site=found||{};
+    Object.assign(site,{x:p.x,z:p.z,d:hit.d,y:(p.y+hit.y)/2,road,other});
+    if(!found)sites.push(site);
+  }
+  // Extend the common landing only as far as necessary. Propagate upper
+  // and lower bounds along each approach to respect its grade limit.
+  const approaches=new Map();
+  for(const sites of pads.values())for(const {x,z,y,road,other} of sites){
+    const radius=2*Math.max(road.width,other.width)+3.5;
+    for(const r of [road,other]){
+      if(!approaches.has(r))approaches.set(r,new Map());
+      const limits=approaches.get(r);
+      for(const [i,p] of r.path.entries()){
+        if(abs(p.x-x)>radius||abs(p.z-z)>radius||hypot(p.x-x,p.z-z)>radius)continue;
+        limits.set(i,y);
+      }
+    }
+  }
+  for(const [r,limits] of approaches){
+    const {path}=r,gradeMax=r.kind==='trail'?.32:.205;
+    for(const dir of [1,-1]){
+      let lo=-Infinity,hi=Infinity;
+      for(let i=dir>0?0:path.length-1;i>=0&&i<path.length;i+=dir){
+        const p=path[i];
+        if(limits.has(i))lo=hi=limits.get(i);
+        p.y=pe(p.y,lo,hi);
+        const gap=(dir>0?p.len:path[i-1]?.len)*gradeMax;
+        lo-=gap;hi+=gap;
+      }
+    }
+  }
+  for(const road of roads){
+    const {path,width,id}=road;
+    for(let i=0;i<path.length-1;i++){
+      const a=path[i],b=path[i+1],dx=b.x-a.x,dz=b.z-a.z,inv=1/(a.len*a.len);
       if(a.high||a.tube&&a.x> -3750&&a.x< -2490)continue;
       const ix=Math.round((a.x+edge)/step),iz=Math.round((a.z+edge)/step);
       // Grade landward terraces before rasterising the pavement. Only
@@ -347,6 +422,22 @@ function solaraWorld(){
     }
   }
   for(let i=0;i<height.length;i++)if(Number.isFinite(bed[i]))height[i]=bed[i];
+  // At a steep switchback two beds can meet inside a single terrain
+  // triangle. Clip the supporting corners to the road's local tangent plane.
+  for(const {path,width} of roads.slice(wild.first))for(const [i,p] of path.entries()){
+    if(p.bridge)continue;
+    const u=Math.round((p.x+edge)/step),v=Math.round((p.z+edge)/step);
+    const dx=sin(p.h),dz=-cos(p.h);
+    const next=path[i+1]||path[i-1];
+    const slope=(next.y-p.y)/(p.len||-next.len);
+    for(let j=v-2;j<=v+2;j++)for(let k=u-2;k<=u+2;k++){
+      const x=k*step-edge-p.x,z=j*step-edge-p.z;
+      const along=x*dx+z*dz,side=abs(x*dz-z*dx);
+      if(abs(along)>11||side>width+11)continue;
+      const key=j*stride+k;
+      height[key]=min(height[key],p.y+slope*along-.17);
+    }
+  }
   function ground(x,z){
     const u=pe((x+edge)/step,0,size-.00001),v=pe((z+edge)/step,0,size-.00001);
     const i=floor(u),j=floor(v),a=u-i,b=v-j,k=i+j*stride;
@@ -380,9 +471,12 @@ function solaraWorld(){
     const base=locate(g.x+22,g.z).y+.045;
     g.profile=[[22,0],[64,6.4],[102,6.4],[144,12.8],[200,12.8],[207,13.2],[220,16.25]].map(([u,h])=>[u,base+h]);
   }
+  for(const g of wild.jumps){
+    g.profile=[[0,0],[13,.6],[28,2.95],[46,7.7]].map(([u,h])=>[u,locate(g.x+u,g.z).y+.045+h]);
+  }
   function deck(g,x){
     const u=x-g.x;
-    if(u<22||u>220)return;
+    if(u<g.profile[0][0]||u>g.profile.at(-1)[0])return;
     for(let i=1;i<g.profile.length;i++){
       const [b,h]=g.profile[i],[a,y]=g.profile[i-1];
       if(u<=b)return nt(y,h,(u-a)/(b-a));
@@ -423,6 +517,7 @@ function solaraWorld(){
     }
   }
   function paving(x,z){
+    if(z< -3150&&x< -2000&&wild.terraces.some(t=>t.type==='view'&&hypot(x-t.x,z-t.z)<31))return true;
     if(x>2910&&x<3970&&z> -4110&&z< -2660||x>3290&&x<4670&&z> -874&&z<1810)return true;
     return x> -3070&&x< -1760&&abs(z)<1020||abs(x)<1336&&z> -1050&&z<2140||abs(x)<1370&&abs(z+1940)<66;
   }
@@ -475,8 +570,11 @@ function solaraWorld(){
     const low=min(ground(x-5,z-5),ground(x+5,z-5),ground(x-5,z+5),ground(x+5,z+5));
     return low<grade(tunnel,x,-3900)+13;
   }
-  const stops=districts.map(([name,x,z,desc])=>({...nearest(x,z),name,desc}));
+  const stops=districts.map(([name,x,z,desc],i)=>{
+    const approach=i===11?'Cloudline Drive':i===9?'Vintner Lane':null;
+    return {...nearest(x,z,approach?roads.find(r=>r.name===approach).id:-1),name,desc};
+  });
   return {region:solaraRegion,solara:true,isle:true,edge,span,step,size,stride,height,roads,paths,stops,
-    strips,through,slalom,under,skypark,circles,piazza,arcade,enclaves,links,ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,seafront,quay,islets,
+    wild,lakeLevel,strips,through,slalom,under,skypark,circles,piazza,arcade,enclaves,links,ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,seafront,quay,islets,
     cards:[],service:()=>false,paved:i=>roads[i].kind!=='trail'};
 }

@@ -10,6 +10,7 @@ for(const {id,path,length} of w.roads){
   for(const p of path){
     assert(Number.isFinite(p.y)&&p.y>0);
     const branch=w.locate(p.x,p.z,p.y,0,id);
+    if(id>=w.wild.first&&branch)assert(Math.abs(p.y-branch.y)<.5,w.roads[id].name);
     if(branch&&Math.abs(p.y-branch.y)<.5){
       links[id].add(branch.road.id);links[branch.road.id].add(id);
     }
@@ -18,7 +19,14 @@ for(const {id,path,length} of w.roads){
 const connected=new Set([w.ring]);
 for(const id of connected)for(const other of links[id])connected.add(other);
 assert.deepEqual(w.roads.filter(r=>!connected.has(r.id)).map(r=>r.name),[]);
-assert(meters>300000);
+assert(meters>407000);
+for(const {path,kind,name} of w.roads.slice(w.wild.first)){
+  for(let i=1;i<path.length;i++){
+    const p=path[i-1],q=path[i];
+    assert(Math.abs(q.y-p.y)<p.len*(kind==='trail'?.321:.206),name);
+    assert(w.ground(p.x,p.z)<p.y+.01,name);
+  }
+}
 for(const [i,p] of w.stops.entries()){
   drive.warp(p);
   assert.equal(w.district(p.x,p.z),i);
@@ -76,6 +84,32 @@ assert(w.locate(3600,-300)?.a.arcade);
 for(const z of [240,720,1200,1680]){
   assert(w.ground(4660,z)>5);
   for(const x of [4707,4839,4977])assert(w.ground(x,z)<-5);
+}
+// Mountain water is independent of the sea. Each lookout has a paved
+// entrance, and both unsigned cuts must have a real takeoff and landing.
+assert.equal(w.wild.lakes.length,2);
+for(const {x,z,y,rx,rz} of w.wild.lakes){
+  assert(w.lakeLevel(x,z)===y&&w.ground(x,z)<y-10);
+  for(let i=0;i<80;i++){
+    const u=1.2*rx*Math.cos(i*Math.PI/40),v=1.2*rz*Math.sin(i*Math.PI/40);
+    assert(w.ground(x+u,z+v)>y);
+  }
+}
+for(const {x,z,y,type} of w.wild.terraces){
+  assert(Math.abs(w.ground(x,z)-y)<.3);
+  if(type==='view')assert.equal(w.surface(x,z+14),0);
+}
+for(const g of w.wild.jumps){
+  assert(w.roads[g.run].hidden&&links[g.run].size>=2);
+  for(const [u,y] of g.profile)assert(Math.abs(w.sample(g.x+u,g.z,y)-y)<.01);
+  const p=w.nearest(g.x-180,g.z,g.run);
+  drive.warp(p);
+  let height=0;
+  for(let i=0;i<1200&&drive.state.x<g.x+222;i++){
+    drive.step(1/60,{gas:1,turn:0,brake:0});
+    height=Math.max(height,drive.state.y-drive.state.floor);
+  }
+  assert(height>6&&drive.state.x>=g.x+222&&!drive.state.air);
 }
 const reef=w.paths[w.coast].filter((p,i,path)=>p.reef&&!path[i-1]?.reef);
 assert.equal(reef.length,2);
