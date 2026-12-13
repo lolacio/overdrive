@@ -241,7 +241,7 @@ const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
 replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/impact.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/race-list.js')+'\n'+read('src/races.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.28.0")');
+replace('At("Version","1.5.1")','At("Version","1.28.1")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">6 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&Ti==="garage"&&/^section[012]$/.test(i)){

@@ -241,12 +241,12 @@ function expeditionForest(scene,drive,species,look=drive.world){
     // Cull distant stands as a unit. Close trees stay available behind
     // the driver for their shadows, including while turning in place.
     const bins=new Map();
-    if(w.solara)for(const p of sp.items){
+    for(const p of sp.items){
       const u=Math.floor(p.x/320),v=Math.floor(p.z/320),key=u+v*64;
       if(!bins.has(key))bins.set(key,{x:u*320+160,z:v*320+160,items:[]});
       bins.get(key).items.push(p);
     }
-    sp.cells=w.solara?[...bins.values()]:[{items:sp.items}];
+    sp.cells=[...bins.values()];
     // Maximum number visible from any player cell, including every cell
     // touched by the transition ring. A full-world buffer is only needed
     // for billboards. Trunks and leaves share a single transform stream.
@@ -271,15 +271,15 @@ function expeditionForest(scene,drive,species,look=drive.world){
   let lastX=Infinity,lastZ=Infinity,lastAngle=Infinity;
   return (x,z)=>{
     center.value[0]=x;center.value[1]=z;clock.value=drive.state.clock;
-    const angle=w.solara?bayViewAngle():drive.state.h;
-    if((lastX-x)**2+(lastZ-z)**2<8**2&&(!w.solara||Math.abs(angle-lastAngle)<.083))return;
+    const angle=bayViewAngle();
+    if((lastX-x)**2+(lastZ-z)**2<8**2&&Math.abs(angle-lastAngle)<.083)return;
     lastX=x;lastZ=z;lastAngle=drive.live?angle:Infinity;
-    const visible=w.solara&&expeditionView(drive,520,520);
+    const visible=expeditionView(drive,520,w.solara?520:260);
     for(const {cells,meshes} of species){
       const [wood,leaf,card]=meshes;
       for(const m of meshes)m.count=0;
       for(const cell of cells){
-        if(visible&&!visible(cell.x,cell.z,(cell.x-x)**2+(cell.z-z)**2))continue;
+        if(!visible(cell.x,cell.z,(cell.x-x)**2+(cell.z-z)**2))continue;
         for(const p of cell.items){
           const d=(p.x-x)**2+(p.z-z)**2;
           if(d<(near+9)**2){
@@ -354,32 +354,43 @@ function expeditionGrass(scene,drive,open){
   const tilt=new Ze();
   const grass=new on(card,mat,n*n*density);grass.frustumCulled=false;grass.receiveShadow=true;scene.add(grass);
   const m=new Ze(),scale=Wt(0,0,0),cells=[];
-  let px,pz;
+  for(let k=0;k<n*n;k++)cells.push({data:new Float32Array(density*16),count:0});
+  let px,pz,look=Infinity;
+  function plant(cell,i,j){
+    cell.id=i*8192+j;cell.x=(i+.5)*span;cell.z=(j+.5)*span;cell.count=0;
+    const rand=oi(984623^Math.imul(cell.id,17369));
+    for(let k=0;k<density;k++){
+      const a=(i+rand())*span,b=(j+rand())*span;
+      const h=w.sample(a,b);
+      // Leave out bare ground instead of drawing tufts of no size.
+      if(h<3||h>270||w.town(a,b)>.05||w.dune(a,b)>.27||!open(a,b,.53))continue;
+      // Shear the tuft so its cards follow the slope.
+      const dx=w.sample(a+.8,b)-w.sample(a-.8,b),dz=w.sample(a,b+.8)-w.sample(a,b-.8),wide=.85+rand()*.6;
+      const height=(.5+rand()*.75)*(.8+.28*Math.sin(a*.35+b*.11));
+      tilt.set(1,0,0,0,dx/1.6,1,dz/1.6,0,0,0,1,0,0,0,0,1);
+      m.makeRotationY(rand()*zn).scale(scale.set(wide,height,wide)).premultiply(tilt).setPosition(a,h,b);
+      m.toArray(cell.data,cell.count++*16);
+    }
+  }
   return (x,z)=>{
     eye.value[0]=x;eye.value[1]=z;
-    x=Math.floor(x/span);z=Math.floor(z/span);
-    if(px===x&&pz===z)return;
-    px=x;pz=z;
-    for(let i=x-r;i<=x+r;i++)for(let j=z-r;j<=z+r;j++){
-      const slot=((i%n+n)%n)*n+(j%n+n)%n,id=i*8192+j;
-      if(cells[slot]===id)continue;
-      cells[slot]=id;
-      const rand=oi(984623^Math.imul(id,17369));
-      for(let k=0;k<density;k++){
-        const a=(i+rand())*span,b=(j+rand())*span;
-        const h=w.sample(a,b);
-        if(h<3||h>270||w.town(a,b)>.05||w.dune(a,b)>.27||!open(a,b,.53)){
-          m.makeScale(0,0,0);
-        }else{
-          // Shear the tuft so its cards follow the slope.
-          const dx=w.sample(a+.8,b)-w.sample(a-.8,b),dz=w.sample(a,b+.8)-w.sample(a,b-.8),wide=.85+rand()*.6;
-          const height=(.5+rand()*.75)*(.8+.28*Math.sin(a*.35+b*.11));
-          tilt.set(1,0,0,0,dx/1.6,1,dz/1.6,0,0,0,1,0,0,0,0,1);
-          m.makeRotationY(rand()*zn).scale(scale.set(wide,height,wide)).premultiply(tilt).setPosition(a,h,b);
-        }
-        grass.setMatrixAt(slot*density+k,m);
-      }
+    const u=Math.floor(x/span),v=Math.floor(z/span),angle=bayViewAngle(),moved=px!==u||pz!==v;
+    if(!moved&&Math.abs(angle-look)<.083)return;
+    px=u;pz=v;look=drive.live?angle:Infinity;
+    if(moved)for(let i=u-r;i<=u+r;i++)for(let j=v-r;j<=v+r;j++){
+      const cell=cells[((i%n+n)%n)*n+(j%n+n)%n];
+      if(cell.id!==i*8192+j)plant(cell,i,j);
     }
-    grass.instanceMatrix.needsUpdate=true;
+    // Send only the patches in view, and the ones around the car.
+    const visible=expeditionView(drive,48,30),reach=(profile.grass+28)**2,out=grass.instanceMatrix.array;
+    let count=0;
+    for(const cell of cells){
+      const d=(cell.x-x)**2+(cell.z-z)**2;
+      if(!cell.count||d>reach||!visible(cell.x,cell.z,d))continue;
+      out.set(cell.count===density?cell.data:cell.data.subarray(0,cell.count*16),count*16);
+      count+=cell.count;
+    }
+    grass.count=count;grass.visible=count>0;
+    if(count)bayUpload(grass.instanceMatrix,count);
   };
 }
