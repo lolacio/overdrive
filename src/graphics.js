@@ -170,10 +170,21 @@ function expeditionFleet(scene,drive){
       const level=d>(mid+(c.detail===1?24:0))**2?2:d>(full+(c.detail===0?13:0))**2?1:0;
       if(w.solara)c.detail=level;
       const id=c.display==null?c.paint%expeditionModels.length:expeditionModels.length+c.display,mesh=fleet[id][level],slot=mesh.count++;
-      const r=Math.cos(c.h),t=Math.sin(c.h),y=c.y??w.sample(c.x,c.z);
-      const slope=(a,b)=>c.y!=null?0:Math.atan((w.sample(c.x+a,c.z+b)-w.sample(c.x-a,c.z-b))*.5);
-      anchor.position.set(c.x,y+.021,c.z);
-      anchor.rotation.set(c.pitch??slope(t,-r),-c.h,slope(r,t),'YXZ');anchor.updateMatrix();
+      const r=Math.cos(c.h),t=Math.sin(c.h);
+      // Check nearby moving cars at their actual lane and wheelbase. The path
+      // height selects the correct deck at overpasses. Keep authored parking heights.
+      const close=c.path&&d<110**2;
+      const at=(u,v)=>w.sample(c.x+u,c.z+v,w.solara?c.y:undefined);
+      let y=c.y??at(0,0),pitch=c.pitch??0,roll=0;
+      if(close||c.y==null){
+        const axle=je[bodies[id]].z[2],front=at(t*axle,-r*axle),rear=at(-t*axle,r*axle);
+        if(close&&c.y!=null)y=at(0,0);
+        y+=pe((front+rear)*.5-y,-.15,.15);
+        pitch=Math.atan((front-rear)/(2*axle));
+        roll=Math.atan((at(r,t)-at(-r,-t))*.5*Math.cos(pitch));
+      }
+      anchor.position.set(c.x,y+(w.solara?.018:.004),c.z);
+      anchor.rotation.set(pitch,-c.h,roll,'YXZ');anchor.updateMatrix();
       mesh.setMatrixAt(slot,anchor.matrix);mesh.setColorAt(slot,paint[c.paint%paint.length]);
       c.spin=((c.spin||0)-(c.hold?0:c.speed??c.v??0)*dt/je[bodies[id]].z[9])%zn;
       mesh.geometry.attributes.motion.setXY(slot,c.spin,c.hold||c.braking?1:0);

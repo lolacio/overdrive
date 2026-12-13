@@ -213,9 +213,12 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     if(!Number.isFinite(rr))rr=-fl;
     s.grade=pe((fl+fr-rl-rr)/(4*axle),-.95,.95);
     s.cross=pe((fr+rr-fl-rl)/(4*track),-.95,.95);
+    // At the foot of a hill the centre sample is below the axle plane.
+    // Move the chassis by the common offset, leaving only articulation to the wheels.
     const a=s.grade*axle,b=s.cross*track;
-    wheels[0]=pe(fl-a+b,-travel,travel);wheels[1]=pe(fr-a-b,-travel,travel);
-    wheels[2]=pe(rl+a+b,-travel,travel);wheels[3]=pe(rr+a-b,-travel,travel);
+    s.ride=pe((fl+fr+rl+rr)*.25,-travel,travel);
+    wheels[0]=pe(fl-a+b-s.ride,-travel,travel);wheels[1]=pe(fr-a-b-s.ride,-travel,travel);
+    wheels[2]=pe(rl+a+b-s.ride,-travel,travel);wheels[3]=pe(rr+a-b-s.ride,-travel,travel);
   }
   function warp(point){
     velocity=yawRate=slide=vert=reverseDelay=lateral=spin=pitchRate=rollRate=spring=stuck=0;
@@ -227,7 +230,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     traffic.tick(0);
     s.wheelAngle=s.accel=s.edgeTime=s.compression=s.shake=s.lift=s.flight=0;s.braking=false;
     Object.assign(s,{x:point.x,z:point.z,h:point.h,body:point.h,v:0,smack:0,reverse:false,boost:0,turn:0,drift:0,air:false,tumbling:false,overturned:false});
-    tilt();s.y=s.floor;s.pitch=Math.atan(s.grade);s.roll=Math.atan(s.cross);
+    tilt();s.y=s.floor;s.pitch=Math.atan(s.grade);s.roll=Math.atan(s.cross*Math.cos(s.pitch));
   }
   warp(world.stops[start]);
   function impact(speed,x,z){
@@ -321,13 +324,25 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
         // Convert a nose-over landing to an equivalent roof-down attitude.
         if(Math.cos(s.pitch-slope)<0){s.h+=tt;velocity*=-1;lateral*=-1;s.roll+=tt;s.pitch=tt-s.pitch}
         s.overturned=Math.cos(s.roll-bank)<0;
-        s.pitch=slope+ja(s.pitch-slope)*Math.exp(-dt*15);
-        const target=bank+(s.overturned?tt:0);
-        s.roll=target+ja(s.roll-target)*Math.exp(-dt*14);
+        if(s.overturned){
+          s.pitch=slope+ja(s.pitch-slope)*Math.exp(-dt*15);
+          s.roll=bank+tt+ja(s.roll-bank-tt)*Math.exp(-dt*14);
+        }
       }
     }
     spring-=(s.compression*235+spring*17)*dt;
     s.compression=pe(s.compression+spring*dt,-travel*.55,travel);
+    // A delayed pitch used to trigger the crash clearance on ordinary hills.
+    // Keep the ballistic height for crest detection, even inside the 8 cm contact band.
+    s.lift=0;
+    if(!s.tumbling&&!s.overturned){
+      if(!s.air){
+        const c=Math.cos(slide),d=Math.sin(slide);
+        s.pitch=Math.atan(s.grade*c+s.cross*d);
+        s.roll=Math.atan((s.cross*c-s.grade*d)*Math.cos(s.pitch));
+      }
+      return;
+    }
     const roll=s.roll-(s.air?0:bank),pitch=s.pitch-(s.air?0:slope);
     const support=Math.abs(Math.sin(roll)*Math.cos(pitch))*width+Math.abs(Math.sin(pitch))*length+
       Math.abs(Math.cos(roll)*Math.cos(pitch))*height*.5;

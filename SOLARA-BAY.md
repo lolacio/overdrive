@@ -90,6 +90,10 @@ Try a glancing rock hit in **Rockridge Heights** or a jump from **Civic Jump**. 
 - Crash fragments and dust share the existing particle pool. The camera stays level during rolls and returns to the selected view after landing. No new physics library or persistent damage.
 - Run `node tests/impact.cjs` for controlled impacts, falls, clearance and recovery. Device frame rates and the feel of camera feedback still need playtesting.
 
+### Hill contact fix · 1.23.1
+
+Grounded cars follow the wheel contact plane immediately. The chase camera smooths independently, and only tumbling or overturned cars use the crash pivot. Mission rivals and nearby moving traffic use their own wheelbases to follow hills. The impact test now checks both axles of the Kora S1, Ion X and Titan TT entering an 18% climb.
+
 ## District register
 
 | Travel ID | District | District features | Phase |

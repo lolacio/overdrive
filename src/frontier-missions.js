@@ -81,15 +81,18 @@ function canyonMission(event,car){
     r.x=point.x;r.z=point.z;r.h=point.h;r.index=point.index;
     if(r.shunt)impactOffset(r,dt);
     const a=Math.sin(r.h),b=-Math.cos(r.h),at=world.sample;
-    const ground=at(r.x,r.z),slope=Math.atan((at(r.x+a*1.4,r.z+b*1.4)-at(r.x-a*1.4,r.z-b*1.4))/2.8);
+    const axle=r.model.z[2],ground=at(r.x,r.z);
+    const front=at(r.x+a*axle,r.z+b*axle),rear=at(r.x-a*axle,r.z-b*axle);
+    const slope=Math.atan((front-rear)/(2*axle));
+    r.rideY=ground+pe((front+rear)*.5-ground,-.15,.15);
     const roll=Math.atan((at(r.x-b,r.z+a)-at(r.x+b,r.z-a))/2);
     if(!dt){r.y=ground;r.pitch=slope;r.roll=roll;return}
     // Crests throw rivals into the air the way they throw the player.
     r.vy-=9.81*dt;r.y+=r.vy*dt;
     if(r.y<=ground+.001){r.y=ground;r.vy=r.v*Math.sin(slope);r.air=false}
     else r.air=r.y-ground>.08;
-    r.pitch=nt(r.pitch,r.air?Math.atan(r.vy/Math.max(6,r.v)):slope,dt*14);
-    r.roll=nt(r.roll,r.air?0:roll,dt*13);
+    r.pitch=r.air?nt(r.pitch,Math.atan(r.vy/Math.max(6,r.v)),dt*14):slope;
+    r.roll=r.air?nt(r.roll,0,dt*13):roll;
   };
   rivals.forEach(r=>place(r));
   const time=event.timeScale*(courseSlack[event.format]||1)*(region&&event.format==='drift'?1.2:1);

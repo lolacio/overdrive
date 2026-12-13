@@ -488,7 +488,7 @@ function canyonScene(drive,model){
     for(const wheel of Vr[i].wheels)wheel.rotation.order='YXZ';
     return Vr[i];
   });
-  let heading=s.h,night=null;
+  let heading=s.h,cameraGrade=s.grade,night=null;
   return {scene,render(dt){
     drive.time.value=s.clock;
     if(w.solara)scene.fog.density=nt(.00034,.000147,pe((s.y-95)/190));
@@ -508,12 +508,16 @@ function canyonScene(drive,model){
       a[0]=s.x;a[1]=s.z;a[2]=Math.sin(s.h);a[3]=-Math.cos(s.h);
     }
     const speed=s.v*3.6/car.speed;
-    Ja(model.root,{x:s.x,y:s.y,z:s.z,g:s.pitch,h:s.body},.024);
+    const crash=s.tumbling||s.overturned,grounded=!s.air&&!crash;
+    const rideY=grounded?s.floor+s.ride:s.y;
+    Ja(model.root,{x:s.x,y:rideY,z:s.z,g:s.pitch,h:s.body},w.solara?.018:.004);
     model.root.rotation.z=s.roll;
-    // Rotate about the cabin, keeping the wheels or roof above the surface.
-    const pivot=car.z[4]*.5;
-    model.root.position.y+=pivot+s.lift;
-    model.root.translateY(-pivot);
+    // Only a rolling car needs the cabin pivot. Upright cars rotate at tyre level.
+    if(crash){
+      const pivot=car.z[4]*.5;
+      model.root.position.y+=pivot+s.lift;
+      model.root.translateY(-pivot);
+    }
     if(fitKit&&fitted!==drive.kit){
       fitted=drive.kit;
       model.wheels.forEach(wheel=>{
@@ -527,13 +531,13 @@ function canyonScene(drive,model){
     for(let i=0;i<model.wheels.length;i++){
       const wheel=model.wheels[i],index=(wheel.position.z<0?0:2)+(wheel.position.x<0?0:1);
       const offset=s.air?-.065:s.travel[index];
-      wheel.position.y=nt(wheel.position.y,axle[i]*wheel.scale.y+offset,dt?1-Math.exp(-dt*32):1);
+      wheel.position.y=nt(wheel.position.y,axle[i]*wheel.scale.y+offset,grounded||!dt?1:1-Math.exp(-dt*32));
       wheel.rotation.order='YXZ';
       wheel.rotation.x-=(s.reverse?-1:1)*s.v*dt/(car.z[9]*wheel.scale.y);
       if(wheel.position.z<0)wheel.rotation.y=-s.wheelAngle;
     }
-    const crash=s.tumbling||s.overturned;
-    const cameraGrade=crash?0:pe(Math.tan(s.pitch),-.31,.31);
+    // Smooth the chase camera independently of the tyre contacts.
+    cameraGrade=crash?0:nt(cameraGrade,pe(Math.tan(s.pitch),-.31,.31),dt?1-Math.exp(-dt*15):1);
     heading+=Math.atan2(Math.sin(s.cameraH-heading),Math.cos(s.cameraH-heading))*(dt?1-Math.exp(-dt*8):1);
     // Tall and long cars need the camera higher and further back.
     const hood=he.cam===2&&!crash,tall=Math.max(0,car.z[4]-1.45),dist=hood?-1.04:(he.cam===1?9.3:6.9)+as.lag+tall*1.5+Math.max(0,car.z[1]-2.3);
@@ -561,7 +565,7 @@ function canyonScene(drive,model){
       const car=pack[i];
       car.root.visible=(r.x-s.x)**2+(r.z-s.z)**2<520**2;
       if(!car.root.visible)return;
-      Ja(car.root,{x:r.x,y:r.y,z:r.z,g:r.pitch,h:r.h},.024);
+      Ja(car.root,{x:r.x,y:r.air?r.y:r.rideY,z:r.z,g:r.pitch,h:r.h},w.solara?.018:.004);
       car.root.rotation.z=r.roll;
       for(const wheel of car.wheels)wheel.rotation.x-=r.v*dt/je[r.id].z[9];
     });

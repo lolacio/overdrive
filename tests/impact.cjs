@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {canyonDrive,Go}=require('./engine.cjs').engine();
+const {canyonDrive,canyonWorld,Go}=require('./engine.cjs').engine();
 const gas={gas:1,turn:0,brake:0},idle={...gas,gas:0},dt=1/120;
 function runUp(mass=1351){
   const d=canyonDrive({...Go(0),mass},0,false);
@@ -61,4 +61,28 @@ for(const offset of [0,1.1]){
     assert(s.edgeTime>s.clock&&!s.overturned&&!s.air&&s.v===0);
   }else assert(roll<.1);
 }
-console.log('Passed scrapes, head-on impacts, mass, deck clearance, falls, flips and recovery');
+// Enter an 18% climb at speed. Long-wheelbase trucks previously lifted
+// more than 20 cm as the crash pivot tried to clear the uphill surface.
+{
+  const world=canyonWorld(),sample=world.sample;
+  try{
+    world.sample=x=>80+Math.max(0,x)*.18;
+    for(const id of [0,5,54]){
+      const car=Go(id),d=canyonDrive(car,0,false),s=d.state;
+      d.traffic.cars.length=0;
+      d.warp({x:-100,z:955,h:Math.PI/2});
+      for(let i=0;i<1300&&s.x<30;i++){
+        d.step(dt,gas);
+        assert(!s.air&&s.lift===0);
+        for(const front of [true,false]){
+          const arm=(front?1:-1)*car.z[2],offset=s.travel[front?0:2];
+          const x=s.x+arm*Math.cos(s.pitch)-offset*Math.sin(s.pitch);
+          const y=s.floor+s.ride+arm*Math.sin(s.pitch)+offset*Math.cos(s.pitch);
+          assert(Math.abs(y-world.sample(x))<.01,car.name+' lost tyre contact');
+        }
+      }
+      assert(s.x>=30);
+    }
+  }finally{world.sample=sample}
+}
+console.log('Passed uphill contact, scrapes, head-on impacts, mass, deck clearance, falls, flips and recovery');
