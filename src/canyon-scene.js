@@ -127,28 +127,7 @@ function canyonScenery(scene,drive){
   function face(a,b,c,d,col,shade=1){
     pushFace(batch,[a,b,c,d],color(col%0x1000000),Math.floor(col/0x1000000),shade);
   }
-  function beam(a,b,r,col,sides=5,taper=1){
-    const axis=Wt(...b).sub(Wt(...a)).normalize();
-    const u=Wt(0,Math.abs(axis.y)>.9?0:1,Math.abs(axis.y)>.9?1:0).cross(axis).normalize().multiplyScalar(r);
-    const v=axis.clone().cross(u);
-    let low,high;
-    for(let k=0;k<=sides;k++){
-      const theta=k*zn/sides,s=Math.sin(theta),c=Math.cos(theta);
-      const dir=[u.x*c+v.x*s,u.y*c+v.y*s,u.z*c+v.z*s];
-      const l=a.map((x,i)=>x+dir[i]),h=b.map((x,i)=>x+dir[i]*taper);
-      if(k)face(low,l,h,high,col);
-      low=l;high=h;
-    }
-  }
-  function box(x,y,z,sx,sy,sz,col){
-    const a=x-sx/2,b=x+sx/2,c=z-sz/2,d=z+sz/2,f=y+sy;
-    face([a,y,c],[a,f,c],[b,f,c],[b,y,c],col);
-    face([a,y,d],[b,y,d],[b,f,d],[a,f,d],col);
-    face([a,y,c],[a,y,d],[a,f,d],[a,f,c],col);
-    face([b,y,c],[b,f,c],[b,f,d],[b,y,d],col);
-    face([a,f,c],[a,f,d],[b,f,d],[b,f,c],col);
-    face([a,y,c],[b,y,c],[b,y,d],[a,y,d],col);
-  }
+  const {beam,box}=structureTools(face);
   // Bake soft distant cliff shadows into the terrain vertices. This also
   // works in Performance mode where the dynamic shadow map is disabled.
   const shade=new Float32Array(w.height.length);
@@ -290,7 +269,7 @@ function canyonScenery(scene,drive){
         prev=ring;
       }
       contact.add(x,z,0,r*.8,r*.7,.25+r*.6,.5);
-      if(r>1)drive.block(x,z,r*.77);
+      if(r>.58)drive.block(x,z,r*.77,y-.45,y+r*.8);
     }else{
       const sage=choice<.75,tints=sage?[0x6f7544,0x7f8250,0x5f6a3e]:[0xb99a5c,0xc8ab6b,0xa98a4e];
       for(let j=0;j<6;j++){
@@ -450,6 +429,12 @@ function canyonScene(drive,model){
   const scene=new vs(),sky=_y(scene,{sky:region?.sky||0x3885bf,haze:region?.haze||0xffd5a0,sun:0xffe1a8,dir:[-.48,.44,-.76]},!region);
   const dusk=region||drive.night;
   if(dusk)frontierSky(sky,drive);
+  if(w.solara){
+    baySky(sky);
+    drive.light.value=drive.night?1:0;
+    // Increase depth precision on the 11.5 km frustum without clipping the hood.
+    Wn.near=he.cam===2?.19:.58;
+  }
   scene.background=new we(0xffd1a1);
   scene.fog=new _a(region?.haze||0xffd1a1,region?.00044:.00096);
   const sun=new Qi(0xffebc3,2.46);
@@ -462,11 +447,28 @@ function canyonScene(drive,model){
   Object.assign(sun.shadow.camera,{left:-spread,right:spread,top:spread,bottom:-spread,near:.1,far:540});
   sun.shadow.normalBias=.06;sun.shadow.bias=-.00009;
   const fill=new br(0xc8e1ff,region?0xa59684:0xeeb394,1.34);
+  function bayLighting(dark){
+    scene.fog.color.set(dark?0x252945:0xc6dce7);
+    scene.environmentIntensity=dark?.29:.63;
+    sun.color.set(dark?0x9cbaff:0xffe1bb);
+    sun.intensity=dark?.76:3.34;
+    fill.color.set(dark?0x8aa9ff:0xbad9ff);
+    fill.groundColor.set(dark?0xb18083:0xd1ad89);
+    fill.intensity=dark?.62:1.13;
+  }
+  if(w.solara){
+    bayLighting(!!drive.night);
+    sun.target.position.set(drive.state.x,drive.state.y,drive.state.z);
+    sun.position.copy(sun.target.position).addScaledVector(sunDir,360);
+    sun.shadow.camera.far=690;
+    sun.shadow.normalBias=.045;
+    sun.shadow.bias=-.000055;
+  }
   scene.add(sun,sun.target,fill);
-  if(region)frontierHorizon(scene,w,drive);
+  if(w.solara)solaraSea(scene,w,drive);else if(region)frontierHorizon(scene,w,drive);
 
   if(!drive.mission&&!region)desertArches(scene,w);
-  const cull=canyonScenery(scene,drive),s=drive.state;
+  const cull=w.solara?solaraScene(scene,drive):canyonScenery(scene,drive),s=drive.state;
   sky.position.set(s.x,s.y,s.z);
   cull(s.x,s.z);
   // Filter the probe here. The renderer never frees the copy it makes itself.
@@ -479,16 +481,18 @@ function canyonScene(drive,model){
   scene.add(model.root);
   const axle=model.wheels.map(w=>w.position.y);
   let fitted;
-  const trail=Ym(scene,model,drive.car,Je?.loan??he.id);
+  const trail=Ym(scene,model,drive.car,canyonLaunch?.preview??Je?.loan??he.id);
+  const wing=model.body.getObjectByName('Airbrake');
   const fitKit=!drive.car.terrain;
   const pack=drive.opponents.map((r,i)=>{
     scene.add(Vr[i].root);
     for(const wheel of Vr[i].wheels)wheel.rotation.order='YXZ';
     return Vr[i];
   });
-  let heading=s.h,night=null;
+  let heading=s.h,cameraGrade=s.grade,night=null;
   return {scene,render(dt){
     drive.time.value=s.clock;
+    if(w.solara)scene.fog.density=nt(.00034,.000147,pe((s.y-95)/190));
     const {world,car}=drive;
     if(dusk){
       const dark=!!(s.trial||drive.night);
@@ -499,53 +503,74 @@ function canyonScene(drive,model){
         sun.color.set(dark?0x90acff:w.ice?0xfff7ef:0xffedcb);
         sun.intensity=dark?.64:w.ice?1.93:2.46;
         fill.intensity=dark?.45:1.37;
+        if(w.solara)bayLighting(dark);
       }
       const a=drive.driver.value;
       a[0]=s.x;a[1]=s.z;a[2]=Math.sin(s.h);a[3]=-Math.cos(s.h);
     }
     const speed=s.v*3.6/car.speed;
-    Ja(model.root,{x:s.x,y:s.y,z:s.z,g:s.pitch,h:s.body},.024);
+    if(wing){
+      const target=.134*pe((s.v-24)/17+(s.braking?pe(s.v/28):0));
+      wing.position.y=nt(wing.position.y,target,1-Math.exp(-dt*6));
+    }
+    const crash=s.tumbling||s.overturned,grounded=!s.air&&!crash;
+    const rideY=grounded?s.floor+s.ride:s.y;
+    Ja(model.root,{x:s.x,y:rideY,z:s.z,g:s.pitch,h:s.body},w.solara?.018:.004);
     model.root.rotation.z=s.roll;
+    // Only a rolling car needs the cabin pivot. Upright cars rotate at tyre level.
+    if(crash){
+      const pivot=car.z[4]*.5;
+      model.root.position.y+=pivot+s.lift;
+      model.root.translateY(-pivot);
+    }
     if(fitKit&&fitted!==drive.kit){
       fitted=drive.kit;
-      model.wheels.forEach((wheel,i)=>{
+      model.wheels.forEach(wheel=>{
         const scale=fitted?1.09:1;
         wheel.scale.set(fitted?1.105:1,scale,scale);
-        wheel.position.y=axle[i]*scale;
       });
     }
     if(fitKit&&drive.kit)model.body.position.y+=.079;
+    model.body.position.y-=s.compression;
     model.tail.emissive.setRGB(s.braking?9:2.5,s.braking?.106:.012,.01);
-    for(const wheel of model.wheels){
+    for(let i=0;i<model.wheels.length;i++){
+      const wheel=model.wheels[i],index=(wheel.position.z<0?0:2)+(wheel.position.x<0?0:1);
+      const offset=s.air?-.065:s.travel[index];
+      wheel.position.y=nt(wheel.position.y,axle[i]*wheel.scale.y+offset,grounded||!dt?1:1-Math.exp(-dt*32));
       wheel.rotation.order='YXZ';
-      wheel.rotation.x-=(s.reverse?-1:1)*s.v*dt/(car.z[9]*wheel.scale.y);
+      wheel.rotation.x-=(s.reverse?-1:1)*tyreSpeed(car,s,wheel,s.v)*dt/(car.z[9]*wheel.scale.y);
       if(wheel.position.z<0)wheel.rotation.y=-s.wheelAngle;
     }
-    heading+=Math.atan2(Math.sin(s.h-heading),Math.cos(s.h-heading))*(dt?1-Math.exp(-dt*8):1);
+    // Smooth the chase camera independently of the tyre contacts.
+    cameraGrade=crash?0:nt(cameraGrade,pe(Math.tan(s.pitch),-.31,.31),dt?1-Math.exp(-dt*15):1);
+    heading+=Math.atan2(Math.sin(s.cameraH-heading),Math.cos(s.cameraH-heading))*(dt?1-Math.exp(-dt*8):1);
     // Tall and long cars need the camera higher and further back.
-    const hood=he.cam===2,tall=Math.max(0,car.z[4]-1.45),dist=hood?-1.04:(he.cam===1?9.3:6.9)+as.lag+tall*1.5+Math.max(0,car.z[1]-2.3);
+    const hood=he.cam===2&&!crash,tall=Math.max(0,car.z[4]-1.45),dist=hood?-1.04:(he.cam===1?9.3:6.9)+as.lag+tall*1.5+Math.max(0,car.z[1]-2.3);
     const h=hood?s.body:heading,fx=Math.sin(h),fz=-Math.cos(h);
     const x=s.x-fx*dist,z=s.z-fz*dist,up=hood?car.z[3]+.33:(he.cam===1?3.55:2.57)+tall*1.25;
-    const y=Math.max(world.sample(x,z)+(hood?1:1.18),s.y+up-dist*pe(Math.tan(s.pitch),-.31,.31)*.83);
-    Wn.position.set(x,y,z);
+    const y=Math.max((world.solara?world.sample(x,z,s.y):world.sample(x,z))+(hood?1:1.18),s.y+up-dist*cameraGrade*.83);
+    const kick=s.shake*(hood?.045:.105);
+    Wn.position.set(x,y+kick*Math.sin(s.clock*107),z);
     const look=hood?21:11;
-    Wn.lookAt(s.x+fx*look,s.y+(hood?.87:.75)+pe(Math.tan(s.pitch),-.38,.38)*look*.77,s.z+fz*look);
+    Wn.lookAt(s.x+fx*look,s.y+(hood?.87:.75)+cameraGrade*look*.77,s.z+fz*look);
+    Wn.rotateZ(kick*.15*Math.sin(s.clock*79));
+    if(w.solara)Wn.near=hood?.19:.58;
     Wn.fov=60+as.fov;Wn.updateProjectionMatrix();
     sky.position.copy(Wn.position);
     focus.set(s.x+Math.sin(heading)*lead,0,s.z-Math.cos(heading)*lead);
-    focus.y=(s.y+world.sample(focus.x,focus.z))/2;
+    focus.y=(s.y+world.sample(focus.x,focus.z,w.solara?s.y:undefined))/2;
     // Move the shadow map in whole texels so edges don't crawl at speed.
     const texel=2*spread/shadowSize;
     for(const axis of [sunRight,sunUp]){
       const at=axis.dot(focus);
       focus.addScaledVector(axis,Math.round(at/texel)*texel-at);
     }
-    sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(sunDir,270);
+    sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(sunDir,w.solara?360:270);
     drive.opponents.forEach((r,i)=>{
       const car=pack[i];
       car.root.visible=(r.x-s.x)**2+(r.z-s.z)**2<520**2;
       if(!car.root.visible)return;
-      Ja(car.root,{x:r.x,y:r.y,z:r.z,g:r.pitch,h:r.h},.024);
+      Ja(car.root,{x:r.x,y:r.air?r.y:r.rideY,z:r.z,g:r.pitch,h:r.h},w.solara?.018:.004);
       car.root.rotation.z=r.roll;
       for(const wheel of car.wheels)wheel.rotation.x-=r.v*dt/je[r.id].z[9];
     });
@@ -555,6 +580,7 @@ function canyonScene(drive,model){
     sg(scene,Wn,0,s.v,he.quality,0,nr);
     canyonHUD(drive,speed);
   },destroy(){
+    if(w.solara){Wn.near=.06;Wn.updateProjectionMatrix()}
     env.dispose();
     const textures=new Set(Object.values(drive.maps||{}));
     drive.canopy?.dispose();

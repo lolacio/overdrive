@@ -22,6 +22,7 @@ const bands={D:[2000,15000],C:[18000,55000],B:[60000,300000],A:[180000,980000],S
 je.forEach((car,id)=>{
   assert.equal(game.purchaseCost(id),car.price);
   assert(game.js(car)<=2);
+  if(car.preview){assert.equal(car.price,null);return}
   if(id===0)return;
   const [min,max]=bands[car.elite?'elite':car.grade];
   assert(car.price>=min&&car.price<=max,car.name);

@@ -12,9 +12,11 @@ je.forEach((car,index)=>{
 });
 // Winning every career mission earns the Helix P1. Everything else is bought.
 function legendEarned(id) {
+  if(je[id].preview)return false;
   return id===35&&os.every(event=>he.career?.[event.id]?.win);
 }
 function purchaseCost(id){
+  if(je[id].preview)return null;
   return he.levels[id]||legendEarned(id)?0:je[id].price;
 }
 function legendInfo(id){
@@ -23,25 +25,39 @@ function legendInfo(id){
 }
 
 // New entries are appended after every archived car to keep paint and upgrades stable.
-for(const {base,scale,lift=0,tyre=1,size,...spec} of newStarters){
+const addStarter=({base,scale,lift=0,tyre=1,size,late,...spec})=>{
   // Trucks are modelled from scratch and list their own measurements.
-  if(size){je.push({...spec,z:size});continue}
+  if(size){je.push({...spec,z:size});return}
   const [wide,roof,long]=scale;
   const z=je[base].z.map((value,index)=>index===0?value*wide:
     index===4?(.83+(value-.83)*roof)*long:value*long);
   // Rally cars sit higher on taller tires.
   z[3]+=lift;z[4]+=lift;z[9]*=tyre;
   je.push({...spec,z});
-}
-// The garage has two sections. Rally and 4×4 cars live in Off-Road.
+};
+newStarters.filter(car=>!car.late).forEach(addStarter);
+// Solara rebuilt six original cars and added nine. The six are for sale with
+// their new bodies. The nine stay test drives until the owner prices them, and
+// never enter the purchase list, AI pool or save selection.
+const previewIds=solaraCollection.filter(({id,size,...spec})=>{
+  if(id===je.length)je.push({...spec,z:size});
+  const car=je[id];
+  if(!car||car.name!==spec.name||car.z.some((x,j)=>x!==size[j]))throw Error('Collection mismatch '+id);
+  Object.assign(car,spec,{bay:true});
+  if(id>=36)Object.assign(car,{preview:true,price:null,elite:false});
+  return id>=36;
+}).map(car=>car.id);
+newStarters.filter(car=>car.late).forEach(addStarter);
+const garageSection=id=>je[id].preview?2:Number(offRoad(id));
 const offRoad=id=>!!je[id].terrain;
-const garageSet=id=>Ps.filter(item=>offRoad(item)===offRoad(id));
+const garageSet=id=>je[id].preview?previewIds:Ps.filter(item=>offRoad(item)===offRoad(id));
 // The position counts inside the open section, as the arrows do.
 const garagePlace=id=>(garageSet(id).indexOf(id)+1)+' / '+garageSet(id).length;
 // Street, circuit and highway grids stay on road cars.
 const roadCars=()=>Ps.filter(id=>!offRoad(id));
 function garageSections(id){
-  return `<div class="garageTabs">${ke('section0','Road','', 'aria-pressed="'+!offRoad(id)+'"')}${ke('section1','Off-Road','', 'aria-pressed="'+offRoad(id)+'"')}</div>`;
+  return '<div class="garageTabs">'+['Road','Off-Road','Solara'].map((label,i)=>
+    ke('section'+i,label,'','aria-pressed="'+(garageSection(id)===i)+'"')).join('')+'</div>';
 }
 function terrainBars(car){
   return '<div class="terrain">'+[['Dirt','dirt'],['Sand','sand'],['Climbs','climb']].map(([label,key])=>

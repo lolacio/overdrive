@@ -98,7 +98,34 @@ function forestTree(type,w){
   const trunk=h=>[palm?1.32*(h/H)**2:.11*sin(h*.56),h,.13*sin(h*.72)];
   const radius=t=>(palm?.27:birch?.24:oak?.56:.4)*(1-t*(palm?.45:.95));
   for(let i=0;i<8;i++)branch(trunk(i?i*H/8:-1.24),trunk((i+1)*H/8),radius(i/8),radius((i+1)/8),9);
-  if(palm){
+  if(palm&&w.solara){
+    // Coconut and royal palm crowns. Bend one continuous cutout along each
+    // rib, folding it in half lengthwise to give the leaflets real depth.
+    const count=type?30:25;
+    for(let i=0;i<count;i++){
+      const t=i/(count-1),a=i*2.4+random()*.31,c=cos(a),s=sin(a);
+      const radius=(type?4.7:5.6)*(.68+.34*random())*(.59+.52*sin(t*2.9));
+      const rise=type?6.3:5.1,drop=rise-2.97+6.15*t,span=1.32+.56*random();
+      const curl=random()*.7-.35,shade=(1.48-.81*t)*(.84+random()*.31);
+      function point(u,side){
+        const d=span*side,turn=a+curl*u;
+        return [1.32+s*radius*u+cos(turn)*d,H+.06+rise*u-drop*u*u-Math.abs(d)*(.32+.26*u),
+          .13*sin(H*.72)+c*radius*u-sin(turn)*d];
+      }
+      let last=point(0,0);
+      for(let j=0;j<5;j++){
+        const u=j/5,v=(j+1)/5,next=point(v,0);
+        if(j<3)branch(last,next,.068-.013*j,.055-.013*j,3);
+        for(const side of [-1,1]){
+          const f=.75+side*.246,b=.004+.492*u,e=.004+.492*v;
+          const light=shade*(1+.12*side);
+          quad(leaf,last,point(u,side),point(v,side),next,[.75,b,f,b,f,e,.75,e],
+            [light*(type?.73:.88),light*.92,light*.64]);
+        }
+        last=next;
+      }
+    }
+  }else if(palm){
     for(let i=0;i<21;i++){
       const a=i*2.4,r=3.6+random()*2.2,drop=4.75*i/20;
       const p=t=>[1.32+sin(a)*r*t,H+.12+5.5*t-(3.37+drop)*t*t,cos(a)*r*t];
@@ -174,7 +201,8 @@ function expeditionForest(scene,drive,species,look=drive.world){
   for(const [i,sp] of species.entries())sp.assets=forestTree(i,w);
   const atlas=forestCache(drive,species,leaves);
   const clock={value:0},center={value:[0,0]};
-  const uniforms={treeClock:clock,treeEye:center,night:drive.light,reach:{value:profile.reach},nearLimit:{value:profile.tree}};
+  const near=profile.tree*(w.solara?1.23:1);
+  const uniforms={treeClock:clock,treeEye:center,night:drive.light,reach:{value:profile.reach},nearLimit:{value:near}};
   function shade(mat,far,bark){
     mat.customProgramCacheKey=()=>(far?'canopy':bark?'bark':'fronds')+(w.ice?'-ice':'');
     mat.onBeforeCompile=s=>{
@@ -210,30 +238,60 @@ function expeditionForest(scene,drive,species,look=drive.world){
   const spray=shade(new Kt({map:leaves,vertexColors:true,side:Ut,alphaTest:.32}),false,false);
   const farMat=shade(new Kt({map:atlas,side:Ut,alphaTest:.25}),true,false);
   for(const [i,sp] of species.entries()){
+    // Cull distant stands as a unit. Close trees stay available behind
+    // the driver for their shadows, including while turning in place.
+    const bins=new Map();
+    if(w.solara)for(const p of sp.items){
+      const u=Math.floor(p.x/320),v=Math.floor(p.z/320),key=u+v*64;
+      if(!bins.has(key))bins.set(key,{x:u*320+160,z:v*320+160,items:[]});
+      bins.get(key).items.push(p);
+    }
+    sp.cells=w.solara?[...bins.values()]:[{items:sp.items}];
+    // Maximum number visible from any player cell, including every cell
+    // touched by the transition ring. A full-world buffer is only needed
+    // for billboards. Trunks and leaves share a single transform stream.
+    let capacity=sp.items.length;
+    if(w.solara){
+      const sums=new Map(),r=Math.ceil((near+9)/320);
+      capacity=0;
+      for(const [key,bin] of bins)for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){
+        const k=key+dz*64+dx,n=(sums.get(k)||0)+bin.items.length;
+        sums.set(k,n);capacity=Math.max(capacity,n);
+      }
+    }
     const card=new mn(20,20);card.translate(0,8,0);
     const uv=card.attributes.uv;
     for(let k=0;k<4;k++)uv.setXY(k,(i%4+uv.getX(k))*.25,(Math.floor(i/4)+uv.getY(k))*.5);
     sp.meshes=[...sp.assets,card].map((geo,j)=>{
-      const model=new on(geo,[bark,spray,farMat][j],sp.items.length);
+      const model=new on(geo,[bark,spray,farMat][j],j===2?sp.items.length:capacity);
       model.frustumCulled=false;model.castShadow=j!==2;scene.add(model);return model;
     });
+    sp.meshes[1].instanceMatrix=sp.meshes[0].instanceMatrix;
   }
-  let lastX=Infinity,lastZ=Infinity;
+  let lastX=Infinity,lastZ=Infinity,lastAngle=Infinity;
   return (x,z)=>{
     center.value[0]=x;center.value[1]=z;clock.value=drive.state.clock;
-    if((lastX-x)**2+(lastZ-z)**2<8**2)return;
-    lastX=x;lastZ=z;
-    for(const {items,meshes} of species){
+    const angle=w.solara?bayViewAngle():drive.state.h;
+    if((lastX-x)**2+(lastZ-z)**2<8**2&&(!w.solara||Math.abs(angle-lastAngle)<.083))return;
+    lastX=x;lastZ=z;lastAngle=drive.live?angle:Infinity;
+    const visible=w.solara&&expeditionView(drive,520,520);
+    for(const {cells,meshes} of species){
       const [wood,leaf,card]=meshes;
       for(const m of meshes)m.count=0;
-      for(const p of items){
-        const d=(p.x-x)**2+(p.z-z)**2;
-        if(d<(profile.tree+9)**2){
-          wood.setMatrixAt(wood.count++,p.m);leaf.setMatrixAt(leaf.count++,p.m);
+      for(const cell of cells){
+        if(visible&&!visible(cell.x,cell.z,(cell.x-x)**2+(cell.z-z)**2))continue;
+        for(const p of cell.items){
+          const d=(p.x-x)**2+(p.z-z)**2;
+          if(d<(near+9)**2){
+            wood.setMatrixAt(wood.count++,p.m);leaf.count++;
+          }
+          if(d>(near*.68-9)**2&&d<(profile.reach+9)**2)card.setMatrixAt(card.count++,p.m);
         }
-        if(d>(profile.tree*.68-9)**2&&d<(profile.reach+9)**2)card.setMatrixAt(card.count++,p.m);
       }
-      for(const m of meshes){m.visible=m.count>0;m.instanceMatrix.needsUpdate=true}
+      for(const m of meshes){
+        m.visible=m.count>0;
+        if(m.visible&&m!==leaf)bayUpload(m.instanceMatrix,m.count);
+      }
     }
   };
 }

@@ -1,0 +1,17 @@
+[
+ {"id":32,"name":"Aster V16","job":"Composed at highway speeds","wing":"active","size":[1.0335,2.4,1.378,0.891,1.187,-1.294,-0.37,0.4,1.611,0.37]},
+ {"id":33,"name":"Nova XR","job":"Top speed on long straights","wing":"active","size":[1.043,2.3935,1.4235,0.848,1.123,-1.417,-0.455,0.312,1.57,0.354]},
+ {"id":35,"name":"Helix P1","job":"High downforce for fast corners","wing":"track","size":[1.03,2.46,1.458,0.842,1.142,-1.373,-0.48,0.234,1.443,0.357]},
+ {"id":55,"name":"Voltis R","job":"Instant electric launches","wing":"active","type":"Electric hypercar","engine":"Quad electric","family":6,"grade":"X","drive":"AWD","color":5,"speed":412,"acc":18.5,"grip":17.2,"armor":182,"size":[1.02,2.37,1.4,0.9,1.21,-1.32,-0.4,0.43,1.64,0.366]},
+ {"id":56,"name":"Sovereign One","job":"Lightweight, sensitive to throttle","type":"Analog hypercar","engine":"6.2 V12","family":6,"grade":"X","drive":"RWD","color":9,"speed":385,"acc":14.5,"grip":17.4,"armor":152,"size":[0.998,2.31,1.37,0.87,1.17,-1.37,-0.44,0.28,1.43,0.355]},
+ {"id":28,"name":"Dardo 12","job":"All-wheel traction out of corners","size":[1.028,2.386,1.396,0.875,1.154,-1.531,-0.389,0.284,1.344,0.36]},
+ {"id":29,"name":"Fiero LM","job":"Endurance circuits","wing":"track","size":[1.0215,2.34,1.365,0.855,1.135,-1.368,-0.372,0.29,1.42,0.356]},
+ {"id":26,"name":"Orsa V","job":"Quick changes of direction","wing":"active","size":[0.992,2.251,1.33,0.877,1.194,-1.314,-0.316,0.27,1.59,0.352]},
+ {"id":57,"name":"Falk GTR","job":"Late braking on switchbacks","wing":"track","type":"Rear-engine racer","engine":"4.0 boxer six","family":5,"grade":"S","drive":"RWD","color":10,"speed":318,"acc":12.4,"grip":17.1,"armor":158,"size":[0.975,2.285,1.25,0.91,1.29,-1.02,-0.33,0.39,1.86,0.355]},
+ {"id":58,"name":"Venara Spider","job":"Balanced coastal roadster","type":"Open-top V6","engine":"3.0 V6 hybrid","family":5,"grade":"S","drive":"RWD","color":0,"speed":339,"acc":12.6,"grip":15.8,"armor":154,"size":[0.986,2.27,1.326,0.872,1.205,-1.26,-0.31,0.34,1.47,0.351]},
+ {"id":59,"name":"Regent Phantom","job":"Smooth, quiet cruising","type":"Luxury coupe","engine":"Twin electric","family":4,"grade":"A","drive":"AWD","color":8,"speed":275,"acc":9.5,"grip":12.5,"armor":220,"size":[1.055,2.69,1.605,1.126,1.55,-0.91,-0.22,0.905,2.0,0.414]},
+ {"id":60,"name":"Kern M8","job":"Sustained power slides","type":"Drift GT","engine":"4.4 V8 turbo","family":4,"grade":"S","drive":"RWD","color":6,"speed":315,"acc":11.9,"grip":14.2,"armor":180,"size":[0.984,2.435,1.425,0.977,1.347,-0.946,-0.27,0.65,1.805,0.362]},
+ {"id":61,"name":"Imperial GT","job":"Long-distance touring","type":"Grand tourer","engine":"6.0 W12","family":4,"grade":"S","drive":"AWD","color":4,"speed":335,"acc":11.4,"grip":14.3,"armor":198,"size":[1.002,2.445,1.435,1.023,1.406,-0.867,-0.23,0.69,1.84,0.38]},
+ {"id":62,"name":"Toro RS","job":"Fast on dirt and pavement","type":"Performance SUV","engine":"4.0 V8 turbo","family":9,"grade":"S","drive":"AWD","color":1,"speed":310,"acc":11.1,"grip":13.3,"armor":218,"size":[1.049,2.53,1.5,1.173,1.666,-1.235,-0.49,1.18,2.28,0.422],"terrain":{"dirt":8.6,"sand":7.9,"climb":7.3},"loose":0.91},
+ {"id":63,"name":"Titan G63","job":"Steep, rocky trails","type":"Luxury 4×4","engine":"4.0 V8","family":9,"grade":"A","drive":"AWD","color":8,"speed":255,"acc":9.5,"grip":11.7,"armor":255,"size":[1.034,2.383,1.45,1.27,1.98,-1.02,-0.79,1.94,2.18,0.456],"terrain":{"dirt":8.4,"sand":9.3,"climb":9.9},"loose":0.74}
+]

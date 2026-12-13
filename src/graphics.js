@@ -1,6 +1,7 @@
 // The four lightweight models are already generated and cached by starters.py.
 // Load them only when entering an expedition. The player model stays separate.
 const expeditionModels=[36,37,38,42];
+const expeditionBodies=w=>w.solara?[...expeditionModels,44,40]:expeditionModels;
 const graphicsTiers=[
   {tree:100,building:620,reach:9000,car:52,mid:150,traffic:1800,grass:80,ground:900,aniso:2,shadow:0},
   {tree:140,building:850,reach:9000,car:85,mid:230,traffic:1800,grass:115,ground:1200,aniso:4,shadow:2048},
@@ -9,6 +10,16 @@ const graphicsTiers=[
 // Distances reach past the point where an object is a pixel or two wide, so
 // nothing appears in view. Skipping what is behind the camera pays for it.
 // Keep nearby objects in every direction, because their shadows can be seen.
+function bayViewAngle(){
+  // Follow the actual eased camera on turns, including when the car slides.
+  const m=Wn.matrixWorld.elements;
+  return Math.atan2(-m[8],m[10]);
+}
+function bayUpload(attribute,count){
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,attribute.itemSize*count);
+  attribute.needsUpdate=true;
+}
 function expeditionView(drive,keep,margin){
   // Draw everything until the first frame, including into the reflection probe.
   if(!drive.live)return ()=>true;
@@ -108,7 +119,8 @@ function expeditionFleet(scene,drive){
   if(!drive.maps)return ()=>{};
   const cars=[...drive.traffic.cars,...drive.parked],profile=drive.profile,w=drive.world;
   const paint=trafficPaint.map(value=>new we(value));
-  const fleet=expeditionModels.map((id,index)=>{
+  const bodies=expeditionBodies(w);
+  const fleet=bodies.map((id,index)=>{
     const body=ko[id+je.length],material=lt(0xffffff,.24,.45,{side:Ut});
     material.envMapIntensity=1.36;
     material.onBeforeCompile=shader=>{
@@ -145,6 +157,7 @@ function expeditionFleet(scene,drive){
   shadows.frustumCulled=false;scene.add(shadows);
   contact.updateMatrix();
   const matrix=new Ze();
+  const full=profile.car*(w.solara?1.21:1),mid=profile.mid*(w.solara?1.27:1);
   let clock=0;
   return (x,z)=>{
     const now=drive.state.clock,dt=Math.min(.2,now-clock);clock=now;
@@ -154,22 +167,37 @@ function expeditionFleet(scene,drive){
     for(const c of cars){
       const d=(c.x-x)**2+(c.z-z)**2;
       if(d>profile.traffic**2||!seen(c.x,c.z,d))continue;
-      const level=d>profile.mid**2?2:d>profile.car**2?1:0;
-      const id=c.paint%fleet.length,mesh=fleet[id][level],slot=mesh.count++;
-      const r=Math.cos(c.h),t=Math.sin(c.h),y=c.y??w.sample(c.x,c.z);
-      const slope=(a,b)=>c.y!=null?0:Math.atan((w.sample(c.x+a,c.z+b)-w.sample(c.x-a,c.z-b))*.5);
-      anchor.position.set(c.x,y+.021,c.z);
-      anchor.rotation.set(slope(t,-r),-c.h,slope(r,t),'YXZ');anchor.updateMatrix();
+      const level=d>(mid+(c.detail===1?24:0))**2?2:d>(full+(c.detail===0?13:0))**2?1:0;
+      if(w.solara)c.detail=level;
+      const id=c.display==null?c.paint%expeditionModels.length:expeditionModels.length+c.display,mesh=fleet[id][level],slot=mesh.count++;
+      const r=Math.cos(c.h),t=Math.sin(c.h);
+      // Check nearby moving cars at their actual lane and wheelbase. The path
+      // height selects the correct deck at overpasses. Keep authored parking heights.
+      const close=c.path&&d<110**2;
+      const at=(u,v)=>w.sample(c.x+u,c.z+v,w.solara?c.y:undefined);
+      let y=c.y??at(0,0),pitch=c.pitch??0,roll=0;
+      if(close||c.y==null){
+        const axle=je[bodies[id]].z[2],front=at(t*axle,-r*axle),rear=at(-t*axle,r*axle);
+        if(close&&c.y!=null)y=at(0,0);
+        y+=pe((front+rear)*.5-y,-.15,.15);
+        pitch=Math.atan((front-rear)/(2*axle));
+        roll=Math.atan((at(r,t)-at(-r,-t))*.5*Math.cos(pitch));
+      }
+      anchor.position.set(c.x,y+(w.solara?.018:.004),c.z);
+      anchor.rotation.set(pitch,-c.h,roll,'YXZ');anchor.updateMatrix();
       mesh.setMatrixAt(slot,anchor.matrix);mesh.setColorAt(slot,paint[c.paint%paint.length]);
-      c.spin=((c.spin||0)-(c.hold?0:c.v||0)*dt/je[expeditionModels[id]].z[9])%zn;
-      mesh.geometry.attributes.motion.setXY(slot,c.spin,c.hold?1:0);
+      c.spin=((c.spin||0)-(c.hold?0:c.speed??c.v??0)*dt/je[bodies[id]].z[9])%zn;
+      mesh.geometry.attributes.motion.setXY(slot,c.spin,c.hold||c.braking?1:0);
       if(d<450**2)shadows.setMatrixAt(shadows.count++,matrix.multiplyMatrices(anchor.matrix,contact.matrix));
     }
-    shadows.instanceMatrix.needsUpdate=true;
+    shadows.visible=shadows.count>0;
+    if(shadows.visible)bayUpload(shadows.instanceMatrix,shadows.count);
     for(const group of fleet)for(const mesh of group){
       mesh.visible=mesh.count>0;
       if(!mesh.visible)continue;
-      mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=mesh.geometry.attributes.motion.needsUpdate=true;
+      bayUpload(mesh.instanceMatrix,mesh.count);
+      bayUpload(mesh.instanceColor,mesh.count);
+      bayUpload(mesh.geometry.attributes.motion,mesh.count);
     }
   };
 }

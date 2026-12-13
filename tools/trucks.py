@@ -366,7 +366,11 @@ def build(car,fleet):
         mats['Smoke']['pbrMetallicRoughness']['baseColorFactor'][3]=.58;mats['Smoke']['alphaMode']='BLEND'
     k=Kit(fleet);BUILD[car['name']](k,car)
     R=car['size'][9];t=Kit(fleet);wheel(t,R,width,'Alloy',ratio,style)
-    blob=bytearray();doc=dict(asset=dict(version='2.0',generator='overdrive trucks.py'),scene=0,scenes=[dict(nodes=[0])],extensionsUsed=base['extensionsUsed'],
+    return pack(car,fleet,k,t,mats,base['extensionsUsed'],width)
+
+def pack(car,fleet,k,t,mats,extensions,width,track=None,wing=None,paint=None):
+    """Shared glTF writer for the garage and grid. Reuse one wheel mesh four times."""
+    blob=bytearray();doc=dict(asset=dict(version='2.0',generator='overdrive trucks.py'),scene=0,scenes=[dict(nodes=[0])],extensionsUsed=extensions,
         nodes=[dict(name=car['name'].replace(' ','_'),children=[1]),dict(name='Coachwork',children=[])],meshes=[],materials=[],accessors=[],bufferViews=[],buffers=[{}])
     ids={}
     def put(data,kind,typ):
@@ -381,13 +385,21 @@ def build(car,fleet):
         assert len(p)<65536,(mat,len(p))
         if mat not in ids:ids[mat]=len(doc['materials']);doc['materials'].append(mats[mat])
         doc['meshes'].append(dict(primitives=[dict(attributes=dict(POSITION=put(p,'<f4','VEC3'),NORMAL=put(n,'<f4','VEC3')),indices=put(f.ravel(),'<u2','SCALAR'),material=ids[mat])]))
+        if mat=='Paint' and paint:
+            doc['meshes'][-1]['primitives'][0]['attributes']['COLOR_0']=put(paint(p),'<f4','VEC3')
         return len(doc['meshes'])-1,len(f)
     def node(**n):doc['nodes'].append(n);return len(doc['nodes'])-1
     total=0
     for mat,g in k.out.items():
         m,c=part(mat,g);total+=c;doc['nodes'][1]['children'].append(node(name=mat,mesh=m))
+    if wing:
+        group=node(name='Airbrake',children=[])
+        doc['nodes'][1]['children'].append(group)
+        for mat,g in wing.out.items():
+            m,c=part(mat,g);total+=c;doc['nodes'][group]['children'].append(node(name=mat,mesh=m))
     rims=[(mat,*part(mat,g)) for mat,g in t.out.items()];total+=4*sum(r[2] for r in rims)
-    w,_,wb=car['size'][:3];track=w-width/2+.02
+    R=car["size"][9]
+    w,_,wb=car['size'][:3];track=w-width/2+.02 if track is None else track
     for side,x in (('L',-track),('R',track)):
         for end,z in (('F',-wb),('R',wb)):
             kids=[node(name=mat,mesh=m) for mat,m,_ in rims]

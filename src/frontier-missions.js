@@ -15,16 +15,16 @@ function coursePace(course,car,world,skill=1,kit=true){
     const bend=Math.abs(path[i].bend);
     // The grip limit rises with speed, as it does for the player.
     for(let k=0,w=v;k<4&&bend>.0005;k++){
-      w=Math.min(v,Math.sqrt(.5*car.grip*feel[i].grip*(1.24+.038*Math.min(32,w))/bend));
+      w=Math.min(v,Math.sqrt(.5*car.grip*feel[i].grip*tyreDownforce(car,w)*(1.24+.038*Math.min(32,w))/bend));
       if(k===3)v=w;
     }
     // Crests launch the car. Lift slightly before a sharp drop.
     const drop=climb[i]-climb[Math.min(n-1,i+2)];
     limit[i]=v*(1-pe(drop-(world.region?.04:.12),0,.3)*.7)*skill;
   }
-  // Hill roads throw fast cars into the air, where they cannot steer. Hold the
+  // Hill roads and dunes throw fast cars into the air, where they cannot steer. Hold the
   // speed down over a crest, more so when a bend follows the landing.
-  if(world.region)for(let i=4;i<n-5;i++){
+  if(world.region||course.free)for(let i=4;i<n-5;i++){
     const y=world.sample(path[i].x,path[i].z);
     let crest=0,turn=0;
     for(const k of [2,4]){
@@ -57,10 +57,12 @@ function coursePace(course,car,world,skill=1,kit=true){
   for(let i=n-2;i>=0;i--)
     limit[i]=Math.min(limit[i],Math.sqrt(limit[i+1]**2+2*8*car.brakes*feel[i].grip*(path[i+1].s-path[i].s)));
   let v=1.5,time=0;
+  const tyres={};
   for(let i=0;i<n-1;i++){
     v=Math.min(v,limit[i]);limit[i]=v;
     const d=path[i+1].s-path[i].s,load=v/top,f=feel[i];
-    const push=car.acc*f.drive*car.traction*(1-.85*load**2.4)-f.resist-.48*load*load-9.81*climb[i]*(climb[i]>0?f.climb:1);
+    tyreForces(tyres,car,v,1,0,0,f.grip);
+    const push=car.acc*f.drive*car.traction*tyres.pull*(1+car.turbo*pe((v-16)/19))*(1-.85*load**2.4)-f.resist-.48*load*load-9.81*climb[i]*(climb[i]>0?f.climb:1);
     const next=Math.sqrt(Math.max(4,v*v+2*push*d));
     time+=d/Math.max(1.2,(v+Math.min(next,limit[i+1]))/2);v=next;
   }
@@ -72,7 +74,7 @@ const roadField=[12,2,18,41,40],rallyField=[45,48,46,47,49],truckField=[51,53,50
 const gtField=[14,15,16,21,12],muscleField=[3,16,19,21,15],forestField=[48,53,49,46,51];
 // Chapters 9 to 12 bring supercars, then hypercars, and the newest off-road cars.
 const roadFields=[roadField,roadField,gtField,muscleField,[22,20,17,14,3],[4,24,34,23,20],[26,27,4,24,25],[5,29,30,31,28]];
-const snowField=[55,48,49,46,47],iceField=[55,51,54,53,48],jungleField=[57,55,48,49,46],islandField=[57,55,54,51,56];
+const snowField=[64,48,49,46,47],iceField=[64,51,54,53,48],jungleField=[66,64,48,49,46],islandField=[66,64,54,51,65];
 const courseField=event=>event.road?roadFields[event.chapter-4]||roadField:
   event.chapter>7?event.course.free?event.chapter>9?islandField:iceField:event.chapter>9?jungleField:snowField:
   event.course.free&&event.chapter>4?event.region?forestField:truckField:rallyField;
@@ -83,7 +85,7 @@ function canyonMission(event,car){
   const {state,traffic}=drive,base=drive.step,warp=drive.warp;
   if(!event.traffic)traffic.cars.length=0;
   const start=gates[0];
-  Object.assign(state,{mission:true,gate:1,lap:1,place:event.rivals+1,reset:0,cards:255,done:false,points:0,air:false,clock:-3.2,course:path});
+  Object.assign(state,{mission:true,gate:1,lap:1,place:event.rivals+1,reset:0,soft:!!event.roof,cards:255,done:false,points:0,air:false,clock:-3.2,course:path});
   for(const c of traffic.cars)if(Math.hypot(c.x-start.x,c.z-start.z)<70)c.s=Tt(c.s+90,c.length);
   warp(start);
   const own=coursePace(course,car,world,1,!event.road);
@@ -102,16 +104,20 @@ function canyonMission(event,car){
   const place=(r,dt=0)=>{
     const point=coursePoint(path,Math.min(length,r.s),r.lane);
     r.x=point.x;r.z=point.z;r.h=point.h;r.index=point.index;
+    if(r.shunt)impactOffset(r,dt);
     const a=Math.sin(r.h),b=-Math.cos(r.h),at=world.sample;
-    const ground=at(r.x,r.z),slope=Math.atan((at(r.x+a*1.4,r.z+b*1.4)-at(r.x-a*1.4,r.z-b*1.4))/2.8);
+    const axle=r.model.z[2],ground=at(r.x,r.z);
+    const front=at(r.x+a*axle,r.z+b*axle),rear=at(r.x-a*axle,r.z-b*axle);
+    const slope=Math.atan((front-rear)/(2*axle));
+    r.rideY=ground+pe((front+rear)*.5-ground,-.15,.15);
     const roll=Math.atan((at(r.x-b,r.z+a)-at(r.x+b,r.z-a))/2);
     if(!dt){r.y=ground;r.pitch=slope;r.roll=roll;return}
     // Crests throw rivals into the air the way they throw the player.
     r.vy-=9.81*dt;r.y+=r.vy*dt;
     if(r.y<=ground+.001){r.y=ground;r.vy=r.v*Math.sin(slope);r.air=false}
     else r.air=r.y-ground>.08;
-    r.pitch=nt(r.pitch,r.air?Math.atan(r.vy/Math.max(6,r.v)):slope,dt*14);
-    r.roll=nt(r.roll,r.air?0:roll,dt*13);
+    r.pitch=r.air?nt(r.pitch,Math.atan(r.vy/Math.max(6,r.v)),dt*14):slope;
+    r.roll=r.air?nt(r.roll,0,dt*13):roll;
   };
   rivals.forEach(r=>place(r));
   const time=event.timeScale*(courseSlack[event.format]||1)*(region&&event.format==='drift'?1.2:1);
@@ -137,7 +143,9 @@ function canyonMission(event,car){
       const points=Math.round(slide);slide=0;state.meters=0;
       if(points>=8){state.points+=event.format==='drift'?points:0;award('DRIFT',points,points*.9)}
     }
-    if(state.air)jump+=dt*state.v;
+    // A hard landing still counts. Being knocked into a roll in flight does not.
+    if(state.air&&!state.tumbling)jump+=dt*state.v;
+    else if(state.tumbling&&state.flight>0)jump=0;
     else if(jump){
       const far=Math.round(jump);jump=0;
       if(far>=6){if(event.format==='stunt')state.points+=far;award('JUMP '+far+' M',0,far*1.5)}

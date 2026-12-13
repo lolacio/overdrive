@@ -6,13 +6,19 @@
 
 Take a starter coupe from the coast to Neon City. Build a garage of 18 starter cars, tune each one and race 60 events against four West Coast bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
 
+### Solara Bay · Phase 4 · 1.18.0
+
+Choose **Play → Open Worlds → Solara Bay**. The 12 × 12 km region has 339.2 km of routes and 12 travel points. Try **2 Palm Beach** for the 8.1 km resort promenade, **3 Millionaire's Islands** for the yacht basin or **11 Coastal Keys** for reef tunnels and ocean bridges.
+
+Try **1 Downtown** in daylight or **4 Neon District** at night. From either start, turn right and take the first left for the tunnel or the second left for the garage. Follow the gold minimap arrows up to the rooftop jump. Use **Map** to change the lighting, travel or set a waypoint. Other districts and Chapter 12 events are still in development. See the [Solara Bay master plan](SOLARA-BAY.md).
+
 ### Open world graphics · 1.9
 
 Select **Settings → Graphics → Ultra** before entering a world for the longest scenery range and sharpest shadows. High and Performance shorten the range while keeping the same vehicle designs. Red Canyon, Emerald Hills, Black Ice and Paradise Island share generated traffic models and scanned surface textures. The three frontier regions also use animated water, textured mountains and a distant forest layer generated from the nearby trees. The West Coast renderer is unchanged.
 
 ### Open Worlds · 1.8
 
-Select **Play → Open Worlds**. All five regions are open immediately. The West Coast campaign still has four chapters. The three new regions each have eight travel points, moving traffic, a night sprint and a separate collection of gold postcards.
+Select **Play → Open Worlds**. All six regions are open immediately. The West Coast campaign still has four chapters. The three new regions each have eight travel points, moving traffic, a night sprint and a separate collection of gold postcards.
 
 | Region | Size | Roads and trails | Try first | Postcards |
 |---|---|---|---|---|

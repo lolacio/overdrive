@@ -1,7 +1,7 @@
 // Every face carries a surface kind in the high byte of its colour, a seed and
 // its own size in metres. One shader can then lay bricks, boards and tiles, or
 // look through a window into a room, without textures or extra draw calls.
-const SKIN={glass:1,shop:2,brick:3,plaster:4,boards:5,tiles:6,rock:7,leaf:8,planks:9,lamp:10,tower:11,rail:12,snow:13,fabric:14};
+const SKIN={glass:1,shop:2,brick:3,plaster:4,boards:5,tiles:6,rock:7,leaf:8,planks:9,lamp:10,tower:11,rail:12,snow:13,fabric:14,limestone:15,alloy:16,curtain:17,waterline:18};
 const skin=(kind,hex)=>SKIN[kind]*0x1000000+hex;
 function structureBatch(){return {p:[],c:[],pane:[],skin:[],indices:[]}}
 function pushFace(batch,pts,rgb,kind,shade){
@@ -326,4 +326,31 @@ function structureShader(shader,drive){
       if(skinHeight!=0.)normal=bumped(normal,skinHeight);`)
     .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
       totalEmissiveRadiance+=skinGlow;`));
+}
+
+// Shared by expedition scenery and reusable Solara templates.
+function structureTools(face){
+  function beam(a,b,r,col,sides=5,taper=1){
+    const axis=Wt(...b).sub(Wt(...a)).normalize();
+    const u=Wt(0,Math.abs(axis.y)>.9?0:1,Math.abs(axis.y)>.9?1:0).cross(axis).normalize().multiplyScalar(r);
+    const v=axis.clone().cross(u);
+    let low,high;
+    for(let k=0;k<=sides;k++){
+      const theta=k*zn/sides,s=Math.sin(theta),c=Math.cos(theta);
+      const dir=[u.x*c+v.x*s,u.y*c+v.y*s,u.z*c+v.z*s];
+      const l=a.map((x,i)=>x+dir[i]),h=b.map((x,i)=>x+dir[i]*taper);
+      if(k)face(low,l,h,high,col);
+      low=l;high=h;
+    }
+  }
+  function box(x,y,z,sx,sy,sz,col){
+    const a=x-sx/2,b=x+sx/2,c=z-sz/2,d=z+sz/2,f=y+sy;
+    face([a,y,c],[a,f,c],[b,f,c],[b,y,c],col);
+    face([a,y,d],[b,y,d],[b,f,d],[a,f,d],col);
+    face([a,y,c],[a,y,d],[a,f,d],[a,f,c],col);
+    face([b,y,c],[b,f,c],[b,f,d],[b,y,d],col);
+    face([a,f,c],[a,f,d],[b,f,d],[b,f,c],col);
+    face([a,y,c],[b,y,c],[b,y,d],[a,y,d],col);
+  }
+  return {face,beam,box};
 }
