@@ -153,6 +153,10 @@ Beat Kane in Last Horizon to enter Chapter 13. The 70 events use save IDs 180–
 - The route list, objectives and thresholds are in `src/solara-missions.js`. Road legs reference control marks from `solaraWorld(true)`. Only the route layout is needed to show a course in the menu. Play uses the free-drive geometry, a route line on both maps and two checkpoint arches. Stunt events retain city traffic away from the ramps.
 - Run `node build.mjs`, `node tests/career.cjs` and `node tests/roster.cjs`. The automated checks cover route construction, starts, progress, scoring conditions, simulated garage jumps and vehicle availability. Touch controls, timing and sustained performance still need playtesting on the M4 iPad.
 
+## Open-world races · 1.28.0
+
+Free roam has 48 races outside the career. They open with Chapter 13 and live in `src/race-list.js`. Players use their own car, so speed targets are lower than in the missions. Fern Gully passes below a mountain lake. `flooded()` now tests the basin itself, so the trail no longer returns the car as if it had fallen in the water. That also blocked Between Two Falls.
+
 ## Remaining work
 
 Tune the economy and event balance after playtesting. Keep the luxury character throughout. No pedestrians, story or free-roam police. Dynamic weather, dynamic time and destructible objects are deferred. Update this document and publish to GitHub after each completed phase.

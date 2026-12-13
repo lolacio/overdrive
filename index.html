@@ -343,6 +343,8 @@ body:has(.carousel) #offline{left:auto;right:4.3%;transform:none}
 .rally{display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin-top:.8em}
 .dialog:has(.rally){width:min(60rem,94vw)}
 .rally .card{margin:0}
+.rally .card:disabled{opacity:.55}
+.raceGroup{grid-column:1/-1;margin-top:.7em}
 @media(max-width:640px){.rally{grid-template-columns:1fr}}
 @media(max-aspect-ratio:11/10){
   .expedition{grid-template-columns:1fr;gap:.6rem}
@@ -389,4 +391,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-98bf2e036aed39.js"></script></body></html>
+</script><script src="game-84f52075cdc746.js"></script></body></html>

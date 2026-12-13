@@ -98,16 +98,34 @@ for(const [level,pay] of [750,1000,1250,1500].entries()){
 assert.equal(sweepScores[0].level,3);
 const idle={turn:0,gas:0,brake:0,hand:false,nitro:false};
 const previousTimes=new Map();
-// Desert races run on the same missions and never touch the career.
-assert.equal(game.desertRaces.length,8);
-for(const event of game.desertRaces){
-  assert(!os.includes(event)&&event.reward<os[60].baseReward*.8&&event.reward>0);
-  const race=game.canyonMission(event,game.Go(0)),s=race.state;
-  assert.equal(race.opponents.length,event.goalPoints?0:3);
-  s.clock=.01;if(event.goalPoints)s.points=event.goalPoints;
-  for(const gate of event.course.gates.slice(1)){race.warp(gate);race.step(.001,{turn:0,gas:0,brake:0,hand:false,nitro:false})}
-  assert(race.result().won,event.name);
+// Open-world races run on the same missions and never touch the career.
+assert.deepEqual(game.raceMaps.map(map=>[map.name,game.mapRaces(map).length,map.chapter]),
+  [['Red Canyon',12,4],['Emerald Hills',13,6],['Black Ice',13,8],['Paradise Island',14,10],['Solara Bay',48,12]]);
+for(const map of game.raceMaps){
+  const races=game.mapRaces(map),first=Ds[map.chapter][0].baseReward,starts=[];
+  assert.equal(new Set(races.map(event=>event.name)).size,races.length);
+  // Each map opens with its chapter, after the boss duel before it.
+  game.setSave({career:{}});assert(!game.racesOpen(map));
+  game.setSave({career:{[map.chapter*15-1]:{win:true}}});assert(game.racesOpen(map));
+  for(const event of races){
+    const [start]=event.course.gates;
+    assert(starts.every(p=>Math.hypot(p.x-start.x,p.z-start.z)>44),event.name+' shares a start line');starts.push(start);
+    assert(!os.includes(event)&&event.reward>0&&event.reward<first*1.4,event.name);
+    for(let level=0;level<4;level++){configureMission(event,level);assert(!/undefined|NaN/.test(game.el(event)),event.name)}
+    configureMission(event,1);
+    const race=game.canyonMission(event,game.Go(event.road?29:66)),s=race.state,scored=['radar','redline','draft','close','chain'].includes(event.format);
+    assert.equal(race.opponents.length,event.rivals);
+    s.clock=.01;if(event.goalPoints)s.points=event.goalPoints;
+    for(const gate of event.course.gates.slice(1)){race.warp(gate);race.step(.001,idle)}
+    assert(s.done,event.name);assert.equal(race.result().won,!scored,event.name);
+  }
 }
+// Trails below Solara's mountain lakes are dry.
+{
+  const bay=game.canyonWorld(game.solaraRegion);
+  for(const road of bay.roads)for(const p of road.path)assert(!bay.flooded(p.x,p.z,p.y),road.name);
+}
+game.setSave(profile);
 assert.deepEqual(os.filter(e=>e.canyon&&e.format==='terrain').map(e=>e.rivals),Array(12).fill(3));
 assert.deepEqual(os.filter(e=>e.canyon&&!e.bay&&e.format==='drift').map(e=>e.goal),[600,1000,1200,1400,1200,1600,2000,1500,2000,1500,1800,2000]);
 const streets=os.filter(e=>!e.canyon),frontier=os.filter(e=>e.canyon&&!e.bay);

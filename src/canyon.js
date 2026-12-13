@@ -443,7 +443,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
       }
       s.rail=true;
     }else s.rail=false;
-    if(Math.abs(s.x)>boundary||Math.abs(s.z)>boundary||region&&s.y<(world.solara?world.lakeLevel(s.x,s.z):0)-.35){
+    if(Math.abs(s.x)>boundary||Math.abs(s.z)>boundary||region&&(world.solara?world.flooded(s.x,s.z,s.y):s.y<-.35)){
       warp(world.nearest(s.x,s.z));s.edgeTime=s.clock+2;return;
     }
     s.v=Math.hypot(velocity,lateral);s.reverse=velocity<-.08;

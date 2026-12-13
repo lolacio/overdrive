@@ -3,35 +3,35 @@
 const bayRounds=['Civic Grid','After Dark','Art & Motion','Laurel Park','Palm Beach',
   'Island Hopping','Coastal Keys','Airside','Freight Shift','Cypress Run',
   'High Country','Rockridge','Express Lines','The Crown'];
-function bayCalendar(){
-  const list=[];
-  let layout;
-  function race(name,format,route,id,hint,options={}){
-    const {laps=1,loan=false,night=false,flow=2,spacing=170,...rules}=options;
-    let course;
-    list.push({name,format,canyon:true,bay:true,region:solaraRegion,night,laps,flow,
-      rec:[id,hint],loan:loan||id>=55&&id<=63?id:null,...rules,
-      get course(){
-        if(!course){
-          // Only build the cheap road layout on the first visit. The terrain,
-          // lighting and collision meshes still wait until the player starts.
-          layout??=solaraWorld(true);
-          const spec=Array.isArray(route)?laps>1?{blocks:route}:{line:route}:route;
-          course=canyonCourse(spec,laps,spacing,solaraRegion,layout);
-          if(rules.roof){
-            // Leave the flight and landing zone clear. Resets at the run-up
-            // must give enough distance to make another attempt.
-            const run=course.path.find(p=>p.road===rules.roof);
-            const deck=rules.roof>=184?layout.splines[rules.roof].points[layout.splines[rules.roof].marks[3]]:run;
-            const lip=deck.x+(rules.roof>=184?46:220);
-            course.gates=course.gates.filter((g,i,a)=>!i||i===a.length-1||g.x<lip-360||g.x>lip+305);
-          }
+let bayLayout;
+function bayRace(name,format,route,id,hint,options={}){
+  const {laps=1,loan=false,night=false,flow=2,spacing=170,...rules}=options;
+  let course;
+  return {name,format,canyon:true,bay:true,region:solaraRegion,night,laps,flow,
+    rec:id==null?null:[id,hint],loan:loan||id>=55&&id<=63?id:null,...rules,
+    get course(){
+      if(!course){
+        // Only build the cheap road layout on the first visit. The terrain,
+        // lighting and collision meshes still wait until the player starts.
+        bayLayout??=solaraWorld(true);
+        const spec=Array.isArray(route)?laps>1?{blocks:route}:{line:route}:route;
+        course=canyonCourse(spec,laps,spacing,solaraRegion,bayLayout);
+        if(rules.roof){
+          // Leave the flight and landing zone clear. Resets at the run-up
+          // must give enough distance to make another attempt.
+          const run=course.path.find(p=>p.road===rules.roof);
+          const deck=rules.roof>=184?bayLayout.splines[rules.roof].points[bayLayout.splines[rules.roof].marks[3]]:run;
+          const lip=deck.x+(rules.roof>=184?46:220);
+          course.gates=course.gates.filter((g,i,a)=>!i||i===a.length-1||g.x<lip-360||g.x>lip+305);
         }
-        return course;
-      },
-      get road(){return this.course.sealed>.98}
-    });
-  }
+      }
+      return course;
+    },
+    get road(){return this.course.sealed>.98}
+  };
+}
+function bayCalendar(){
+  const list=[],race=(...event)=>list.push(bayRace(...event));
   // 01–05 · downtown
   race('Green Light','rush',[[-1280,-750],[320,-750],[320,-250],[960,-250],[960,750],[-640,750],[-640,250],[0,250]],55,'Instant torque after the four right-angle turns',{spacing:245});
   race('City Hall Grand Prix','circuit',[[-640,-1000],[960,-1000],[960,-500],[320,-500],[320,500],[-960,500],[-960,-1000]],29,'Aerodynamic grip for the fast return leg',{laps:2});

@@ -83,7 +83,8 @@ function solaraChart(canvas,w,s,selection,full,race){
     if(full)for(let j=index;j<gates.length;j++)if(bayStop(race.mission,j))dot(gates[j],75,'#ffa437');
     for(const r of race.opponents)if(!r.out)dot(r,full?64:10,'#ff5549');
     dot(next,full?95:15,bayStop(race.mission,index)?'#ffa437':'#d2ff29');
-  }else if(full){
+  }else raceMarkers(ctx,w,s,full,full?105:22);
+  if(!race&&full){
     ctx.font='bold 222px C,sans-serif';ctx.fillStyle='#eff7ed';
     ctx.fillText('▲ N',5180,-5350);
     ctx.fillRect(-5630,5480,1000,28);ctx.fillText('1 km',-5350,5370);

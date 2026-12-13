@@ -118,13 +118,7 @@ function canyonChart(canvas,w,s,selection,full,race=null){
       ctx.beginPath();ctx.arc(r.x,r.z,full?26:9,0,zn);ctx.fill();ctx.stroke();
     }
   }
-  // Race starts outside the career.
-  if(!w.region&&!race)for(const {course:{gates:[g]}} of desertRaces){
-    const r=full?44:15;
-    ctx.save();ctx.translate(g.x,g.z);if(!full)ctx.rotate(s.h);
-    ctx.beginPath();ctx.arc(0,0,r,0,zn);ctx.fillStyle='#0e6f70';ctx.fill();ctx.lineWidth=full?8:3;ctx.strokeStyle='#eafffa';ctx.stroke();
-    ctx.fillStyle='#fff';ctx.font='bold '+r*1.3+'px sans-serif';ctx.textAlign='center';ctx.fillText('R',0,r*.46);ctx.restore();
-  }
+  if(!race)raceMarkers(ctx,w,s,full,full?(w.region?62:44):15);
   const dest=w.stops[selection];
   if(s&&dest){
     ctx.strokeStyle='#deff46';ctx.setLineDash(full?[22,18]:[12,7]);ctx.lineWidth=full?9:4;
@@ -164,7 +158,7 @@ function canyonChart(canvas,w,s,selection,full,race=null){
 }
 function canyonMenu(){
   const drive=me?.canyon?me:null,w=drive?.world||canyonWorld(frontierChoice);
-  const region=w.region,book=frontierBook(w),name=region?.name||'Red Canyon';
+  const region=w.region,map=raceMap(w),book=frontierBook(w),name=region?.name||'Red Canyon';
   if(drive){Ei=true;tr(null);rr()}
   const stop=w.stops[canyonStart];
   const places=w.stops.map((p,i)=>ke('outpost'+i,
@@ -183,7 +177,7 @@ function canyonMenu(){
     <div class="legend"><i></i>Paved<i></i>Trail<span>${w.solara?'Gold · Expressway · 12 × 12 km':region?region.size/1000+' km × '+region.size/1000+' km · G Tires':'Contours · 12 m'}</span></div></div>
     <section><div class="caption">${w.solara?'Solara Bay':'The Frontier'} &nbsp; / &nbsp; ${drive?'Waypoints':'Start location'}</div>
     <div class="outposts">${places}</div><div class="heading">${stop.name}</div>
-    <div class="sub">${stop.desc} · ${Math.round(stop.y)} m</div>${kit}${lighting}${actions}${region?'':ke('desert','Races · 8 events →','secondary')}${activity}
+    <div class="sub">${stop.desc} · ${Math.round(stop.y)} m</div>${kit}${lighting}${actions}${ke('races','Races · '+(racesOpen(map)?mapRaces(map).length+' events →':racesNeed(map)),'secondary')}${activity}
     ${w.solara?'<div class="sub">9 test drives in Garage → Solara</div>':`<div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div>`}</section></div>`,drive?'map':'canyon');
   const canvas=wt('canyonChart');
   canyonChart(canvas,w,drive?.state,canyonStart,true);
@@ -195,7 +189,7 @@ function canyonMenu(){
   };
 }
 function canyonAction(action){
-  if(desertAction(action))return true;
+  if(raceAction(action))return true;
   if(action==='worlds'&&!me){openWorlds();return true}
   if($t==='canyon'&&action==='close'&&!me){openWorlds();return true}
   if(!me&&/^world[0-5]$/.test(action)){
@@ -278,11 +272,12 @@ function canyonHUD(drive,speed){
       hint=arrow+'  '+goal.name+' · '+Dn(d);
     }
   }
-  if(!w.region){
-    const near=desertNear(s),button=Gn.querySelector('[data-do=desert]'),text=near<0?'Races':'Start race';
-    if(button.textContent!==text)button.textContent=text;
-    if(near>=0&&!s.trial&&!goal){const race=desertRaces[near];hint=race.name+' · '+race.kind+' · '+Dn(race.length)}
-  }
+  // The start lines only need a look a few times a second.
+  const map=raceMap(w);
+  if(drive.raceTime==null||Math.abs(s.clock-drive.raceTime)>.2){drive.raceTime=s.clock;drive.raceNear=raceNear(map,s)}
+  const near=drive.raceNear,open=racesOpen(map),button=Gn.querySelector('[data-do=races]'),text=near<0||!open?'Races':'Start race';
+  if(button.textContent!==text)button.textContent=text;
+  if(near>=0&&!s.trial&&!goal){const race=mapRaces(map)[near];hint=race.name+' · '+(open?race.kind+' · '+Dn(race.length):'Locked · '+racesNeed(map))}
   const service=!drive.car.terrain&&(w.service||dustService)(s);
   wt('pitService').hidden=!service;
   if(service&&!s.trial)hint='Garage · E or Tires to switch setup';

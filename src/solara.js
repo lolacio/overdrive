@@ -281,6 +281,11 @@ function solaraWorld(layoutOnly=false){
     }
     return 0;
   }
+  // Trails pass below the mountain lakes, so only the basin itself is water.
+  function flooded(x,z,y){
+    const lake=x< -3580&&z< -3180&&wild.lakes.find(l=>hypot((x-l.x)/l.rx,(z-l.z)/l.rz)<1.15);
+    return y<(lake?lake.y:0)-.35;
+  }
   for(let j=0,k=0;j<=size;j++)for(let i=0;i<=size;i++,k++){
     const x=i*step-edge,z=j*step-edge,d=shore(x,z),h=base(x,z);
     const folds=sin(x/140+cos(z/67))*cos(z/83)+.32*sin(x/34+z/51)+.16*cos(z/19-x/21);
@@ -600,6 +605,6 @@ function solaraWorld(layoutOnly=false){
     return {...nearest(x,z,approach?roads.find(r=>r.name===approach).id:-1),name,desc};
   });
   return {region:solaraRegion,solara:true,isle:true,edge,span,step,size,stride,height,roads,paths,stops,
-    wild,lakeLevel,strips,through,slalom,under,skypark,circles,piazza,arcade,enclaves,links,ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,seafront,quay,islets,
+    wild,lakeLevel,flooded,strips,through,slalom,under,skypark,circles,piazza,arcade,enclaves,links,ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,seafront,quay,islets,
     cards:[],service:()=>false,paved:i=>roads[i].kind!=='trail'};
 }

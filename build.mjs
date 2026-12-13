@@ -233,12 +233,15 @@ replace('ed=i.count}function Cy(',`else if(i.landing>0&&i.landing!==i.heardLandi
    i.heardLanding=i.landing;Us(54,.095);
  }ed=i.count}function Cy(`);
 
+// Three more street races for the West Coast. Bests are saved by position, so append.
+replace('"baths","west","02"]}]','"baths","west","02"]},{name:"Tide Runner",reward:6100,stops:["cliff","sea","pier","isle","hwy","wharf","port","silos"]},{name:"Ridge Runner",reward:7600,stops:["quarry","look","ridge","summit","falls","mill","forest","vale"]},{name:"Crosstown Marathon",reward:8400,stops:["runway","market","42","40","bank","opera","museum","court","chapel","old"]}]');
+
 // Red Canyon is isolated from career, highway and city simulation.
 const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
-replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/impact.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.27.0")');
+replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/impact.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/race-list.js')+'\n'+read('src/races.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
+replace('At("Version","1.5.1")','At("Version","1.28.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">6 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&Ti==="garage"&&/^section[012]$/.test(i)){
@@ -257,14 +260,14 @@ replace('(i.street?.gates||[]).map(h=>l','((i.course||i.street)?.gates||[]).map(
 replace('function Eh(){if(kr()', 'function Eh(){if(canyonLaunch){({kt,ht,jn}=canyonLaunch);canyonLaunch=null}if(kr()');
 replace('Je?.name||sn[i].name','canyonLaunch?(canyonLaunch.race?.name||frontierChoice?.name||"Red Canyon"):Je?.name||sn[i].name');
 replace('n=Je?Wm(Je,t):kt?', 'n=canyonLaunch?expedition(t):Je?Wm(Je,t):kt?');
-replace('return Uy();let e=me.state','return Uy();if(me.mission)return desertResult();let e=me.state');
+replace('return Uy();let e=me.state','return Uy();if(me.mission)return raceResult();let e=me.state');
 replace('if(kt)for(let r of[0,1,6,7])','if(kt&&!canyonLaunch)for(let r of[0,1,6,7])');
 replace('try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0))])}', 'if(n.canyon)for(const id of expeditionBodies(n.world))s.add(id);try{await Promise.all([Ka(e),...Array.from(s,r=>Ka(r,!0)),n.canyon?prepareExpedition(n,he.quality):null])}');
 replace('function ky(){ag(),Os=me.zone(),','function ky(){ag();Os=me.zone();if(me.canyon){Wn.far=me.world.region?11500:3200;Wn.updateProjectionMatrix();li.toneMappingExposure=.97;Mn=canyonScene(me,bn);return;}');
 replace('if(Wy(e,i),Vy(e),kt)return Gy(i);','Wy(e,i);Vy(e);if(me.canyon)return Mn.render(i);if(kt)return Gy(i);');
 replace('TouchCtl.rebuilt()}function St(',`TouchCtl.rebuilt();if(me.mission){
   Gn.querySelector("[data-do=street]").remove();
-  if(me.mission.desert){
+  if(me.mission.sideRace){
     const timed=isTimed(me.mission);
     Gn.querySelector(".topleft .label").textContent=timed?"Gates":"Position";
     Gn.querySelector(".topright .label").textContent=timed?"Time left":"Race time";
@@ -273,9 +276,9 @@ replace('TouchCtl.rebuilt()}function St(',`TouchCtl.rebuilt();if(me.mission){
   Gn.querySelector(".topleft .label").textContent="Terrain";
   Gn.querySelector(".topright .label").textContent="Elevation";
   const shop=Gn.querySelector("[data-do=street]");shop.id="pitService";shop.textContent="Tires";shop.hidden=true;
-  if(!me.world.region)shop.insertAdjacentHTML("beforebegin",ke("desert","Races","streetBtn"));
+  shop.insertAdjacentHTML("beforebegin",ke("races","Races","streetBtn"));
 }}function St(`);
-replace('if(kt)return ci("Paused",','if(me.mission)return desertPause();if(me.canyon)return ci(me.world.region?.name||"Red Canyon",At("Distance",Dn(me.state.distance))+ke("resume","Resume","action")+ke("map","Map & travel","secondary")+ke("reset","Reset car","secondary")+ke("options","Settings","secondary")+ke("exit","Back to menu","secondary"),"pause");if(kt)return ci("Paused",');
+replace('if(kt)return ci("Paused",','if(me.mission)return racePause();if(me.canyon)return ci(me.world.region?.name||"Red Canyon",At("Distance",Dn(me.state.distance))+ke("resume","Resume","action")+ke("map","Map & travel","secondary")+ke("reset","Reset car","secondary")+ke("options","Settings","secondary")+ke("exit","Back to menu","secondary"),"pause");if(kt)return ci("Paused",');
 
 // Loan only for Solara free drive. No ownership, credit, or upgrade writes.
 replace('let e=Je?.loan??he.id,t=Je?bh(Je,he):Go(e,he.levels[e])',
