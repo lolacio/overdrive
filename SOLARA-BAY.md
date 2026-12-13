@@ -17,14 +17,24 @@ Three short streets in free drive preview the new assets. Select **1 Downtown** 
 - In src/solara-assets.js, bayLibrary shares each model and material across placements. Use place(kind, id, x, y, z, yaw) before the first update. Entrances face local +Z. Levels 0, 1 and 2 cover the distant shape, midrange features and close trim. The first use of a level builds its mesh. Keep the tower silhouette and primary glazing consistent at all distances.
 - The frontages array in src/solara.js measures signed metres along the road from a zero-based travel point. The walk flag drives both pavement and tyre height. solaraStreets places objects along the arc and registers collision footprints. For Phase 3, extend the street plan with explicit road IDs, reserve landmarks and junctions first, and check adjoining lots for overlaps when populating perpendicular streets.
 
+## Phase 3 · Downtown and Neon District · 1.17.0
+
+Choose Day or Night on the Solara map before entering or during free drive. Lighting stays fixed until you change it. Travel to **1 Downtown** for the Solara arch, skybridges, garden courts and civic rotundas. Travel to **4 Neon District** for the Mirage sunset, observation wheel, hotels and concert halls. The two districts now have street frontages across the grid, traffic on seven additional circuits and new routes. Solara Bay has 116 connected paths totalling 324.5 km.
+
+At either start turn right to head south. The first left takes you through the cyan-marked covered tunnel. The second left leads to the garage. Follow the gold arrows through the parking decks, hold a straight line up to the roof and jump onto the recovery street. The ramps face east. For the Civic Jump the turn is 125 m south of Downtown, for the Prism Jump 135 m south of Neon. Traffic can cross the landing route.
+
+- src/solara-city.js builds the district landmarks, courts, parking structures and tunnel arcades. src/solara-assets.js reserves the landmark footprints before placing the surrounding lots. Large buildings use oriented collision boxes. Distant towers use simplified massing. Repeated models share instanced geometry across the street grid.
+- Road IDs 106–109 are Civic Jump, Arbor Tunnel, Prism Jump and Pulse Tunnel. IDs 110–115 add connecting boulevards. Append future roads after 115. Both visible ramps and tyre heights use the profile on world.garages. The kick ends at 220 m. The minimap uses the same origins and tunnel coordinates.
+- Focused checks covered connectivity, starts, the two jump profiles, simulated launches and landings, both tunnel runs and daytime and night rendering. The last storefront and finish adjustments followed the visual check. Long drives, tight collision gaps, traffic behaviour and M4 frame timing remain for the wider audit. No campaign events or save changes.
+
 ## District register
 
-| Travel ID | District | Reserved work | Phase |
+| Travel ID | District | District features | Phase |
 |---|---|---|---|
-| 1 | Downtown | Glass towers, accessible garages, rooftop routes, tunnels | 3 |
+| 1 | Downtown | Twin towers, civic rotundas, Civic Jump and Arbor Tunnel | 3 · built |
 | 2 | Palm Beach | Beachfront resorts, promenade, detailed shoreline | 4 |
 | 3 | Pearl Islands | Waterfront mansions, yachts, marinas and gardens | 4 |
-| 4 | Neon District | Luxury retail, illuminated entertainment streets | 3 |
+| 4 | Neon District | Mirage arch, observation wheel, retail, Prism Jump and Pulse Tunnel | 3 · built |
 | 5 | Arts Quarter | Mediterranean architecture, plazas and galleries | 5 |
 | 6 | Port Solara | Cranes, shipping terminals, containers, routes through warehouses | 6 |
 | 7 | International Airport | Runways, terminal, private jets and drivable hangars | 6 |
@@ -36,14 +46,13 @@ Three short streets in free drive preview the new assets. Select **1 Downtown** 
 
 ## Implementation notes
 
-- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–105 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
+- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–115 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
 - Use world.ground for land, world.sample(x,z,referenceHeight) for vehicle decks and world.locate(x,z,referenceHeight,margin) for road clearance. Leave shoulders and junctions clear. District numbers in the UI start at 1, district() and stops start at 0.
 - src/solara-scene.js streams high-detail terrain and infrastructure in 600 m sectors over resident lower-resolution geometry. Reuse shared materials, instance repeated assets, provide distant silhouettes and dispose sector geometry on eviction. src/solara-map.js draws the atlas and minimap from the same world. Traffic uses the generated vehicle fleet in src/graphics.js.
 - Build with node build.mjs and run node tests/solara.cjs for connectivity, spawn, tunnel and deck checks. Ship the content-hashed script, index.html and sw.js together. Keep checks focused between phases. The owner tests on an M4 iPad. Sustained 60 FPS is a target and has not been measured here.
 
 ## Remaining work · one phase per prompt
 
-3. Finish Downtown and Neon District as the quality benchmark.
 4. Build Palm Beach, Pearl Islands and the Keys.
 5. Build Laurel Park and the Arts Quarter.
 6. Build the airport and port.

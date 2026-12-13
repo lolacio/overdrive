@@ -82,11 +82,28 @@ function solaraWorld(){
   road('Banyan Lane','street',[[-4210,1130],[-4120,1680],[-4010,1930],[-4100,2580],[-4270,3200]]);
   road('Mangrove Trail','trail',[[0,-5500],[320,-5000],[470,-4270],[310,-3760],[780,-3070],[1160,-2740],[1800,-2220]]);
   for(const [id,n,v] of [[ring,45,28],[suburb,10,14],[port,10,16],[airport,10,18]])trafficLoops.push({id,n,v});
+  // Reserve two eastbound runs through the grid. The jump decks sit above
+  // a continuous recovery road. A separate garden tunnel stays at grade.
+  const garages=[];
+  for(const [x,z,end,neon] of [[-640,-375,0,false],[850,1665,1650,true]]){
+    const run=road(neon?'Prism Jump':'Civic Jump','avenue',[[x,z],[end,z]]);
+    const tunnelZ=z-53;
+    const bypass=road(neon?'Pulse Tunnel':'Arbor Tunnel','avenue',[[x,tunnelZ],[neon?1280:-320,tunnelZ]]);
+    const g={x,z,run,bypass,tunnelZ,neon,exit:neon?1280:-320};
+    garages.push(g);roads[run].jump=g;roads[bypass].passage=g;
+    paths[bypass].forEach(p=>p.arcade=p.x>x+30&&p.x<g.exit-30);
+  }
+  road('Garden Walk','street',[[-1280,-875],[1280,-875]]);
+  road('Lido Boulevard','avenue',[[-1280,2010],[1280,2010]]);
+  road('Crown Avenue','avenue',[[-1280,1120],[1280,1120]]);
+  for(const x of [-850,850])road('Club Row','street',[[x,1000],[x,1260]]);
+  // Keep residential spurs clear of the protected river banks.
+  road('North Quay','street',[[-1280,-1940],[1280,-1940]]);
   const districts=[
-    ['Downtown',-640,-500,'Civic Quarter · Meridian interchange'],
+    ['Downtown',-640,-500,'Civic Jump 125 m south · Arbor Tunnel'],
     ['Palm Beach',-1680,3220,'Ocean Drive · beachfront boulevard'],
     ['Pearl Islands',1780,4240,'Island crescents · Pearl Causeway'],
-    ['Neon District',850,1530,'Mirage · south promenade'],
+    ['Neon District',850,1530,'Prism Jump 135 m south · Pulse Tunnel'],
     ['Arts Quarter',-2230,650,'Gallery Walk · canal crossings'],
     ['Port Solara',4270,1440,'Harbour Circuit · East Pier'],
     ['International Airport',3800,-3300,'Terminal Drive · Aviation Parkway'],
@@ -235,21 +252,45 @@ function solaraWorld(){
   }
   // Frontages follow spline distance. Keep the walk out of intersections,
   // bridge abutments and ramps. Both the tyre query and ribbon use this flag.
-  const frontages=[[0,-319,637,'civic'],[3,-435,425,'mirage'],[2,-215,218,'pearl']];
-  for(const [id,from,to,style] of frontages){
-    const stop=nearest(districts[id][1],districts[id][2]);
-    const path=paths[stop.road];
+  for(const g of garages){
+    const base=locate(g.x+22,g.z).y+.045;
+    g.profile=[[22,0],[64,6.4],[102,6.4],[144,12.8],[200,12.8],[207,13.2],[220,16.25]].map(([u,h])=>[u,base+h]);
+  }
+  function deck(g,x){
+    const u=x-g.x;
+    if(u<22||u>220)return;
+    for(let i=1;i<g.profile.length;i++){
+      const [b,h]=g.profile[i],[a,y]=g.profile[i-1];
+      if(u<=b)return nt(y,h,(u-a)/(b-a));
+    }
+  }
+  const pearl=nearest(1780,4240);
+  for(const road of roads){
+    const {id,path,name}=road;
+    if(road.jump||road.passage)continue;
+    const grid=['Civic Quarter','Mirage','Promenade','River Avenue','Garden Walk','Lido Boulevard','Crown Avenue','Club Row','North Quay'].includes(name);
+    const express=id===cross||id===coast;
+    if(!grid&&!express&&id!==pearl.road)continue;
     for(let i=0;i<path.length-1;i++){
       const a=path[i],b=path[i+1];
-      if(a.s-stop.s<from||b.s-stop.s>to||a.bridge||b.bridge)continue;
-      a.street=style;
-      const gap=style==='pearl'?9:1;
-      if(!locate(a.x,a.z,a.y,gap,a.road)&&!locate(b.x,b.z,b.y,gap,a.road))a.walk=true;
-      if(style!=='pearl'){
-        const cross=locate(a.x,a.z,a.y,14,a.road);
-        if(cross)a.crossing=cross.d-cross.road.width;
+      if(a.bridge||b.bridge||a.high)continue;
+      if(id===pearl.road){
+        if(a.s-pearl.s< -215||b.s-pearl.s>218)continue;
+        a.street='pearl';
+      }else{
+        if(express&&(abs(a.x)>1500||a.z< -1940||a.z>2200))continue;
+        a.street=a.z>=880?'mirage':'civic';
+      }
+      const gap=id===pearl.road?9:1.5;
+      if(!locate(a.x,a.z,a.y,gap,id)&&!locate(b.x,b.z,b.y,gap,id))a.walk=true;
+      if(grid){
+        const branch=locate(a.x,a.z,a.y,14,id);
+        if(branch)a.crossing=branch.d-branch.road.width;
       }
     }
+  }
+  function paving(x,z){
+    return abs(x)<1336&&z> -1050&&z<2140||abs(x)<1370&&abs(z+1940)<66;
   }
   function sidewalk(x,z,ref){
     const hit=locate(x,z,ref,8);
@@ -257,12 +298,16 @@ function solaraWorld(){
   }
   function sample(x,z,ref){
     const hit=locate(x,z,ref);
+    if(hit?.road.jump){
+      const h=deck(hit.road.jump,x);
+      if(h!=null&&(ref==null||ref>h-2.1))return h;
+    }
     return hit?hit.y:sidewalk(x,z,ref)??ground(x,z);
   }
   function surface(x,z,ref){
     const hit=locate(x,z,ref);
     if(hit)return hit.road.kind==='trail'?1:0;
-    if(sidewalk(x,z,ref)!=null)return 0;
+    if(paving(x,z)||sidewalk(x,z,ref)!=null)return 0;
     const y=ground(x,z);
     return y<3?2:y>146?3:4;
   }
@@ -279,7 +324,9 @@ function solaraWorld(){
   }
   function constrain(s,radius){
     const hit=locate(s.x,s.z,s.y,4);
-    if(!hit||hit.a.junction<.9||!(hit.a.bridge||hit.a.tube||hit.a.gallery))return false;
+    if(!hit)return false;
+    const ramp=hit.road.jump&&deck(hit.road.jump,s.x)!=null;
+    if(!ramp&&!hit.a.arcade&&(hit.a.junction<.9||!(hit.a.bridge||hit.a.tube||hit.a.gallery)))return false;
     const over=abs(hit.side)+radius+.28-hit.road.width;
     if(over<=0)return false;
     const push=Math.sign(hit.side)*(over+.02);
@@ -296,6 +343,6 @@ function solaraWorld(){
   }
   const stops=districts.map(([name,x,z,desc])=>({...nearest(x,z),name,desc}));
   return {region:solaraRegion,solara:true,isle:true,edge,span,step,size,stride,height,roads,paths,stops,
-    ground,sample,locate,surface,nearest,constrain,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,
+    ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,
     cards:[],service:()=>false,paved:i=>roads[i].kind!=='trail'};
 }

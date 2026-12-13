@@ -16,14 +16,21 @@ function solaraMaterials(drive){
       vec3 meadow=mix(vec3(.043,.132,.057),vec3(.325,.45,.119),n)*(.51+3.65*turf);
       float slope=1.-abs(normalize(cross(dFdx(land),dFdy(land))).y);
       meadow=mix(meadow,vec3(.16,.15,.142)*(.48+3.9*crag),smoothstep(.027,.22,slope+.028*n));
+      bool block=(abs(p.x)<1336.&&p.y> -1050.&&p.y<2140.)||(abs(p.x)<1370.&&abs(p.y+1940.)<66.);
+      if(block){
+        vec2 joints=abs(fract(p*.35)-.5);
+        float line=smoothstep(.003,.017+length(fwidth(p))*.2,min(joints.x,joints.y));
+        meadow=(vec3(.20,.194,.184)+.17*crag)*(.85+.15*line);
+      }
       diffuseColor.rgb=mix(meadow,vec3(.98,.825,.567)*(.49+1.46*sand),beach);
     `);
   };
   road.onBeforeCompile=s=>{
+    s.uniforms.twilight=drive.light;s.uniforms.driver=drive.driver;
     s.uniforms.pavement={value:maps.tar};s.uniforms.unpaved={value:maps.trail};s.uniforms.grainMap={value:maps.normal};
     s.vertexShader='attribute vec4 lane;varying vec4 line;varying vec3 land;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n line=lane;land=position;');
-    s.fragmentShader='uniform sampler2D pavement,unpaved,grainMap;varying vec4 line;varying vec3 land;\n'+s.fragmentShader
+    s.fragmentShader='uniform float twilight;uniform vec4 driver;uniform sampler2D pavement,unpaved,grainMap;varying vec4 line;varying vec3 land;\n'+s.fragmentShader
       .replace('#include <color_fragment>',`
         vec2 uvRoad=land.xz*.173;
         bool junction=line.z>32.;
@@ -64,6 +71,17 @@ function solaraMaterials(drive){
           paint*=.7+.3*smoothstep(0.,.06,line.w);
         }
         diffuseColor.rgb=paint;
+      `).replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        if(twilight>.0){
+          vec2 delta=land.xz-driver.xy;
+          float front=dot(delta,driver.zw),lateral=abs(dot(delta,vec2(driver.w,-driver.z)));
+          float beam=smoothstep(0.,4.,front)*(1.-smoothstep(8.,43.,front))*(1.-smoothstep(1.,3.6+max(front,0.)*.29,lateral));
+          float phase=fract(line.y*.023);
+          float halo=exp(-32.*(phase-.5)*(phase-.5))*smoothstep(0.,7.,abs(line.x));
+          vec3 tint=land.z>880.&&land.z<2160.&&abs(land.x)<1350.?mix(vec3(.04,.35,.68),vec3(.84,.032,.34),step(0.,line.x)):vec3(.68,.46,.26);
+          totalEmissiveRadiance+=twilight*paint*(vec3(.92,.93,1.)*beam*1.34+tint*halo*.91);
+        }
       `).replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         vec2 bump=texture2D(grainMap,uvRoad).rg*2.-1.;
@@ -96,7 +114,7 @@ function solaraScene(scene,drive){
       const a=path[i],part=sector(a.x,a.z).parts,last=part.at(-1);
       if(last?.road===road&&last.end===i)last.end++;
       else part.push({road,start:i,end:i+1});
-      if(a.street||i%5||kind==='ramp'||a.bridge||a.tube||a.gallery||a.junction<1)continue;
+      if(a.street||road.jump||road.passage||i%5||kind==='ramp'||a.bridge||a.tube||a.gallery||a.junction<1)continue;
       for(const side of [-1,1]){
         if(a.z< -1100&&rand()<.54)continue;
         const r=(width+5.9+rand()*(a.z< -1100?21:2))*side;
@@ -217,7 +235,7 @@ function solaraScene(scene,drive){
                 quad(at(a,t,0),at(b,t,0),at(b,t,.68),at(a,t,.68),concrete);
                 beam(at(a,t,.99),at(b,t,.99),.072,rail);
                 beam(at(a,t,0),at(a,t,1.04),.075,rail);
-              }else if(kind!=='trail'&&!a.street&&i%9===0){
+              }else if(kind!=='trail'&&!a.street&&!road.jump&&!road.passage&&i%9===0){
                 const d=t+side*.8;
                 beam(at(a,d,-.8),at(a,d,8.8),.118,rail,.068);
                 beam(at(a,d,8.8),at(a,d*.75,9.45),.08,rail);

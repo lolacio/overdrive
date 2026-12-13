@@ -159,13 +159,29 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
         walls.get(key).push({x,z,r});
       }
   }
+  // One oriented box per city building instead of dozens of circular posts.
+  function blockBox(x,z,yaw,width,depth,ceiling=Infinity){
+    const c=Math.cos(yaw),s=Math.sin(yaw),a=width*.5,b=depth*.5;
+    const u=Math.abs(c)*a+Math.abs(s)*b+2,v=Math.abs(s)*a+Math.abs(c)*b+2;
+    const wall={x,z,c,s,a,b,ceiling};
+    for(let i=Math.floor((x-u)/40);i<=Math.floor((x+u)/40);i++)
+      for(let j=Math.floor((z-v)/40);j<=Math.floor((z+v)/40);j++){
+        const key=i+j*256;
+        if(!walls.has(key))walls.set(key,[]);
+        walls.get(key).push(wall);
+      }
+  }
   let velocity=0,yawRate=0,slide=0,vert=0,reverseDelay=0,topSpeed=car.terrain?1:kit?.94:1;
   const s=state;
   function tilt(){
     const x=s.x,z=s.z,fx=Math.sin(s.h),fz=-Math.cos(s.h);
     if(world.solara){
       const ref=s.y,dist=car.z[2],wide=car.z[0];
-      const axis=(a,b,r)=>(sample(x+a*r,z+b*r,ref)-sample(x-a*r,z-b*r,ref))/(2*r);
+      const axis=(a,b,r)=>{
+        const ahead=sample(x+a*r,z+b*r,ref),behind=sample(x-a*r,z-b*r,ref);
+        // At the lip follow the last few metres of ramp, not the landing below.
+        return s.air?0:Math.abs(ahead-behind)>4?(ahead<behind?(s.floor-behind)/r:(ahead-s.floor)/r):(ahead-behind)/(2*r);
+      };
       s.floor=sample(x,z,ref);s.terrain=surface(x,z,ref);
       s.grade=axis(fx,fz,dist);s.cross=axis(-fz,fx,wide);
       return;
@@ -255,10 +271,16 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     for(const c of traffic.cars)strike(c);
     const obstacles=walls.get(hash(s.x,s.z));
     if(obstacles)for(const o of obstacles){
-      const dx=s.x-o.x,dz=s.z-o.z,r=o.r+car.z[0],d2=dx*dx+dz*dz;
+      if(s.y>o.ceiling)continue;
+      let dx=s.x-o.x,dz=s.z-o.z;
+      if(o.a!=null){
+        const a=pe(dx*o.c-dz*o.s,-o.a,o.a),b=pe(dx*o.s+dz*o.c,-o.b,o.b);
+        dx-=a*o.c+b*o.s;dz-=b*o.c-a*o.s;
+      }
+      const r=(o.r||0)+car.z[0],d2=dx*dx+dz*dz;
       if(d2>=r*r)continue;
       const len=Math.sqrt(d2)||.001;
-      s.x=o.x+dx/len*(r+.02);s.z=o.z+dz/len*(r+.02);
+      s.x+=dx/len*(r+.02-len);s.z+=dz/len*(r+.02-len);
       if(Math.abs(velocity)>2){
         s.smack=pe(Math.abs(velocity)/30);s.count++;
         s.hitX=-car.z[0]*(dx*Math.cos(s.h)+dz*Math.sin(s.h))/len;
@@ -286,7 +308,7 @@ function canyonDrive(car,start=0,kit=true,region=null,trails=[]){
     s.pitch=nt(s.pitch,Math.atan(s.air?vert/Math.max(6,s.v):s.grade),dt*14);
     s.roll=nt(s.roll,Math.atan(s.cross),dt*13);
   }
-  return {canyon:true,car,world,traffic,state,step,block,get kit(){return kit},
+  return {canyon:true,car,world,traffic,state,step,block,blockBox,get kit(){return kit},
     switchKit(){if(!car.terrain)kit=!kit},warp,strike,zone:()=>0,opponents:[],
     reset:()=>warp(world.nearest(s.x,s.z)),target:null};
 }

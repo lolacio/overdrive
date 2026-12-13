@@ -15,7 +15,7 @@ function openWorlds(){
     ['Emerald Hills','Kingsbridge','Lake roads · Forest rally','Trail'],
     ['Black Ice','Frosthaven','Glaciers · Ice circuit','Winter'],
     ['Paradise Island','Ocean City','Beaches · Volcano · Runway','Trail'],
-    ['Solara Bay','Phase 1','12 districts · 144 km²','Road']
+    ['Solara Bay','Phase 3','12 districts · 144 km²','Road']
   ];
   ci('Open Worlds','<div class="worldShelf">'+places.map(([name,place,desc,tires],i)=>{
     const book=i===1?he:he.frontier?.[name];
@@ -24,7 +24,7 @@ function openWorlds(){
       <strong>${name}</strong></span><span class="worldText">${desc}<small>${tires} tires · ${i===5?'Free drive':i?count+' / '+[0,8,30,30,40][i]+' discoveries':'City map'} &nbsp; →</small></span>`,'worldCard');
   }).join('')+'</div>','worlds');
 }
-let canyonLaunch=null,canyonStart=0,canyonKit=true,canyonRelief;
+let solaraNight=false,canyonLaunch=null,canyonStart=0,canyonKit=true,canyonRelief;
 function canyonAtlas(w){
   if(canyonRelief?.world===w)return canyonRelief.atlas;
   const tile=document.createElement('canvas');
@@ -173,6 +173,7 @@ function canyonMenu(){
   const rally=!!je[he.id].terrain;
   const kit=drive?'':rally?'<div class="sub">'+je[he.id].name+' runs its own rally suspension and tires.</div>':`<div class="kit">${ke('kit0','Road','', 'aria-pressed="'+!canyonKit+'"')}${ke('kit1',region?.tires||'Off-road','', 'aria-pressed="'+canyonKit+'"')}</div>
     <div class="sub">${canyonKit?(w.ice?'Studded tires. More grip on ice and snow.':'Raised suspension and all-terrain tires. More grip on loose ground.'):'Standard ride height and tires. Best for paved roads.'}</div>`;
+  const lighting=w.solara?'<div class="kit">'+['Day','Night'].map((title,i)=>ke('bayLight'+i,title,'','aria-pressed="'+(solaraNight===!!i)+'"')).join('')+'</div>':'';
   const activity=drive&&!w.solara?(drive.state.trial?ke('endTrial','End time trial','secondary'):
     ke('dustRun',region?region.trial+' · Night sprint →':'Main Street time trial →','secondary')):'';
   const progress=(book.dustCards||0).toString(2).split('1').length-1;
@@ -182,8 +183,8 @@ function canyonMenu(){
     <div class="legend"><i></i>Paved<i></i>Trail<span>${w.solara?'Gold · Expressway · 12 × 12 km':region?region.size/1000+' km × '+region.size/1000+' km · G Tires':'Contours · 12 m'}</span></div></div>
     <section><div class="caption">${w.solara?'Solara Bay':'The Frontier'} &nbsp; / &nbsp; ${drive?'Waypoints':'Start location'}</div>
     <div class="outposts">${places}</div><div class="heading">${stop.name}</div>
-    <div class="sub">${stop.desc} · ${Math.round(stop.y)} m</div>${kit}${actions}${region?'':ke('desert','Races · 8 events →','secondary')}${activity}
-    ${w.solara?'<div class="sub">Phase 1 · Terrain and roads · Districts under construction</div>':`<div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div>`}</section></div>`,drive?'map':'canyon');
+    <div class="sub">${stop.desc} · ${Math.round(stop.y)} m</div>${kit}${lighting}${actions}${region?'':ke('desert','Races · 8 events →','secondary')}${activity}
+    ${w.solara?'<div class="sub">Phase 3 · Downtown and Neon · Gold arrows mark jumps</div>':`<div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div>`}</section></div>`,drive?'map':'canyon');
   const canvas=wt('canyonChart');
   canyonChart(canvas,w,drive?.state,canyonStart,true);
   canvas.onclick=e=>{
@@ -205,6 +206,11 @@ function canyonAction(action){
   }
   if($t==='canyon'||($t==='map'&&me?.canyon)){
     if(/^outpost\d+$/.test(action)&&+action.slice(7)<canyonWorld(frontierChoice).stops.length){canyonStart=+action.slice(7);canyonMenu();return true}
+    if((action==='bayLight0'||action==='bayLight1')&&frontierChoice===solaraRegion){
+      solaraNight=action==='bayLight1';
+      if(me?.world?.solara)me.night=solaraNight;
+      canyonMenu();return true;
+    }
     if(action==='kit1'||action==='kit0'){canyonKit=action==='kit1';canyonMenu();return true}
     if(action==='explore'&&!me){
       canyonLaunch={kt,ht,jn};

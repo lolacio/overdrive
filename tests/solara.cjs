@@ -30,6 +30,15 @@ for(const x of [-3600,3240]){
   const top=w.nearest(x,0,w.cross),bottom=w.nearest(x,0,w.ring);
   assert(w.sample(x,0,top.y)-w.sample(x,0,bottom.y)>10);
 }
+// Check deck samples independently of the graphics quality setting.
+assert.equal(w.garages.length,2);
+for(const g of w.garages){
+  for(const [u,h] of g.profile)assert(Math.abs(w.sample(g.x+u,g.z,h)-h)<.01);
+  assert(w.sample(g.x+222,g.z)<w.deck(g,g.x+220)-13);
+  assert.equal(w.surface(g.x+98,g.tunnelZ),0);
+  assert(w.locate(g.x+98,g.tunnelZ)?.a.arcade);
+}
+assert(drive.traffic.cars.every(c=>Number.isFinite(c.pitch+c.y)));
 const mid=w.nearest(-3100,-3900,w.tunnel);
 assert(mid.tube&&w.ground(mid.x,mid.z)>mid.y+10);
 console.log(w.roads.length,'connected routes,',Math.round(meters/100)/10,'km, 12 district starts, both flyovers and mountain tunnel');

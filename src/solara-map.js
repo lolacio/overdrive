@@ -43,6 +43,15 @@ function solaraChart(canvas,w,s,selection,full){
   if(!full){ctx.rotate(-s.h);ctx.translate(-s.x,-s.z)}
   ctx.imageSmoothingQuality=full?'high':'low';
   ctx.drawImage(solaraAtlas(w),-w.edge,-w.edge,w.span,w.span);
+  if(!full)for(const g of w.garages){
+    ctx.fillStyle='#ffb72e';ctx.strokeStyle='#432f20';ctx.lineWidth=4;
+    for(const u of [45,99,153,207]){
+      ctx.beginPath();ctx.moveTo(g.x+u-15,g.z-17);ctx.lineTo(g.x+u+15,g.z);
+      ctx.lineTo(g.x+u-15,g.z+17);ctx.closePath();ctx.fill();ctx.stroke();
+    }
+    ctx.strokeStyle='#58f2ea';ctx.lineWidth=8;ctx.setLineDash([15,12]);
+    ctx.beginPath();ctx.moveTo(g.x+28,g.tunnelZ);ctx.lineTo(g.exit-28,g.tunnelZ);ctx.stroke();ctx.setLineDash([]);
+  }
   const dest=w.stops[selection];
   if(dest&&s){
     ctx.beginPath();ctx.moveTo(s.x,s.z);ctx.lineTo(dest.x,dest.z);

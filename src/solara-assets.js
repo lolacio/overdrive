@@ -12,7 +12,7 @@ function bayLettering(){
   pen.fillStyle='black';pen.fillRect(0,0,2048,1024);
   pen.fillStyle='white';pen.textAlign='center';pen.textBaseline='middle';
   const names=['A U R A','VELORA','MAISON LUNE','O R O','SABLE','PALMA','NOVA CLUB','ACQUA',
-    'MERIDIAN','THE COVE','SOLARA','MIRAGE','ARCADIA','V E S P E R','BAY LINE','◆   S   ◆'];
+    'MERIDIAN','THE COVE','SOLARA','MIRAGE','ARCADIA','V E S P E R','BAY LINE','ROOF   ↑   JUMP'];
   names.forEach((name,i)=>{
     const x=256+i%4*512,y=128+Math.floor(i/4)*256;
     pen.font=(i%3?'bold 86px sans-serif':'90px serif');
@@ -45,7 +45,7 @@ function bayShader(shader,drive,lettering){
       vec2 pitch=vec2(paneV.z/max(1.,floor(paneV.z/2.25)),4.4);
       vec2 coord=paneV.xy/pitch,cell=floor(coord),f=fract(coord);
       vec2 edge=min(f,1.-f)*pitch,aa=max(fwidth(paneV.xy),vec2(.003));
-      float room=hash(cell+seed*19.);
+      float room=hash(cell+floor(seed*256.)*.07421875);
       vec2 frame=1.-smoothstep(vec2(.043,.075),vec2(.045,.08)+aa,edge);
       float grille=max(frame.x,frame.y)*(1.-smoothstep(.32,1.9,max(aa.x,aa.y)));
       float band=(1.-smoothstep(.28,.31+aa.y,edge.y))*(1.-smoothstep(.4,2.8,aa.y));
@@ -75,7 +75,9 @@ function bayShader(shader,drive,lettering){
     }else if(kind>=20){
       float label=float(kind-20);
       vec2 offset=vec2(mod(label,4.),3.-floor(label*.25));
-      float ink=texture2D(logos,(offset+clamp(paneV.xy/paneV.zw,.01,.99))*.25).r;
+      vec2 lettering=clamp(paneV.xy/paneV.zw,.01,.99);
+      if(!gl_FrontFacing)lettering.x=1.-lettering.x;
+      float ink=texture2D(logos,(offset+lettering)*.25).r;
       diffuseColor.rgb=mix(vec3(.013,.024,.029),base,ink);
       roughnessFactor=.34;metalnessFactor=.31;
       skinGlow=base*ink*mix(.86,4.1,dark);
@@ -122,12 +124,16 @@ function bayTower(kit,i,l){
       face([x,y,z],[x,y+h,z],[u,y+h,v],[u,y,v],col);
     }
     // Cap the crown and both sides of overhanging balcony lips.
-    if(h<2)for(let j=0;j<points.length;j+=2){
+    if(l&&h<2)for(let j=0;j<points.length;j+=2){
       const [x,z]=points[j],[u,v]=points[j+1],[a,b]=points[(j+2)%points.length];
       face([0,y+h,0],[a,y+h,b],[u,y+h,v],[x,y+h,z],col,.88);
       face([0,y,0],[x,y,z],[u,y,v],[a,y,b],col,.54);
     }
   }
+  if(!l){
+    box(0,-3,0,46,10,36,glass(0x365765));
+    box(0,7,0,46,4.78,36,podium);
+  }else{
   // Recessed arrival court, stone perimeter piers and double-height lobby.
   box(0,-3,0,46,3.35,36,podium);
   box(0,.35,-.85,44,6.65,32.5,glass(0x365765));
@@ -161,6 +167,7 @@ function bayTower(kit,i,l){
       for(const x of [-.25,.25])beam([x,1.3,15.68],[x,2.5,15.68],.042,brass);
     }
   }
+  }
   let y=11.78;
   const tiers=[1,3,1,2,3,1][i];
   for(let j=0;j<tiers;j++){
@@ -171,13 +178,13 @@ function bayTower(kit,i,l){
       // Wraparound balcony edges, with deeper projecting garden terraces.
       for(let k=1;k<count;k++){
         const garden=k%6===0;
-        if(!garden&&!l)continue;
+        if(!l)continue;
         const over=garden?3.4:1.32;
         drum(y+k*4.4-.18,garden?.63:.28,width+over,depth+over,r+over/2,trim,2);
         if(garden&&l)drum(y+k*4.4+.45,.85,width+over-.24,depth+over-.24,r+over/2,skin('rail',0x81c2bd),2);
       }
     }else{
-      for(const s of [-1,1]){
+      if(l)for(const s of [-1,1]){
         for(let k=-1;k<=1;k++){
           box(k*(width/2-r),y,s*(depth/2+.28),.71,h+1.8,.75,trim);
           box(s*(width/2+.27),y,k*(depth/2-r),.74,h+1.8,.7,trim);
@@ -189,7 +196,7 @@ function bayTower(kit,i,l){
     }
     y+=h;
     drum(y-.25,1.15,width+1.3,depth+1.3,r+.65,trim);
-    drum(y+.88,.31,width+1.38,depth+1.38,r+.69,light);
+    if(l)drum(y+.88,.31,width+1.38,depth+1.38,r+.69,light);
     y+=1.19;
   }
   const roof=w-5*tiers;
@@ -267,6 +274,12 @@ function bayShop(kit,i,l){
   const rim=skin('lamp',ink),trim=i%3===0?black:brass;
   const paint=stone([0xf9ddd1,0x585861,0xc2e7dc,0xd2b390,0xfff6f2,0xe3ddd4,0x493e5b,0xcee0e6][i]);
   const floors=[2,1,3,2,1,2,4,3][i],top=6+floors*4.4;
+  if(!l){
+    box(0,-2,0,29,top+2,20,glass(0x447085));
+    box(0,top,0,29.3,1.9,20.33,paint);
+    box(0,5.9,0,29.5,.66,20.8,rim);
+    return;
+  }
   box(0,-2.5,0,29,2.86,20,paint);
   box(0,.36,-.8,28,5.64,18.2,glass(0x415462));
   box(0,5.96,0,29,1.72,20,paint);
@@ -405,7 +418,10 @@ function bayLibrary(scene,drive){
   mat.onBeforeCompile=s=>bayShader(s,drive,labels);
   mat.envMapIntensity=1.24;
   const models={
-    tower:[bayTower,8200,680,250],shop:[bayShop,3100,360,143],
+    club:[cityHotel,3900,510,186],portal:[cityPortal,4600,700,270],
+    wheel:[cityWheel,4900,950,380],hall:[cityHall,4400,620,215],
+    signal:[cityBlade,980,350,136],
+    tower:[bayTower,6200,470,165],shop:[bayShop,2350,310,121],
     villa:[bayVilla,2550,340,148],garden:[bayPlanter,390,200,72],
     street:[bayStreetKit,580,250,90]
   };
@@ -415,9 +431,12 @@ function bayLibrary(scene,drive){
     const matrix=new Ze().makeRotationY(yaw);matrix.setPosition(x,y,z);
     groups.get(key).items.push({x,z,matrix,level:-1});
   }
-  let u=Infinity,v=Infinity;
+  let u=Infinity,v=Infinity,look=Infinity;
   function update(x,z){
-    if((x-u)**2+(z-v)**2<36)return;
+    const angle=drive.state.h;
+    if((x-u)**2+(z-v)**2<36&&Math.abs(look-angle)<.11)return;
+    look=drive.live?angle:Infinity;
+    const visible=expeditionView(drive,212,118);
     u=x;v=z;
     for(const {kind,id,items,meshes} of groups.values()){
       const [make,limit,mid,near]=models[kind];
@@ -426,7 +445,7 @@ function bayLibrary(scene,drive){
       for(const mesh of meshes)if(mesh)mesh.count=0;
       for(const p of items){
         const d=(p.x-x)**2+(p.z-z)**2;
-        if(d>reach*reach){p.level=-1;continue}
+        if(d>reach*reach||!visible(p.x,p.z,d)){p.level=-1;continue}
         const level=d<(near*quality+(p.level===2?18:0))**2?2:d<(mid*quality+(p.level>=1?30:0))**2?1:0;
         p.level=level;
         if(!meshes[level]){
@@ -443,22 +462,30 @@ function bayLibrary(scene,drive){
       }
     }
   }
-  return {place,update};
+  return {place,update,mat};
 }
 
 function solaraStreets(scene,drive,plant){
   const {world:w}=drive,lib=bayLibrary(scene,drive),contact=contactShade(scene,drive);
   const {ceil,floor,sin,cos}=Math;
-  // Register a close fit around the perimeter, leaving the adjacent drive clear.
-  function footprint(x,z,yaw,width,depth,r){
-    const c=cos(yaw),s=sin(yaw);
-    const place=(a,b)=>drive.block(x+c*a+s*b,z-s*a+c*b,r);
-    for(const side of [-1,1]){
-      const a=width/2-r,b=depth/2-r,n=ceil(2*a/r),m=ceil(2*b/r);
-      for(let k=0;k<=n;k++)place(a*(2*k/n-1),side*b);
-      for(let k=1;k<m;k++)place(side*a,b*(2*k/m-1));
+  const footprint=drive.blockBox;
+  // Only the local block and its neighbours participate in a placement
+  // query. Reserve landmarks and stunt corridors before selling street lots.
+  const occupied=new Map();
+  function reserve(x,z,w,d,check=false){
+    const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2,keys=[];
+    for(let i=floor(a/96);i<=floor(b/96);i++)for(let j=floor(c/96);j<=floor(e/96);j++){
+      const key=i+512*j;
+      if(!occupied.has(key))occupied.set(key,[]);
+      const list=occupied.get(key);
+      if(check&&list.some(o=>a<o.b&&b>o.a&&c<o.e&&e>o.c))return false;
+      keys.push(list);
     }
+    const rect={a,b,c,e};
+    for(const list of keys)list.push(rect);
+    return true;
   }
+  const city=cityDistricts(scene,drive,lib,plant,reserve);
   function frontage(path,first,end,width){
     const start=path[first],length=path[end].s-start.s;
     if(length<19)return;
@@ -474,15 +501,18 @@ function solaraStreets(scene,drive,plant){
       return {at,y,yaw,h};
     }
     for(const side of [-1,1]){
-      const seed=floor(start.s/11)+(side<0?3:0),rand=oi(seed*415+132);
-      const pitch=pearl?44:civic?53:32,depth=pearl?23:civic?36:20;
+      const seed=floor(start.s/11)+(side<0?3:0)+(pearl?0:start.road*13),rand=oi(seed*415+132);
+      const pitch=pearl?44:civic?55:40;
       const lots=floor((length-4)/pitch);
       const offset=(length-lots*pitch)/2;
       for(let j=0;j<lots;j++){
         const n=seed+j,dist=offset+pitch*(j+.5);
         const {at,y,yaw}=station(dist,side);
+        const core=Math.abs(start.x)<800&&Math.abs(start.z)<790;
+        const dice=rand(),high=civic&&dice<(core?.68:.31),hotel=!pearl&&!high&&dice>(civic?.83:.62);
+        const depth=pearl?23:high?36:hotel?29:20;
+        const size=pearl?36:high?46:hotel?36:29;
         const [x,z]=at(7.74+depth/2);
-        const size=pearl?36:civic?46:29;
         const c=cos(yaw),s=sin(yaw);
         // Reject a plot if it straddles a road, steep grade or water edge.
         let clear=true;
@@ -491,15 +521,17 @@ function solaraStreets(scene,drive,plant){
           if(w.locate(a,b,y,2)||w.shore(a,b)<12||Math.abs(w.ground(a,b)-y)>2.2)clear=false;
         }
         if(!clear)continue;
-        const id=pearl?n%4:civic?n%6:n%8;
-        lib.place(pearl?'villa':civic?'tower':'shop',id,x,y-.07,z,yaw);
-        footprint(x,z,yaw,size,depth,1.68);
+        const ax=Math.abs(c),az=Math.abs(s);
+        if(!pearl&&!reserve(x,z,size*ax+depth*az+2,size*az+depth*ax+2,true))continue;
+        const id=pearl?n%4:floor(rand()*(high?6:hotel?5:8));
+        lib.place(pearl?'villa':high?'tower':hotel?'club':'shop',id,x,y-.07,z,yaw);
+        footprint(x,z,yaw,size,depth);
         contact.add(x,z,yaw,size/2,depth/2,2,.42,y);
         // A forecourt bay, parallel to the kerb. Reuse the generated traffic fleet.
         if((j+seed)%3===1){
           const car=station(dist+pitch*.24,side),[a,b]=car.at(4.72);
           drive.parked.push({x:a,z:b,y:car.y,h:car.h+(side<0?tt:0),paint:n%12});
-          footprint(a,b,-car.h,1.94,4.43,.91);
+          footprint(a,b,-car.h,1.94,4.43);
         }
       }
       const count=Math.max(1,Math.round(length/(pearl?22:26))),gap=length/count;
@@ -511,15 +543,17 @@ function solaraStreets(scene,drive,plant){
       }
       for(let k=0;k<count;k++){
         const n=k+seed,d=(k+(side>0?.57:.43))*gap+(rand()-.5)*1.67;
+        if(d<8.5||d>length-8.5)continue;
         function prop(dist,r,kind,id,a,b){
           const {at,y,yaw}=station(dist,side),[x,z]=at(r);
           lib.place(kind,id,x,y,z,yaw);
-          footprint(x,z,yaw,a,b,Math.min(a,b)*.49);
+          footprint(x,z,yaw,a,b);
           contact.add(x,z,yaw,a/2,b/2,.54,.54,y);
         }
         const {at,y}=station(d-4.5,side),[x,z]=at(1.22);
         plant(x,z,(pearl?.74:.88)+.31*rand(),n%2,y);
         if(n%2===0)prop(d+5,.74,'street',0,.47,.47);
+        else if(!pearl&&n%5===1)prop(d+5,.98,'signal',civic?0:1,.6,1.4);
         if(!pearl&&n%6===2)prop(d+.86,1.67,'street',1,7.2,1.94);
         else if(!pearl&&n%3===1){
           prop(d,1.09,'street',2,1.96,.55);
@@ -537,5 +571,6 @@ function solaraStreets(scene,drive,plant){
       frontage(path,first,i,width);
     }
   }
-  return (x,z)=>{lib.update(x,z);contact.update(x,z)};
+  city.courtyards();
+  return (x,z)=>{lib.update(x,z);contact.update(x,z);city.update(x,z)};
 }

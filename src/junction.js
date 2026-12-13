@@ -60,6 +60,24 @@ function dustTraffic(w,trails=[]){
   if(w.solara){
     for(const {id,n,v} of w.trafficLoops)for(const dir of [-1,1])
       add(w.paths[id],dir,n,v,dir>0?.29:.69,id===w.ring?6.8:3.05);
+    // Rounded circuits follow the existing straight grid. Fill intermediate
+    // samples so vehicle pitch and heading track the grade through a turn.
+    for(const [x,z,a,b,count] of [
+      [-1280,-1000,1280,750,40],[-960,-750,960,500,32],[-640,-500,640,250,22],
+      [-320,-250,320,0,9],[-1280,1000,1280,2010,33],[-850,1260,850,1810,24],
+      [-420,1120,420,1530,11]
+    ]){
+      const loop=dustLoop(x,z,a,b),path=[];
+      for(let i=1;i<loop.length;i++){
+        const p=loop[i-1],q=loop[i],n=Math.ceil((q.s-p.s)/9);
+        for(let j=0;j<n;j++)path.push({x:nt(p.x,q.x,j/n),z:nt(p.z,q.z,j/n),s:nt(p.s,q.s,j/n),h:p.h});
+      }
+      path.push(loop.at(-1));
+      for(let i=0;i<path.length;i++){
+        const p=path[i];p.y=w.sample(p.x,p.z);p.len=path[i+1]?.s-p.s;
+      }
+      for(const dir of [-1,1])add(path,dir,count,dir===1?13:11,dir>0?.24:.71,2.87);
+    }
   }else if(w.region){
     const {cx,cz}=w;
     add(dustLoop(cx-360,cz-100,cx+360,cz),1,19,11,.29);

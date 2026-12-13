@@ -50,6 +50,7 @@ function expedition(car){
   const {race,at}=canyonLaunch;
   if(race)return canyonMission(race,car);
   const drive=canyonDrive(car,canyonStart,canyonKit,frontierChoice);
+  if(drive.world.solara)drive.night=solaraNight;
   if(at)drive.warp(at);
   return drive;
 }
