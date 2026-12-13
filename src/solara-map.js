@@ -34,6 +34,10 @@ function solaraAtlas(w){
   }
   c.strokeStyle='#314b5e';c.lineWidth=9;c.setLineDash([36,24]);
   c.beginPath();c.moveTo(-3840,-3900);c.lineTo(-2400,-3900);c.stroke();
+  c.strokeStyle='#42e9d7';c.lineWidth=13;c.setLineDash([]);
+  c.beginPath();
+  for(const p of w.paths[w.coast])if(p.reef)c.lineTo(p.x,p.z);else c.moveTo(p.x,p.z);
+  c.stroke();
   canyonRelief={world:w,atlas};return atlas;
 }
 function solaraChart(canvas,w,s,selection,full){
@@ -67,7 +71,7 @@ function solaraChart(canvas,w,s,selection,full){
       ctx.beginPath();ctx.arc(p.x,p.z,178,0,zn);ctx.fillStyle=active?'#cdff38':'#0e2435';ctx.fill();
       ctx.lineWidth=22;ctx.strokeStyle=active?'#152833':'#fdffef';ctx.stroke();
       ctx.font='italic 800 240px C,sans-serif';ctx.fillStyle=ctx.strokeStyle;ctx.fillText(i+1,p.x,p.z+85);
-      const name=['DOWNTOWN','PALM BEACH','PEARL IS.','NEON','ARTS','PORT','AIRPORT','LAUREL','CYPRESS','ESTATES','KEYS','ROCKRIDGE'][i];
+      const name=['DOWNTOWN','PALM BEACH','MILLIONAIRE IS.','NEON','ARTS','PORT','AIRPORT','LAUREL','CYPRESS','ESTATES','KEYS','ROCKRIDGE'][i];
       const y=p.z+(i===10?-254:411);
       ctx.font='italic 800 204px C,sans-serif';ctx.lineWidth=55;ctx.lineJoin='round';ctx.strokeStyle='#0e2435';ctx.strokeText(name,p.x,y);
       ctx.fillStyle=active?'#d5ff41':'white';ctx.fillText(name,p.x,y);

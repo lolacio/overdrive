@@ -60,6 +60,30 @@ function dustTraffic(w,trails=[]){
   if(w.solara){
     for(const {id,n,v} of w.trafficLoops)for(const dir of [-1,1])
       add(w.paths[id],dir,n,v,dir>0?.29:.69,id===w.ring?6.8:3.05);
+    // Trace actual centre lines, rounding turns by skipping the last
+    // few metres of each approach. Retain both decks at Sunbridge.
+    function shoreline(legs,n,speed){
+      const path=[];
+      for(const [road,x,z,u,v] of legs){
+        const id=typeof road==='number'?road:w.roads.find(r=>r.name===road).id,route=w.paths[id];
+        const first=route.indexOf(w.nearest(x,z,id)),last=route.indexOf(w.nearest(u,v,id));
+        const dir=Math.sign(last-first);
+        for(let k=2;k<Math.abs(last-first)-1;k++)path.push({...route[first+k*dir]});
+      }
+      let s=0;
+      for(let j=0;j<path.length;j++){
+        const a=path[j],b=path[(j+1)%path.length];
+        a.s=s;a.h=Math.atan2(b.x-a.x,a.z-b.z);
+        a.len=Math.hypot(a.x-b.x,a.z-b.z);s+=a.len;
+      }
+      path.push({...path[0],s});
+      for(const dir of [-1,1])add(path,dir,n,speed,dir>0?.21:.78,3.04);
+    }
+    const access=w.roads.filter(r=>r.name==='Beach Access');
+    shoreline([[w.seafront,-3200,3410,2660,3400],[access.at(-1).id,2660,3700,2660,3060],
+      [w.beach,2660,3060,-3200,3300],[access[0].id,-3200,3300,-3200,3700]],30,15);
+    shoreline([[w.coast,0,4500,3120,5140],['Pelican Link',3120,5140,2780,4150],
+      ['Pearl Causeway',2780,4150,0,4500]],15,19);
     // Rounded circuits follow the existing straight grid. Fill intermediate
     // samples so vehicle pitch and heading track the grade through a turn.
     for(const [x,z,a,b,count] of [

@@ -22,7 +22,14 @@ function solaraMaterials(drive){
         float line=smoothstep(.003,.017+length(fwidth(p))*.2,min(joints.x,joints.y));
         meadow=(vec3(.20,.194,.184)+.17*crag)*(.85+.15*line);
       }
-      diffuseColor.rgb=mix(meadow,vec3(.98,.825,.567)*(.49+1.46*sand),beach);
+      vec3 shell=vec3(.98,.825,.567)*(.49+1.46*sand);
+      if(land.z>3100.){
+        float wet=1.-smoothstep(.05,.61,land.y+n*.16);
+        beach=1.-smoothstep(3.55,4.95,land.y+n*.88);
+        vec3 fine=texture2D(dunes,p*.49+n*.29).rgb;
+        shell=vec3(1.,.953,.852)*(.53+.77*sand+.49*fine)*mix(1.,.53,wet);
+      }
+      diffuseColor.rgb=mix(meadow,shell,beach);
     `);
   };
   road.onBeforeCompile=s=>{
@@ -114,7 +121,7 @@ function solaraScene(scene,drive){
       const a=path[i],part=sector(a.x,a.z).parts,last=part.at(-1);
       if(last?.road===road&&last.end===i)last.end++;
       else part.push({road,start:i,end:i+1});
-      if(a.street||road.jump||road.passage||i%5||kind==='ramp'||a.bridge||a.tube||a.gallery||a.junction<1)continue;
+      if(a.street||road.jump||road.passage||i%5||kind==='ramp'||a.bridge||a.tube||a.gallery||a.reef||a.junction<1)continue;
       for(const side of [-1,1]){
         if(a.z< -1100&&rand()<.54)continue;
         const r=(width+5.9+rand()*(a.z< -1100?21:2))*side;
@@ -205,6 +212,29 @@ function solaraScene(scene,drive){
             if(open)ids.push(k,k+1,k+2,k,k+2,k+3);
         }
         const deck=a.bridge||b.bridge,covered=a.tube||a.gallery;
+        if(a.reef){
+          // Glazed ribs follow the actual highway grade. The seaward
+          // arcade is open between the pillars, framing the ocean.
+          const arch=(p,j,raise=0)=>at(p,(r+.2)*cos(j*tt/10),5.9+raise+5.1*sin(j*tt/10));
+          for(let k=0;k<10;k++){
+            quad(arch(a,k),arch(a,k+1),arch(b,k+1),arch(b,k),k<3?0x5d939e:0xdacbb5);
+            if(near&&i%2===0)beam(arch(a,k),arch(a,k+1),.26,white);
+          }
+          for(const d of [-1,1]){
+            const t=(r+.2)*d;
+            if(d<0||i%2===0)quad(at(a,t,0),at(b,t,0),at(b,t,6),at(a,t,6),d<0?0xbbaea0:0xbed7dd);
+            beam(at(a,t,-1),at(a,t,6.1),.47,concrete);
+            for(const h of [.52,5.68])beam(at(a,t,h),at(b,t,h),.29,white);
+            if(near)beam(at(a,t*.961,1.01),at(b,t*.961,1.01),.12,0x16d6cb);
+          }
+          if(!path[i-1]?.reef||!b.reef){
+            const p=b.reef?a:b;
+            for(let k=0;k<10;k++){
+              beam(arch(p,k),arch(p,k+1),.87,white);
+              beam(arch(p,k,.85),arch(p,k+1,.85),.36,trim);
+            }
+          }
+        }
         if(near||deck||covered){
           if(covered){
             const startCap=!path[i-1]?.tube&&!path[i-1]?.gallery;
@@ -235,7 +265,7 @@ function solaraScene(scene,drive){
                 quad(at(a,t,0),at(b,t,0),at(b,t,.68),at(a,t,.68),concrete);
                 beam(at(a,t,.99),at(b,t,.99),.072,rail);
                 beam(at(a,t,0),at(a,t,1.04),.075,rail);
-              }else if(kind!=='trail'&&!a.street&&!road.jump&&!road.passage&&i%9===0){
+              }else if(!a.reef&&kind!=='trail'&&!a.street&&!road.jump&&!road.passage&&i%9===0){
                 const d=t+side*.8;
                 beam(at(a,d,-.8),at(a,d,8.8),.118,rail,.068);
                 beam(at(a,d,8.8),at(a,d*.75,9.45),.08,rail);
@@ -247,7 +277,7 @@ function solaraScene(scene,drive){
           if(covered)quad(at(a,-r,8.5),at(a,r,8.5),at(b,r,8.5),at(b,-r,8.5),0x414953);
           if(deck){
             quad(at(a,-r,-1.42),at(a,r,-1.42),at(b,r,-1.42),at(b,-r,-1.42),rail);
-            if(near&&i%8===0&&!(a.high&&min(abs(a.x+3600),abs(a.x-3240))<28)){
+            if((near||i%16===0)&&i%8===0&&!(a.high&&(road.id===w.coast||min(abs(a.x+3600),abs(a.x-3240))<28))){
               const depth=min(-2,w.ground(a.x,a.z)-a.y-2);
               for(const d of [-.55,.55])beam(at(a,d*r,depth),at(a,d*r,-1.34),.78,concrete,1.16);
               beam(at(a,-r*.87,-1.89),at(a,r*.87,-1.89),.6,concrete);

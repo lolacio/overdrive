@@ -38,6 +38,19 @@ for(const g of w.garages){
   assert.equal(w.surface(g.x+98,g.tunnelZ),0);
   assert(w.locate(g.x+98,g.tunnelZ)?.a.arcade);
 }
+// The resort promenade passes directly below Sunbridge. A tyre on either
+// road must stay on its own deck at identical horizontal coordinates.
+const promenade=w.nearest(0,3636,w.seafront);
+assert(w.sample(0,promenade.z,16)-w.sample(0,promenade.z,promenade.y)>10);
+assert.equal(w.stops[1].road,w.seafront);
+assert.equal(w.stops[2].road,w.quay);
+for(const x of [1580,1740,1900])assert(w.ground(x,3850)<-2);
+for(const [x,z,r] of w.islets){
+  assert(w.ground(x,z)>3);
+  assert(w.ground(x,z+r+28)<0);
+}
+const reef=w.paths[w.coast].filter((p,i,path)=>p.reef&&!path[i-1]?.reef);
+assert.equal(reef.length,2);
 assert(drive.traffic.cars.every(c=>Number.isFinite(c.pitch+c.y)));
 const mid=w.nearest(-3100,-3900,w.tunnel);
 assert(mid.tube&&w.ground(mid.x,mid.z)>mid.y+10);

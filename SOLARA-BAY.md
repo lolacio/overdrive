@@ -27,13 +27,27 @@ At either start turn right to head south. The first left takes you through the c
 - Road IDs 106–109 are Civic Jump, Arbor Tunnel, Prism Jump and Pulse Tunnel. IDs 110–115 add connecting boulevards. Append future roads after 115. Both visible ramps and tyre heights use the profile on world.garages. The kick ends at 220 m. The minimap uses the same origins and tunnel coordinates.
 - Focused checks covered connectivity, starts, the two jump profiles, simulated launches and landings, both tunnel runs and daytime and night rendering. The last storefront and finish adjustments followed the visual check. Long drives, tight collision gaps, traffic behaviour and M4 frame timing remain for the wider audit. No campaign events or save changes.
 
+## Phase 4 · Palm Beach, Millionaire's Islands and Coastal Keys · 1.18.0
+
+Solara Bay now has 122 connected paths totalling 339.2 km. The three coastal starts are open in free drive by day or night. Chapter 12 events, saves and the economy are unchanged.
+
+- **2 Palm Beach** starts on Palm Promenade facing east. Keep going under Sunbridge, with resorts on the left and beach clubs, restaurants, pool decks, parasols and white sand on the right. Six access roads return to Ocean Drive. The promenade is 8.1 km end to end.
+- **3 Millionaire's Islands** starts on Yacht Basin. The yachts and nine finger piers are on the left. Follow the quay back to Pearl Causeway. Look for three private drives off the causeway, two branching south and the easternmost one heading east. Cross the narrow bridges and circle the estate gardens.
+- **11 Coastal Keys** starts on S3. Follow it east through two vaulted reef tunnels and three white steel arches. Look for the lighthouse by the southern end of Beacon Point on the last island. The turquoise dashes on the map mark the covered sections.
+
+The new terrain uses lower sand banks, a dredged marina and three landscaped islands. The water shader reads a depth map made from the terrain and combines foam, moving wave normals, reflections from the game's environment probe and sun glints. The probe captures a single environment when entering free drive. Moving cars and boats do not have individual live mirror reflections. The yachts are scenery.
+
+Road 116 is Palm Promenade, 117 is Yacht Basin, 118–120 are the private drives and 121 is Beacon Point. Keep the two grades at the crossing near (0, 3636) separate. Coastal traffic follows the existing road splines. The shared, instanced resort, estate, pool club, yacht, garden and bridge models live in src/solara-coast.js. The high-detail tiers use the same material library as Downtown.
+
+Focused checks covered network connectivity, all 12 starts, the two Sunbridge heights, marina depth, private islands, tunnel entries and a few driver views in Chromium. Extended play, iPad frame timing and the full terrain and collision audit remain for Phase 8.
+
 ## District register
 
 | Travel ID | District | District features | Phase |
 |---|---|---|---|
 | 1 | Downtown | Twin towers, civic rotundas, Civic Jump and Arbor Tunnel | 3 · built |
-| 2 | Palm Beach | Beachfront resorts, promenade, detailed shoreline | 4 |
-| 3 | Pearl Islands | Waterfront mansions, yachts, marinas and gardens | 4 |
+| 2 | Palm Beach | Resorts, Palm Promenade, clubs and beaches | 4 · built |
+| 3 | Millionaire's Islands | Yacht Basin, Pearl Causeway and private estates | 4 · built |
 | 4 | Neon District | Mirage arch, observation wheel, retail, Prism Jump and Pulse Tunnel | 3 · built |
 | 5 | Arts Quarter | Mediterranean architecture, plazas and galleries | 5 |
 | 6 | Port Solara | Cranes, shipping terminals, containers, routes through warehouses | 6 |
@@ -41,23 +55,22 @@ At either start turn right to head south. The first left takes you through the c
 | 8 | Laurel Park | Gated estates, country club, golf and tennis | 5 |
 | 9 | Cypress Wetlands | Mangroves, trails and low bridges | 7 |
 | 10 | Country Estates | Rural estates and vineyards | 7 |
-| 11 | Coastal Keys | Tropical islands and scenic coast roads | 4 |
+| 11 | Coastal Keys | Reef tunnels, ocean bridges and Beacon Point | 4 · built |
 | 12 | Rockridge Heights | Cliff villas, lookouts, mountain route detail | 7 |
 
 ## Implementation notes
 
-- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–115 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
+- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–121 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
 - Use world.ground for land, world.sample(x,z,referenceHeight) for vehicle decks and world.locate(x,z,referenceHeight,margin) for road clearance. Leave shoulders and junctions clear. District numbers in the UI start at 1, district() and stops start at 0.
 - src/solara-scene.js streams high-detail terrain and infrastructure in 600 m sectors over resident lower-resolution geometry. Reuse shared materials, instance repeated assets, provide distant silhouettes and dispose sector geometry on eviction. src/solara-map.js draws the atlas and minimap from the same world. Traffic uses the generated vehicle fleet in src/graphics.js.
 - Build with node build.mjs and run node tests/solara.cjs for connectivity, spawn, tunnel and deck checks. Ship the content-hashed script, index.html and sw.js together. Keep checks focused between phases. The owner tests on an M4 iPad. Sustained 60 FPS is a target and has not been measured here.
 
 ## Remaining work · one phase per prompt
 
-4. Build Palm Beach, Pearl Islands and the Keys.
-5. Build Laurel Park and the Arts Quarter.
-6. Build the airport and port.
-7. Build out the wetlands, countryside and mountain outskirts.
-8. Audit seams, collisions, grades, visual transitions, traffic, memory and sustained iPad performance across the entire map.
+5. Build Laurel Park and the Arts Quarter. Include gated communities, modern villas, tree-lined avenues, landscaped roundabouts, golf, tennis, country clubs, luxury outdoor retail, premium car dealerships and Mediterranean architecture.
+6. Build the international airport and Port Solara. Include multiple runways and taxiways, detailed aircraft, private terminals, accessible hangars, multi-storey parking, ships, cranes, container courses, service tunnels and maintenance roads.
+7. Build out tropical wetlands, dense forests, countryside estates, farms, cliffside villas, mountain roads, off-road trails, waterfalls, lakes, city overlooks, hidden roads and jumps.
+8. Audit terrain seams, floating objects, collisions, road connectivity, grades, skyline and scenery transitions, traffic, sparse areas, geometry, textures, shadows, memory and sustained iPad performance. Cover high-speed district crossings and extended play across the entire map.
 9. Create the exclusive endgame vehicle collection. Each vehicle needs a distinct use.
 10. Balance handling, upgrades, prices and progress against the current campaign.
 11. Design and implement missions 1–15.

@@ -6,9 +6,11 @@
 
 Take a starter coupe from the coast to Neon City. Build a garage of 18 starter cars, tune each one and race 60 events against four West Coast bosses. Explore 11 districts, enter street races, run circuits or dodge traffic in Endless.
 
-### Solara Bay · Phase 3 · 1.17.0
+### Solara Bay · Phase 4 · 1.18.0
 
-Choose **Play → Open Worlds → Solara Bay**. The 12 × 12 km region has 324.5 km of routes and 12 travel points. Try **1 Downtown** in daylight or **4 Neon District** at night. From either start, turn right and take the first left for the tunnel or the second left for the garage. Follow the gold minimap arrows up to the rooftop jump. Use **Map** to change the lighting, travel or set a waypoint. Other districts and Chapter 12 events are still in development. See the [Solara Bay master plan](SOLARA-BAY.md).
+Choose **Play → Open Worlds → Solara Bay**. The 12 × 12 km region has 339.2 km of routes and 12 travel points. Try **2 Palm Beach** for the 8.1 km resort promenade, **3 Millionaire's Islands** for the yacht basin or **11 Coastal Keys** for reef tunnels and ocean bridges.
+
+Try **1 Downtown** in daylight or **4 Neon District** at night. From either start, turn right and take the first left for the tunnel or the second left for the garage. Follow the gold minimap arrows up to the rooftop jump. Use **Map** to change the lighting, travel or set a waypoint. Other districts and Chapter 12 events are still in development. See the [Solara Bay master plan](SOLARA-BAY.md).
 
 ### Open world graphics · 1.9
 

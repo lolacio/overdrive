@@ -25,8 +25,8 @@ function bayLettering(){
 }
 function bayShader(shader,drive,lettering){
   structureShader(shader,drive);
-  shader.uniforms.logos={value:lettering};
-  shader.fragmentShader='uniform sampler2D logos;\n'+shader.fragmentShader.replace('}else if(kind==3){',`
+  shader.uniforms.logos={value:lettering};shader.uniforms.poolTime=drive.time;
+  shader.fragmentShader='uniform sampler2D logos;uniform float poolTime;\n'+shader.fragmentShader.replace('}else if(kind==3){',`
     }else if(kind==15){
       // Vein-cut stone with recessed joints and subtle slab variation.
       vec2 tile=vec2(2.35,1.08),st=q/tile,id=floor(st),f=fract(st);
@@ -69,9 +69,9 @@ function bayShader(shader,drive,lettering){
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.074,.09,.099),grille);
       metalnessFactor=.83;roughnessFactor=.13+.18*max(grille,band);
     }else if(kind==18){
-      float ripples=noise2(q*vec2(3.,7.))+.5*noise2(q*vec2(11.,5.));
+      float ripples=noise2(q*vec2(3.,7.)+poolTime*.52)+.5*noise2(q*vec2(11.,5.)-poolTime*.73);
       diffuseColor.rgb=base*(.6+.48*ripples);skinHeight=ripples*.036;
-      metalnessFactor=.57;roughnessFactor=.13;
+      skinGlow=base*(.19+.16*ripples);metalnessFactor=.49;roughnessFactor=.13;
     }else if(kind>=20){
       float label=float(kind-20);
       vec2 offset=vec2(mod(label,4.),3.-floor(label*.25));
@@ -418,6 +418,11 @@ function bayLibrary(scene,drive){
   mat.onBeforeCompile=s=>bayShader(s,drive,labels);
   mat.envMapIntensity=1.24;
   const models={
+    rockery:[coastRockery,1150,332,121],gate:[coastGate,1600,340,126],
+    resort:[coastResort,5150,590,194],estate:[coastEstate,2850,380,147],
+    lido:[coastClub,1650,330,131],shade:[coastParasols,740,182,81],
+    pier:[coastPier,3650,510,184],quay:[coastQuay,1600,400,118],
+    yacht:[coastYacht,3100,484,193],span:[coastSpan,3800,640,250],
     club:[cityHotel,3900,510,186],portal:[cityPortal,4600,700,270],
     wheel:[cityWheel,4900,950,380],hall:[cityHall,4400,620,215],
     signal:[cityBlade,980,350,136],
@@ -486,6 +491,7 @@ function solaraStreets(scene,drive,plant){
     return true;
   }
   const city=cityDistricts(scene,drive,lib,plant,reserve);
+  coastalDistricts(drive,lib,plant,reserve,contact);
   function frontage(path,first,end,width){
     const start=path[first],length=path[end].s-start.s;
     if(length<19)return;
@@ -565,7 +571,7 @@ function solaraStreets(scene,drive,plant){
   }
   for(const {path,width} of w.roads){
     for(let i=0;i<path.length-1;i++){
-      if(!path[i].walk)continue;
+      if(!path[i].walk||path[i].street==='shore')continue;
       const first=i;
       while(path[i]?.walk)i++;
       frontage(path,first,i,width);

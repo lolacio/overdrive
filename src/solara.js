@@ -67,7 +67,10 @@ function solaraWorld(){
   road('Country Club Drive','street',[[-4870,260],[-4980,830],[-4670,1410],[-4670,1810],[-4670,2190],[-4920,2770]]);
   const beach=road('Ocean Drive','avenue',[[-4920,2770],[-4270,3200],[-3200,3300],[-1680,3220],[0,3120],[1500,3110],[2660,3060],[3500,2850],[3890,2030]]);
   road('Resort Row','street',[[-4920,2770],[-3930,2820],[-2900,2750],[-1400,2680],[0,2650],[1560,2670],[2800,2610],[3500,2850]]);
-  for(const x of [-3200,-2150,-1080,810,1500,2660])road('Beach Access','street',[[x,2100],[x,3320]]);
+  const strand=x=>3600+110*cos(x/930)-385*smooth((x-2350)/1730);
+  const walkZ=x=>strand(x)-74+9*sin(x/290);
+  const access=[-3200,-2150,-1080,810,1500,2660];
+  for(const x of access)road('Beach Access','street',[[x,2100],[x,walkZ(x)]]);
   road('Pearl Causeway','avenue',[[-4270,3200],[-3890,3830],[-3370,4270],[-2490,4210],[-1520,4330],[-700,4490],[0,4500],[910,4410],[1780,4240],[2780,4150],[3500,3870],[3500,2850]]);
   for(const [x,z] of [[-3370,4270],[-1520,4330],[1780,4240],[2780,4150]]){
     road('Pearl Crescent','street',[[x-230,z],[x-138,z-165],[x+137,z-172],[x+248,z],[x+153,z+154],[x-131,z+180]],true);
@@ -99,10 +102,26 @@ function solaraWorld(){
   for(const x of [-850,850])road('Club Row','street',[[x,1000],[x,1260]]);
   // Keep residential spurs clear of the protected river banks.
   road('North Quay','street',[[-1280,-1940],[1280,-1940]]);
+  // The promenade threads under Sunbridge. The six beach roads meet the
+  // new lower grade, with a gradual descent starting beyond Ocean Drive.
+  const seafront=road('Palm Promenade','avenue',[
+    [-4270,3200],[-4070,3380],...[-3830,-3520,-3200,-2810,-2450,-2150,-1810,-1480,
+    -1080,-780,-440,-215,0,210,520,810,1150,1500,1900,2290,2660,2970,3190].map(x=>[x,walkZ(x)]),
+    [3370,3170],[3500,2850]]);
+  const quay=road('Yacht Basin','street',[[1530,4210],[1430,4100],[1490,3930],[1540,3920],
+    [1670,3920],[1870,3920],[1930,3920],[2030,4000],[2040,4140],[2028,4240]]);
+  const islets=[[-2170,4710,194],[1050,4860,183],[4170,3880,225]];
+  for(const [i,[x,z]] of islets.entries()){
+    road('Private Drive','street',[
+      ...[[[-2490,4210],[-2420,4450]],[[910,4410],[880,4660]],[[3500,3870],[3790,3910]]][i],
+      [x-100,z],[x-78,z-69],[x,z-101],[x+83,z-66],[x+103,z],[x+84,z+68],[x,z+100],[x-78,z+72],[x-100,z]]);
+  }
+  road('Beacon Point','street',[[4450,4940],[4540,5100],[4570,5320],[4570,5630]]);
+  for(const r of roads)if(['Cape Loop','Pearl Crescent'].includes(r.name))trafficLoops.push({id:r.id,n:r.name==='Cape Loop'?6:3,v:13});
   const districts=[
     ['Downtown',-640,-500,'Civic Jump 125 m south · Arbor Tunnel'],
-    ['Palm Beach',-1680,3220,'Ocean Drive · beachfront boulevard'],
-    ['Pearl Islands',1780,4240,'Island crescents · Pearl Causeway'],
+    ['Palm Beach',-1680,walkZ(-1680),'Resort promenade · Sunbridge underpass'],
+    ["Millionaire's Islands",1670,3920,'Yacht Basin · Pearl Causeway'],
     ['Neon District',850,1530,'Prism Jump 135 m south · Pulse Tunnel'],
     ['Arts Quarter',-2230,650,'Gallery Walk · canal crossings'],
     ['Port Solara',4270,1440,'Harbour Circuit · East Pier'],
@@ -110,7 +129,7 @@ function solaraWorld(){
     ['Laurel Park',-4980,830,'Garden terraces · Country Club Drive'],
     ['Cypress Wetlands',870,-4910,'Heron Trail · loose gravel'],
     ['Country Estates',-1200,-5490,'Vineyard Way · Oak Hollow'],
-    ['Coastal Keys',380,5150,'Sunbridge · island highway'],
+    ['Coastal Keys',380,5150,'Reef tunnels · Beacon Point'],
     ['Rockridge Heights',-3570,-4660,'Mountain switchbacks · Crown Tunnel']
   ];
   // Geographic bands define district boundaries for parcels and the HUD.
@@ -132,13 +151,25 @@ function solaraWorld(){
   const pearls=[[-3370,4270,440],[-2490,4210,290],[-1520,4330,460],[-690,4490,248],
     [0,4500,270],[910,4410,280],[1780,4240,438],[2780,4150,437],[3500,3870,268]];
   function shore(x,z){
-    let d=min(3600+110*cos(x/930)-z-385*smooth((x-2350)/1730),
+    let d=min(strand(x)-z,
       5360+212*sin(z/418)+131*cos(z/263)-x,x+5770+93*sin(z/384),z+5820+64*cos(x/263));
     if(z>3100){
       const sx=x+44*sin(z/115+x/146),sz=z+52*cos(x/185+z/245);
       for(const [a,b,r] of pearls)d=max(d,r*1.09-hypot(sx-a,(sz-b)*1.16));
       for(const [a,b,r] of keys)d=max(d,r*1.21-hypot(sx-a,(sz-b)*1.14));
-      d+=23*sin(z/39+x/57)+15*cos(x/34-z/83);
+      d+=(23*sin(z/39+x/57)+15*cos(x/34-z/83))*smooth((z-3660)/230);
+    }
+    if(z>3650&&z<5200){
+      // Leave a channel around the three private estate gardens.
+      for(const [a,b,r] of islets){
+        if(abs(z-b)>r+86||abs(x-a)>r+86)continue;
+        const bank=r-hypot(x-a,z-b);
+        d=max(bank,min(d,-bank-58));
+      }
+      if(x>1420&&x<2010&&z<4000){
+        // Dredge a rectangular inlet. The quay wall meets the road shoulder.
+        d=min(d,max(z-3896,1510-x,x-1930,3720-z)*3);
+      }
     }
     if(z<3100&&x>1150){
       d=min(d,max(abs(x-1930-112*sin(z/510))-137,-1630-z),
@@ -166,12 +197,18 @@ function solaraWorld(){
     const x=i*step-edge,z=j*step-edge,d=shore(x,z),h=base(x,z);
     const folds=sin(x/140+cos(z/67))*cos(z/83)+.32*sin(x/34+z/51)+.16*cos(z/19-x/21);
     const land=h+folds*(.49+min(23,h*.09));
-    height[k]=d<0?max(-26,d*.16):min(land,d*.143+max(0,d-68)*.55);
+    const sand=z>3100?d*(z<3760?.044:.067)+max(0,d-83)*.074:d*.143+max(0,d-68)*.55;
+    height[k]=d<0?max(-26,d*.16):min(land,sand);
   }
   // Encode independent grades before cutting road beds. Lowland crossings
   // use the same datum, so intersecting streets do not form steps.
   function grade(id,x,z){
     const y=base(x,z);
+    if(id===quay&&x>1510&&x<1940&&z<3960)return 5.8;
+    if(id===seafront||roads[id].name==='Beach Access'){
+      const ramp=id===seafront?smooth((x+4270)/445)*smooth((3500-x)/308):smooth((z-walkZ(x)+128)/128);
+      return nt(y,3.25+.25*sin(x/290),ramp);
+    }
     if(id===cross)return y+13*(1-smooth((min(abs(x+3600),abs(x-3240))-58)/308));
     if(id===coast)return y+24*(1-smooth((abs(z-4000)-94)/440));
     if(id===tunnel&&x< -1900){
@@ -188,9 +225,11 @@ function solaraWorld(){
     for(const p of path){
       p.y=grade(id,p.x,p.z);
       p.tube=id===tunnel&&p.x> -3840&&p.x< -2400;
+      // A pair of open-sided vaulted tunnels on the island motorway.
+      p.reef=id===coast&&p.z>4900&&(p.x>850&&p.x<1120||p.x>2810&&p.x<3060);
       p.gallery=road.name==='Estate Parkway'&&p.z> -3340&&p.z< -2710;
-      p.high=id===cross&&min(abs(p.x+3600),abs(p.x-3240))<348;
-      p.bridge=!p.tube&&(p.high||shore(p.x,p.z)<44||id===coast&&abs(p.z-4000)<518);
+      p.high=id===coast&&abs(p.z-walkZ(0))<49||id===cross&&min(abs(p.x+3600),abs(p.x-3240))<348;
+      p.bridge=!p.tube&&!p.reef&&(p.high||shore(p.x,p.z)<44||id===coast&&abs(p.z-4000)<518);
     }
     // Limit passes propagate through the tight mountain bends in both directions.
     for(const dir of [1,-1])for(let i=dir>0?1:path.length-2;i>=0&&i<path.length;i+=dir){
@@ -209,15 +248,24 @@ function solaraWorld(){
         }
       if(a.high||a.tube&&a.x> -3750&&a.x< -2490)continue;
       const ix=Math.round((a.x+edge)/step),iz=Math.round((a.z+edge)/step);
-      for(let j=iz-4;j<=iz+4;j++)for(let k=ix-4;k<=ix+4;k++){
+      // Grade landward terraces before rasterising the pavement. Only
+      // cut high ground, so the sand, docks and water stay at sea level.
+      const bench=id===seafront?75:id===quay?58:0;
+      const range=bench?10:4;
+      for(let j=iz-range;j<=iz+range;j++)for(let k=ix-range;k<=ix+range;k++){
         const x=k*step-edge-a.x,z=j*step-edge-a.z,t=pe((dx*x+dz*z)*inv);
         const r=(x-t*dx)**2+(z-t*dz)**2;
+        if(bench&&r<(width+bench)**2){
+          const key=j*stride+k;
+          const fade=smooth((Math.sqrt(r)-width-bench+13)/13);
+          height[key]=min(height[key],nt(a.y-.35,height[key],fade));
+        }
         if(r>(width+24)**2)continue;
         const dist=Math.sqrt(r)-width,index=j*stride+k;
         if(dist>=closest[index])continue;
         closest[index]=dist;
         const y=nt(a.y,b.y,t)-.16;
-        const target=nt(y,height[index],smooth((dist-8)/16));
+        const target=nt(y,bench?min(height[index],y):height[index],smooth((dist-8)/16));
         bed[index]=a.bridge?min(height[index],target):target;
       }
     }
@@ -264,24 +312,25 @@ function solaraWorld(){
       if(u<=b)return nt(y,h,(u-a)/(b-a));
     }
   }
-  const pearl=nearest(1780,4240);
+
   for(const road of roads){
     const {id,path,name}=road;
     if(road.jump||road.passage)continue;
     const grid=['Civic Quarter','Mirage','Promenade','River Avenue','Garden Walk','Lido Boulevard','Crown Avenue','Club Row','North Quay'].includes(name);
     const express=id===cross||id===coast;
-    if(!grid&&!express&&id!==pearl.road)continue;
+    const strip=['Palm Promenade','Yacht Basin','Pearl Causeway','Pearl Crescent','Private Drive','Resort Row','Ocean Drive','Beach Access','Cape Loop','Beacon Point'].includes(name);
+    if(!grid&&!express&&!strip)continue;
     for(let i=0;i<path.length-1;i++){
       const a=path[i],b=path[i+1];
       if(a.bridge||b.bridge||a.high)continue;
-      if(id===pearl.road){
-        if(a.s-pearl.s< -215||b.s-pearl.s>218)continue;
-        a.street='pearl';
+      if(strip){
+        if(a.z<2450)continue;
+        a.street='shore';
       }else{
         if(express&&(abs(a.x)>1500||a.z< -1940||a.z>2200))continue;
         a.street=a.z>=880?'mirage':'civic';
       }
-      const gap=id===pearl.road?9:1.5;
+      const gap=strip?6:1.5;
       if(!locate(a.x,a.z,a.y,gap,id)&&!locate(b.x,b.z,b.y,gap,id))a.walk=true;
       if(grid){
         const branch=locate(a.x,a.z,a.y,14,id);
@@ -309,7 +358,7 @@ function solaraWorld(){
     if(hit)return hit.road.kind==='trail'?1:0;
     if(paving(x,z)||sidewalk(x,z,ref)!=null)return 0;
     const y=ground(x,z);
-    return y<3?2:y>146?3:4;
+    return y<(z>3100?4:3)?2:y>146?3:4;
   }
   function nearest(x,z,id=-1){
     let best=Infinity,spot;
@@ -326,7 +375,7 @@ function solaraWorld(){
     const hit=locate(s.x,s.z,s.y,4);
     if(!hit)return false;
     const ramp=hit.road.jump&&deck(hit.road.jump,s.x)!=null;
-    if(!ramp&&!hit.a.arcade&&(hit.a.junction<.9||!(hit.a.bridge||hit.a.tube||hit.a.gallery)))return false;
+    if(!ramp&&!hit.a.arcade&&(hit.a.junction<.9||!(hit.a.bridge||hit.a.tube||hit.a.gallery||hit.a.reef)))return false;
     const over=abs(hit.side)+radius+.28-hit.road.width;
     if(over<=0)return false;
     const push=Math.sign(hit.side)*(over+.02);
@@ -343,6 +392,6 @@ function solaraWorld(){
   }
   const stops=districts.map(([name,x,z,desc])=>({...nearest(x,z),name,desc}));
   return {region:solaraRegion,solara:true,isle:true,edge,span,step,size,stride,height,roads,paths,stops,
-    ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,
+    ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,seafront,quay,islets,
     cards:[],service:()=>false,paved:i=>roads[i].kind!=='trail'};
 }
