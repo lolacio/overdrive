@@ -31,7 +31,7 @@ for(const x of [-3600,3240]){
   assert(w.sample(x,0,top.y)-w.sample(x,0,bottom.y)>10);
 }
 // Check deck samples independently of the graphics quality setting.
-assert.equal(w.garages.length,2);
+assert.equal(w.garages.length,3);
 for(const g of w.garages){
   for(const [u,h] of g.profile)assert(Math.abs(w.sample(g.x+u,g.z,h)-h)<.01);
   assert(w.sample(g.x+222,g.z)<w.deck(g,g.x+220)-13);
@@ -62,6 +62,20 @@ for(const {loop,approach} of w.enclaves){
 }
 for(const [x,z,,,u,v] of w.links){
   assert(w.ground(x,z)>0&&w.ground(u,v)>0);
+}
+// Airport surfaces and the two freight routes remain at grade. Keep
+// the four ship berths below water, including the bow and stern.
+assert.equal(w.stops[5].road,w.slalom);
+assert.equal(w.stops[6].z,-3300);
+assert.equal(w.strips.length,2);
+for(const id of w.strips){
+  assert(w.roads[id].length>=1650);
+  for(const p of w.paths[id])assert(Math.abs(p.y-8)<.01&&w.surface(p.x,p.z,8)===0);
+}
+assert(w.locate(3600,-300)?.a.arcade);
+for(const z of [240,720,1200,1680]){
+  assert(w.ground(4660,z)>5);
+  for(const x of [4707,4839,4977])assert(w.ground(x,z)<-5);
 }
 const reef=w.paths[w.coast].filter((p,i,path)=>p.reef&&!path[i-1]?.reef);
 assert.equal(reef.length,2);

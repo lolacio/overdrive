@@ -51,6 +51,15 @@ Solara Bay has 139 connected paths totalling 348.1 km. Visit either new start fr
 - src/solara-suburbs.js contains the models and lot placement. The arch spans and gatehouses leave both lanes clear. Road IDs 122–127 are the garden circles and their approaches, 128–130 are Via Aurelia, 131–134 are the cross streets and Via Roma, and 135–138 are the two private loops and gates.
 - Focused checks cover connected routes, all starts, the four approaches at each circle, both gated loops and dry tees and greens. Long drives, detailed collision checks and device frame timing remain for Phase 8.
 
+## Phase 6 · International Airport and Port Solara · 1.20.0
+
+Solara Bay has 166 connected routes totalling 377.2 km. Both districts are in free drive. Aircraft, cranes, cargo ships and parked jets are scenery. Chapter 12 events, cars, saves and the economy are unchanged.
+
+- **7 International Airport** starts eastbound on Terminal Drive. The first right leads to the Baggage Tunnel on the left, followed by the three-level Skypark Jump. Follow its arrows straight through the roof launch. Continue east from the start for the main terminal or take the western taxiway north to Hangar Row. The road passes through three open hangars. The two 1.65 km runways have threshold markings, edge lights and five cross links. The private terminals are south of Skypark.
+- **6 Port Solara** starts facing east on Container Weave. Follow the slalom out to Freight Road. Turn left and head north past Meridian for the Bonded Tunnel, or follow a connecting pier road east to Dockside and the four crane berths. South Yard connects the two freight roads below the slalom.
+- Roads 139–153 serve the airport. Roads 154–165 serve the port. The mesh library in src/solara-freight.js shares geometry and materials across three detail levels. The Skypark garage uses the existing jump and tyre height profiles. The dock basins, apron levels, taxiways and collision paths are in src/solara.js. Flight and cargo operations are outside this phase.
+- Focused validation covered route connectivity, runway elevations, garage decks, berths, model construction and road clearance. Visual checks, full-speed driving and device performance remain for player testing and Phase 8.
+
 ## District register
 
 | Travel ID | District | District features | Phase |
@@ -60,8 +69,8 @@ Solara Bay has 139 connected paths totalling 348.1 km. Visit either new start fr
 | 3 | Millionaire's Islands | Yacht Basin, Pearl Causeway and private estates | 4 · built |
 | 4 | Neon District | Mirage arch, observation wheel, retail, Prism Jump and Pulse Tunnel | 3 · built |
 | 5 | Arts Quarter | Via Aurelia, museum courts, boutiques and showrooms | 5 · built |
-| 6 | Port Solara | Cranes, shipping terminals, containers, routes through warehouses | 6 |
-| 7 | International Airport | Runways, terminal, private jets and drivable hangars | 6 |
+| 6 | Port Solara | Container Weave, Bonded Tunnel, cargo ships and cranes | 6 · built |
+| 7 | International Airport | Runways, terminal, private jets, open hangars and Skypark Jump | 6 · built |
 | 8 | Laurel Park | Gated estates, country club, golf and tennis | 5 · built |
 | 9 | Cypress Wetlands | Mangroves, trails and low bridges | 7 |
 | 10 | Country Estates | Rural estates and vineyards | 7 |
@@ -70,14 +79,13 @@ Solara Bay has 139 connected paths totalling 348.1 km. Visit either new start fr
 
 ## Implementation notes
 
-- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–138 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
+- Coordinates in src/solara.js are metres east and south of the civic plaza. The origin is the centre of the map. World bounds are ±6,000 m. Road IDs are zero-based. Keep IDs 0–165 stable by appending paths. S1 Orbital, S2 Meridian and S3 Sunbridge are 0–2, ramps 3–10, Crown Tunnel 11 and Rockridge Pass 12.
 - Use world.ground for land, world.sample(x,z,referenceHeight) for vehicle decks and world.locate(x,z,referenceHeight,margin) for road clearance. Leave shoulders and junctions clear. District numbers in the UI start at 1, district() and stops start at 0.
 - src/solara-scene.js streams high-detail terrain and infrastructure in 600 m sectors over resident lower-resolution geometry. Reuse shared materials, instance repeated assets, provide distant silhouettes and dispose sector geometry on eviction. src/solara-map.js draws the atlas and minimap from the same world. Traffic uses the generated vehicle fleet in src/graphics.js.
 - Build with node build.mjs and run node tests/solara.cjs for connectivity, spawn, tunnel and deck checks. Ship the content-hashed script, index.html and sw.js together. Keep checks focused between phases. The owner tests on an M4 iPad. Sustained 60 FPS is a target and has not been measured here.
 
 ## Remaining work · one phase per prompt
 
-6. Build the international airport and Port Solara. Include multiple runways and taxiways, detailed aircraft, private terminals, accessible hangars, multi-storey parking, ships, cranes, container courses, service tunnels and maintenance roads.
 7. Build out tropical wetlands, dense forests, countryside estates, farms, cliffside villas, mountain roads, off-road trails, waterfalls, lakes, city overlooks, hidden roads and jumps.
 8. Audit terrain seams, floating objects, collisions, road connectivity, grades, skyline and scenery transitions, traffic, sparse areas, geometry, textures, shadows, memory and sustained iPad performance. Cover high-speed district crossings and extended play across the entire map.
 9. Create the exclusive endgame vehicle collection. Each vehicle needs a distinct use.

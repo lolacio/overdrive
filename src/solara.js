@@ -11,7 +11,7 @@ function solaraWorld(){
   const cell=(i,j)=>i+512*j;
   function road(name,kind,nodes,loop=false){
     const id=roads.length,{points:path,marks}=canyonSpline(nodes,loop);
-    const width={motorway:12,avenue:9,street:6.5,ramp:5.7,trail:4.8}[kind];
+    const width={motorway:12,avenue:9,street:6.5,ramp:5.7,trail:4.8,runway:31,taxi:12}[kind];
     let length=0;
     for(let i=0;i<path.length;i++){
       const p=path[i],q=path[i+1];
@@ -44,9 +44,9 @@ function solaraWorld(){
   road('Cypress Run','trail',[[2180,-5540],[1970,-4830],[2230,-3970],[1930,-3510],[1160,-3570],[780,-3070],[440,-2780],[0,-2220]]);
   road('Eagle Drop','trail',[[-5140,-4960],[-4500,-4810],[-4160,-4320],[-3540,-4050],[-3030,-3550],[-3480,-2870],[-2890,-2550],[-2820,-2160]]);
   road('Oak Hollow','trail',[[-1200,-5490],[-820,-5090],[-1160,-4630],[-750,-3900],[-1070,-3510],[-530,-2990],[0,-2220]]);
-  const airport=road('Aviation Parkway','avenue',[[2610,-2160],[2480,-2970],[2520,-3800],[2920,-4530],[3780,-4620],[4430,-4220],[4520,-3560],[4220,-2950],[4020,-2500],[3160,-1570]],true);
-  for(const z of [-3800,-3300,-2800])road('Terminal Drive','street',[[2490,z],[3140,z],[3800,z],[z===-2800?4150:4460,z]]);
-  road('Jetway','avenue',[[3780,-4620],[3800,-3800],[3800,-2800],[4020,-2500]]);
+  const airport=road('Aviation Parkway','avenue',[[2610,-2160],[2480,-2970],[2490,-3800],[2560,-4330],[2920,-4580],[3780,-4620],[4430,-4220],[4520,-3560],[4420,-2950],[4310,-2500],[3160,-1570]],true);
+  for(const z of [-3800,-3300,-2800])road('Terminal Drive','street',[[2490,z],[3140,z],[3800,z],[z===-2800?4400:4500,z]]);
+  road('Jetway','avenue',[[3780,-4620],[3800,-3800],[3800,-2800],[4310,-2500]]);
   const port=road('Harbour Circuit','avenue',[[3240,-860],[4050,-1030],[4580,-710],[4530,0],[4210,670],[4270,1440],[3890,2030],[3080,1790],[3240,1060],[3240,0]],true);
   for(const z of [-560,550,1060,1450])road('Pier Road','street',[[3240,z],[3800,z],[z<0?4570:4290,z]]);
   // A connected boulevard grid whose block spacing changes by district.
@@ -152,14 +152,37 @@ function solaraWorld(){
     [-4161,1778,-4359,1898,-4560,1960],[-4554,2072,-4280,2017,-4103,1890]
   ];
   const westEnd=roads.length;
+  const freightStart=roads.length;
+  const strips=[2760,4120].map((x,i)=>road(i?'18L / 36R':'18R / 36L','runway',[[x,-4260],[x,-2610]]));
+  for(const x of [2890,3990])road('Taxiway','taxi',[[x,-4190],[x,-2680]]);
+  for(const z of [-4190,-4040,-3550,-3040,-2680])road('Apron link','taxi',[[2760,z],[4120,z]]);
+  for(const x of [3090,3690])road('Terminal Access','avenue',[[x,-3550],[x,-2800]]);
+  const through=road('Hangar Row','street',[[2890,-3910],[3990,-3910]]);
+  road('Departures','street',[[3090,-3324],[3690,-3324]]);
+  const parking=road('Skypark Jump','avenue',[[3090,-3140],[3690,-3140]]);
+  const service=road('Baggage Tunnel','avenue',[[3090,-3193],[3690,-3193]]);
+  const skypark={x:3090,z:-3140,run:parking,bypass:service,tunnelZ:-3193,exit:3690,airport:true};
+  garages.push(skypark);roads[parking].jump=skypark;roads[service].passage=skypark;
+  paths[service].forEach(p=>p.arcade=p.x>3120&&p.x<3660);
+  road('Dockside','avenue',[[4600,-560],[4600,1790]]);
+  for(const z of [-560,550,1060,1450])road('Dock Access','street',[[z<0?4570:4290,z],[4600,z]]);
+  for(const x of [3370,4100])road('Freight Road','street',[[x,-560],[x,1450]]);
+  const slalom=road('Container Weave','street',[[3370,820],[3460,820],[3540,746],[3650,746],
+    [3750,886],[3850,886],[3950,775],[4020,775],[4100,820]]);
+  const under=road('Bonded Tunnel','avenue',[[3370,-300],[4100,-300]]);
+  paths[under].forEach(p=>p.arcade=p.x>3430&&p.x<4040);
+  road('South Yard','street',[[3370,1270],[3520,1270],[3690,1150],[3910,1320],[4100,1270]]);
+  road('Crane Way','street',[[4100,330],[4600,330]]);
+  road('Cargo Lane','street',[[4100,172],[4600,172]]);
+  const freightEnd=roads.length;
   const districts=[
     ['Downtown',-640,-500,'Civic Jump 125 m south · Arbor Tunnel'],
     ['Palm Beach',-1680,walkZ(-1680),'Resort promenade · Sunbridge underpass'],
     ["Millionaire's Islands",1670,3920,'Yacht Basin · Pearl Causeway'],
     ['Neon District',850,1530,'Prism Jump 135 m south · Pulse Tunnel'],
     ['Arts Quarter',-2605,piazza,'Via Aurelia · sculpture gardens'],
-    ['Port Solara',4270,1440,'Harbour Circuit · East Pier'],
-    ['International Airport',3800,-3300,'Terminal Drive · Aviation Parkway'],
+    ['Port Solara',3410,820,'Container Weave · Dockside cranes'],
+    ['International Airport',3025,-3300,'Departures · Skypark Jump · Hangar Row'],
     ['Laurel Park',-4656,1455,'Country Club Drive · Cypress gates'],
     ['Cypress Wetlands',870,-4910,'Heron Trail · loose gravel'],
     ['Country Estates',-1200,-5490,'Vineyard Way · Oak Hollow'],
@@ -215,7 +238,7 @@ function solaraWorld(){
     if(z<3100&&x>1150){
       d=min(d,max(abs(x-1930-112*sin(z/510))-137,-1630-z),
         max(abs(z-535)-104,1930-x,x-3280),max(abs(z-1950)-114,1850-x,x-2770));
-      if(x>3910&&z>0&&z<1890)d=min(d,max(4410-x,abs(z%480-240)-96));
+      if(x>3910&&z>0&&z<1890)d=min(d,max(4670-x,abs(z%480-240)-108));
     }
     if(x> -3250&&z<0)d=min(d,max(abs(z-river(x))-93,-2880-x));
     if(x>0&&x<2700&&z< -2540){
@@ -229,16 +252,28 @@ function solaraWorld(){
     return 326*exp(-u*u-v*v)+134*exp(-((u+1.2)**2+(v+.54)**2)*1.8)
       +85*exp(-((u-1.21)**2+(v-.4)**2)*2.1);
   }
+  // Flat apron and quay datums fade into the existing approach roads.
+  function platform(x,z){
+    if(x>2450&&x<4490&&z< -2350&&z> -4520)return smooth(min(x-2450,4490-x,z+4520,-2350-z)/140);
+    if(x>3100&&x<4920&&z> -1110&&z<2010)return smooth(min(x-3100,4920-x,z+1110,2010-z)/130);
+    return 0;
+  }
   function base(x,z){
     const hill=x<250&&z< -700?upland(x,z)*smooth((-z-700)/1250)*smooth((250-x)/650):0;
     const roll=sin(x/520)*cos(z/411)+.46*cos(x/249+z/190);
-    return max(3.5,6.7+(1.55+smooth((-x-1730)/1840)*smooth((2800-z)/920)*3.25)*roll+hill);
+    const y=max(3.5,6.7+(1.55+smooth((-x-1730)/1840)*smooth((2800-z)/920)*3.25)*roll+hill);
+    return nt(y,z< -2200?8:5.6,platform(x,z));
   }
   for(let j=0,k=0;j<=size;j++)for(let i=0;i<=size;i++,k++){
     const x=i*step-edge,z=j*step-edge,d=shore(x,z),h=base(x,z);
     const folds=sin(x/140+cos(z/67))*cos(z/83)+.32*sin(x/34+z/51)+.16*cos(z/19-x/21);
-    const land=h+folds*(.49+min(23,h*.09));
+    const land=h+(1-platform(x,z))*folds*(.49+min(23,h*.09));
     const sand=z>3100?d*(z<3760?.044:.067)+max(0,d-83)*.074:d*.143+max(0,d-68)*.55;
+    if(x>=4630&&z>=0&&z<1900&&abs(z%480-240)<=110){
+      // Cut a steep quay face on the exact shoreline grid line.
+      height[k]=x<=4670?5.6:-10;
+      continue;
+    }
     height[k]=d<0?max(-26,d*.16):min(land,sand);
   }
   // Encode independent grades before cutting road beds. Lowland crossings
@@ -357,6 +392,10 @@ function solaraWorld(){
   for(const road of roads){
     const {id,path,name}=road;
     if(road.jump||road.passage)continue;
+    if(id>=freightStart&&id<freightEnd||id===airport||id===port||['Terminal Drive','Jetway','Pier Road'].includes(name)){
+      for(const p of path)p.street='freight';
+      continue;
+    }
     const grid=['Civic Quarter','Mirage','Promenade','River Avenue','Garden Walk','Lido Boulevard','Crown Avenue','Club Row','North Quay'].includes(name);
     const express=id===cross||id===coast;
     const strip=['Palm Promenade','Yacht Basin','Pearl Causeway','Pearl Crescent','Private Drive','Resort Row','Ocean Drive','Beach Access','Cape Loop','Beacon Point'].includes(name);
@@ -384,6 +423,7 @@ function solaraWorld(){
     }
   }
   function paving(x,z){
+    if(x>2910&&x<3970&&z> -4110&&z< -2660||x>3290&&x<4670&&z> -874&&z<1810)return true;
     return x> -3070&&x< -1760&&abs(z)<1020||abs(x)<1336&&z> -1050&&z<2140||abs(x)<1370&&abs(z+1940)<66;
   }
   function sidewalk(x,z,ref){
@@ -437,6 +477,6 @@ function solaraWorld(){
   }
   const stops=districts.map(([name,x,z,desc])=>({...nearest(x,z),name,desc}));
   return {region:solaraRegion,solara:true,isle:true,edge,span,step,size,stride,height,roads,paths,stops,
-    circles,piazza,arcade,enclaves,links,ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,seafront,quay,islets,
+    strips,through,slalom,under,skypark,circles,piazza,arcade,enclaves,links,ground,sample,locate,surface,nearest,constrain,garages,deck,paving,tunnelCut,district,trafficLoops,shore,ring,cross,coast,tunnel,summit,beach,seafront,quay,islets,
     cards:[],service:()=>false,paved:i=>roads[i].kind!=='trail'};
 }

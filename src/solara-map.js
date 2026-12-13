@@ -21,8 +21,8 @@ function solaraAtlas(w){
   c.translate(side/2,side/2);c.scale(side/w.span,side/w.span);
   parkLinks(c,w,true);
   c.lineJoin='round';c.lineCap='round';
-  for(const kind of ['trail','street','avenue','ramp','motorway']){
-    const width={trail:14,street:18,avenue:24,ramp:17,motorway:34}[kind];
+  for(const kind of ['trail','street','avenue','ramp','motorway','taxi','runway']){
+    const width={trail:14,street:18,avenue:24,ramp:17,motorway:34,taxi:20,runway:52}[kind];
     c.beginPath();
     for(const r of w.roads)if(r.kind===kind){
       c.moveTo(r.path[0].x,r.path[0].z);
@@ -30,7 +30,7 @@ function solaraAtlas(w){
     }
     c.strokeStyle='#182f3e';c.lineWidth=width+9;c.stroke();
     if(kind==='trail')c.setLineDash([28,18]);
-    c.strokeStyle=kind==='motorway'?'#ffb647':kind==='trail'?'#ffd49a':'#e3ede6';
+    c.strokeStyle=kind==='runway'?'#a5dcff':kind==='taxi'?'#d5b882':kind==='motorway'?'#ffb647':kind==='trail'?'#ffd49a':'#e3ede6';
     c.lineWidth=width;c.stroke();c.setLineDash([]);
   }
   c.strokeStyle='#314b5e';c.lineWidth=9;c.setLineDash([36,24]);
@@ -38,6 +38,12 @@ function solaraAtlas(w){
   c.strokeStyle='#42e9d7';c.lineWidth=13;c.setLineDash([]);
   c.beginPath();
   for(const p of w.paths[w.coast])if(p.reef)c.lineTo(p.x,p.z);else c.moveTo(p.x,p.z);
+  c.stroke();
+  c.beginPath();
+  for(const id of [w.through,w.under])for(const p of w.paths[id]){
+    if(p.arcade||id===w.through&&Math.abs(p.x-3350)<310)c.lineTo(p.x,p.z);
+    else c.moveTo(p.x,p.z);
+  }
   c.stroke();
   canyonRelief={world:w,atlas};return atlas;
 }

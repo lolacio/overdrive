@@ -189,7 +189,7 @@ function cityGarage(kit,g,w,drive){
   const {box,beam,face}=kit;
   const {black,brass,ivory,glass,light}=bayFinish;
   const cyan=skin('lamp',0x5cfbff),gold=skin('lamp',0xffb130);
-  const strip=g.neon?skin('lamp',0xff359f):gold;
+  const strip=g.airport?cyan:g.neon?skin('lamp',0xff359f):gold;
   const ground=g.profile[0][1],deck=u=>w.deck(g,g.x+u);
   const panel=(id,x,y,z,width,h)=>{
     // West-facing lettering, positive local Z follows the text.
@@ -284,7 +284,7 @@ function cityGarage(kit,g,w,drive){
         box(u+d*pitch*.448,ground+1.45,front+.51*side,.14,3.4,.16,light);
       }
       box(u,ground-.1,front,pitch*.049,6.4,.58,brass);
-      kit.label((k+(g.neon?3:0))%8,u,ground+6.87,front+.17*side,12.1,2.95);
+      kit.label(g.airport?[35,32,33,34][k%4]:(k+(g.neon?3:0))%8,u,ground+6.87,front+.17*side,12.1,2.95);
     }
     for(let u=34;u<length+30;u+=12){
       box(u,grade(u)-1,edge-side*.25,.52,10.91,.38,ivory);
@@ -293,7 +293,7 @@ function cityGarage(kit,g,w,drive){
     }
   }
   box(30,ground+7.25,axis,.74,3.74,21.6,black);
-  panel(14,29.57,ground+7.38,axis,15.47,3.51);
+  panel(g.airport?52:14,29.57,ground+7.38,axis,15.47,3.51);
   for(let u=65;u<length+6;u+=54){
     const h=12+u%17;
     box(u,roof+1.5,axis,36,h,19,glass(0x537a88));

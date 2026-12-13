@@ -7,16 +7,20 @@ const bayFinish={
 };
 function bayLettering(){
   // One mipmapped mask for fascia, hotel crowns, direction panels and flags.
-  const canvas=document.createElement('canvas');canvas.width=2048;canvas.height=2048;
+  const canvas=document.createElement('canvas');canvas.width=3072;canvas.height=1536;
   const pen=canvas.getContext('2d');
   pen.fillStyle='black';pen.fillRect(0,0,canvas.width,canvas.height);
+  pen.scale(.75,.75);
   pen.fillStyle='white';pen.textAlign='center';pen.textBaseline='middle';
   const names=['A U R A','VELORA','MAISON LUNE','O R O','SABLE','PALMA','NOVA CLUB','ACQUA',
     'MERIDIAN','THE COVE','SOLARA','MIRAGE','ARCADIA','V E S P E R','BAY LINE','ROOF   ↑   JUMP',
     'LAUREL CLUB','CYPRESS','A U R E L I A','MUSEO','TORINO GT','CAVALLO','L E N O X','GALLERIA',
-    'FIORI','ATELIER  Nº 7','LUCIA','P I A Z Z A','MARÉ','ROSSA','VIA ROMA','BEL CANTO'];
+    'FIORI','ATELIER  Nº 7','LUCIA','P I A Z Z A','MARÉ','ROSSA','VIA ROMA','BEL CANTO',
+    'SOLARA INTL','DEPARTURES','ARRIVALS','SKYPARK','JET CENTRE','S O L   A I R','AERO','PACIFICA',
+    'HANGAR  01','HANGAR  02','HANGAR  03','FREIGHT','PORT SOLARA','BAY CARGO','TRANSIT','BONDED',
+    '18L','18R','36L','36R','SKYPORT','A1','A2','A3','A4','A5','A6','A7','A8','WEST','EAST','P  ↑'];
   names.forEach((name,i)=>{
-    const x=256+i%4*512,y=128+Math.floor(i/4)*256;
+    const x=256+i%8*512,y=128+Math.floor(i/8)*256;
     pen.font=(i%3?'bold 86px sans-serif':'90px serif');
     pen.fillText(name,x,y+5,452);
     pen.fillRect(x-145,y+68,290,3);
@@ -76,10 +80,10 @@ function bayShader(shader,drive,lettering){
       skinGlow=base*(.19+.16*ripples);metalnessFactor=.49;roughnessFactor=.13;
     }else if(kind>=20){
       float label=float(kind-20);
-      vec2 offset=vec2(mod(label,4.),7.-floor(label*.25));
+      vec2 offset=vec2(mod(label,8.),7.-floor(label*.125));
       vec2 lettering=clamp(paneV.xy/paneV.zw,.01,.99);
       if(!gl_FrontFacing)lettering.x=1.-lettering.x;
-      float ink=texture2D(logos,(offset+lettering)*vec2(.25,.125)).r;
+      float ink=texture2D(logos,(offset+lettering)*vec2(.125)).r;
       diffuseColor.rgb=mix(vec3(.013,.024,.029),base,ink);
       roughnessFactor=.34;metalnessFactor=.31;
       skinGlow=base*ink*mix(.86,4.1,dark);
@@ -420,6 +424,12 @@ function bayLibrary(scene,drive){
   mat.onBeforeCompile=s=>bayShader(s,drive,labels);
   mat.envMapIntensity=1.24;
   const models={
+    aircraft:[solPlane,3500,640,198],terminal:[solTerminal,4100,525,172],
+    control:[solControl,5500,780,233],hangar:[solHangar,3200,480,178],
+    runway:[solThreshold,2400,420,135],edgeLamp:[solEdge,950,245,90],
+    boxStack:[solStack,2300,408,124],ship:[solShip,4900,760,258],
+    crane:[solCrane,4600,680,213],dock:[solDock,2450,520,153],
+    gantry:[solGantry,2400,530,159],shed:[solShed,2350,448,165],
     cortile:[parkArcade,2350,394,156],museum:[parkMuseum,4600,660,225],
     loggia:[parkLoggia,2400,500,165],fountain:[parkFountain,1850,390,148],
     salon:[parkSalon,1950,340,147],cypress:[parkCypress,1250,335,106],
@@ -500,6 +510,7 @@ function solaraStreets(scene,drive,plant){
   const city=cityDistricts(scene,drive,lib,plant,reserve);
   coastalDistricts(drive,lib,plant,reserve,contact);
   suburbDistricts(drive,lib,plant,reserve,contact);
+  freightDistricts(drive,lib,plant,contact);
   function frontage(path,first,end,width){
     const start=path[first],length=path[end].s-start.s;
     if(length<19)return;

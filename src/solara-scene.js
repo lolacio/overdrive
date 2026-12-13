@@ -36,6 +36,13 @@ function solaraMaterials(drive){
         float line=smoothstep(.003,.017+length(fwidth(p))*.2,min(joints.x,joints.y));
         meadow=(vec3(.20,.194,.184)+.17*crag)*(.85+.15*line);
       }
+      if((p.x>2910.&&p.x<3970.&&p.y> -4110.&&p.y< -2660.)||
+         (p.x>3290.&&p.x<4670.&&p.y> -874.&&p.y<1810.)){
+        vec2 slab=abs(fract(p/7.5)-.5);
+        float gap=smoothstep(.001,.004+length(fwidth(p))*.07,min(slab.x,slab.y));
+        meadow=(p.y< -2000.?vec3(.29,.285,.263):vec3(.146,.155,.162))*
+          (.75+crag*.66+.13*n)*(.77+.23*gap);
+      }
       vec3 shell=vec3(.98,.825,.567)*(.49+1.46*sand);
       if(land.z>3100.){
         float wet=1.-smoothstep(.05,.61,land.y+n*.16);
@@ -74,6 +81,19 @@ function solaraMaterials(drive){
           float stopLine=step(abs(line.w-5.7),.19)*step(0.,line.x);
           float fade=(1.-smoothstep(45.,155.,length(vViewPosition)))*step(.79,edge);
           paint=mix(paint,vec3(.885,.87,.784),max(zebra,stopLine)*fade);
+        }
+        if(abs(line.z-31.)<.1||abs(line.z-12.5)<.1){
+          bool strip=line.z>30.;
+          float endDist=min(line.y,1650.-line.y);
+          float sides=1.-smoothstep(.18,.23+aa,abs(across-(strip?29.5:10.7)));
+          float guide=1.-smoothstep(.14,.2+aa,across);
+          vec3 tarmac=vec3(.054,.062,.074)+tar*.58;
+          if(strip){
+            float piano=step(10.,endDist)*step(endDist,44.)*step(3.,across)*step(across,27.)*step(.38,fract(across*.25));
+            float aim=step(170.,endDist)*step(endDist,215.)*step(8.,across)*step(across,14.);
+            float dash=step(102.,endDist)*step(16.,mod(line.y,46.))*guide;
+            paint=mix(tarmac*(.79+.21*smoothstep(2.,9.,across)),vec3(.96),max(max(piano,aim),max(dash,sides)));
+          }else paint=mix(tarmac*1.35,vec3(.98,.64,.045),max(guide,sides*line.w));
         }
         if(line.z<0.)paint=(vec3(.153,.088,.044)+gravel*.87)*(.76+.24*smoothstep(.23,.83,abs(across-1.31)));
         if(line.z==0.){
@@ -211,8 +231,8 @@ function solaraScene(scene,drive){
         const next=min(end,i+(near?1:3)),a=path[i],b=path[next];
         const n=surface.length/3,crossing=near&&(a.crossing!=null||b.crossing!=null);
         for(const p of [a,b])for(const d of [-r,r]){
-          surface.push(...at(p,d,kind==='motorway'?.027:kind==='avenue'?.016:.006));
-          lanes.push(d,p.s,crossing?r+40:kind==='trail'?-r:r,crossing?p.crossing??15:p.junction);
+          surface.push(...at(p,d,kind==='runway'?.054:kind==='taxi'?.036:kind==='motorway'?.027:kind==='avenue'?.016:.006));
+          lanes.push(d,p.s,kind==='taxi'?12.5:crossing?r+40:kind==='trail'?-r:r,crossing?p.crossing??15:p.junction);
         }
         ids.push(n,n+1,n+2,n+1,n+3,n+2);
         if(near&&a.walk)for(const sign of [-1,1]){
@@ -291,7 +311,7 @@ function solaraScene(scene,drive){
           if(covered)quad(at(a,-r,8.5),at(a,r,8.5),at(b,r,8.5),at(b,-r,8.5),0x414953);
           if(deck){
             quad(at(a,-r,-1.42),at(a,r,-1.42),at(b,r,-1.42),at(b,-r,-1.42),rail);
-            if((near||i%16===0)&&i%8===0&&!(a.high&&(road.id===w.coast||min(abs(a.x+3600),abs(a.x-3240))<28))){
+            if((near||i%16===0)&&i%8===0&&!(a.high&&(road.id===w.coast||min(abs(a.x+3600),abs(a.x-3240))<28||abs(a.x-3370)<13))){
               const depth=min(-2,w.ground(a.x,a.z)-a.y-2);
               for(const d of [-.55,.55])beam(at(a,d*r,depth),at(a,d*r,-1.34),.78,concrete,1.16);
               beam(at(a,-r*.87,-1.89),at(a,r*.87,-1.89),.6,concrete);
