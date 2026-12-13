@@ -75,13 +75,13 @@ const gtField=[14,15,16,21,12],muscleField=[3,16,19,21,15],forestField=[48,53,49
 // Chapters 9 to 12 bring supercars, then hypercars, and the newest off-road cars.
 const roadFields=[roadField,roadField,gtField,muscleField,[22,20,17,14,3],[4,24,34,23,20],[26,27,4,24,25],[5,29,30,31,28]];
 const snowField=[64,48,49,46,47],iceField=[64,51,54,53,48],jungleField=[66,64,48,49,46],islandField=[66,64,54,51,65];
-const courseField=event=>event.road?roadFields[event.chapter-4]||roadField:
+const courseField=event=>event.bay?(event.road?[28,29,30,32,33]:[66,64,48,49,54]):event.road?roadFields[event.chapter-4]||roadField:
   event.chapter>7?event.course.free?event.chapter>9?islandField:iceField:event.chapter>9?jungleField:snowField:
   event.course.free&&event.chapter>4?event.region?forestField:truckField:rallyField;
-const courseSlack={trial:1.32,delivery:1.5,drift:1.9,stunt:2};
+const courseSlack={rush:1.45,penalty:1.44,relay:1.84,close:1.64,radar:1.34,redline:1.38,chain:1.9,valet:1.52,trial:1.32,delivery:1.5,drift:1.9,stunt:2};
 function canyonMission(event,car){
   const {course}=event,{path,gates,length}=course,world=canyonWorld(event.region||null),{region=null}=event;
-  const drive=canyonDrive(car,0,!event.road,region,event.traffic?course.roads.filter(id=>id&&(!region||id<region.routes.length)):[]);
+  const drive=canyonDrive(car,0,!event.road,region,event.bay?event:event.traffic?course.roads.filter(id=>id&&(!region||id<region.routes.length)):[]);
   const {state,traffic}=drive,base=drive.step,warp=drive.warp;
   if(!event.traffic)traffic.cars.length=0;
   const start=gates[0];
@@ -91,15 +91,15 @@ function canyonMission(event,car){
   const own=coursePace(course,car,world,1,!event.road);
   // Rivals mostly match the player's car, so a better car still helps. They
   // follow one line, so they give up some pace where the player can cut corners.
-  const skill=Math.min(.985,[.74,.83,.885,.93][event.level]+event.slot*.002+Math.max(0,event.chapter-5)*.006+(event.finale?.015:0))-(course.free?event.chapter>4?event.finale?.1:.07:.045:0);
+  const skill=event.bay?[.68,.795,.866,.923][event.level]+.00034*event.slot+(event.finale?.023:0)-(event.road?0:.05)-(event.format==='draft'?.04:0):Math.min(.985,[.74,.83,.885,.93][event.level]+event.slot*.002+Math.max(0,event.chapter-5)*.006+(event.finale?.015:0))-(course.free?event.chapter>4?event.finale?.1:.07:.045:0);
   const ids=courseField(event),rivals=Array.from({length:event.rivals},(_,i)=>{
-    const id=event.finale||event.format==='chase'?event.driver:ids[(event.id+i*2)%5],model=Go(id);
+    const id=event.finale||event.format==='chase'||event.format==='draft'?event.driver:ids[(event.id+i*2)%5],model=Go(id);
     const mixed={...model};
     for(const key of ['speed','acc','grip','traction','brakes'])mixed[key]=nt(model[key],car[key],.72);
     if(!car.terrain&&model.terrain)mixed.terrain=null;
     const pace=coursePace(course,mixed,world,1,!event.road).limit;
     return {id,color:(event.id*5+i*4+2)%12,model,pace,skill:skill-.022*i,
-      s:event.format==='chase'?event.headStart:(event.rivals-i)*9,lane:event.rivals===1?(event.finale?2.1:0):i%2?-1.9:1.9,v:0,finish:0,pitch:0,roll:0,vy:0,air:false};
+      s:event.format==='draft'?21:event.format==='chase'?event.headStart:(event.rivals-i)*9,lane:event.rivals===1?(event.finale?2.1:0):i%2?-1.9:1.9,v:0,finish:0,pitch:0,roll:0,vy:0,air:false};
   });
   const place=(r,dt=0)=>{
     const point=coursePoint(path,Math.min(length,r.s),r.lane);
@@ -121,9 +121,25 @@ function canyonMission(event,car){
   };
   rivals.forEach(r=>place(r));
   const time=event.timeScale*(courseSlack[event.format]||1)*(region&&event.format==='drift'?1.2:1);
-  const limit=isTimed(event)?own.time*time:0;
+  const rules=event.bay?bayRules(event,state,rivals,world):null;
+  const extra=event.bay?((event.stops||0)*6+(event.format==='relay'?9:0)+(event.roof?9:0)+event.flow*1.5):0;
+  let limit=isTimed(event)?own.time*time+extra:0;
   const splits=limit?gates.slice(1).map(g=>limit*g.s/length):[];
+  // Allocate the rush clock by predicted driving time, including braking
+  // before tight turns. The player keeps unused seconds from earlier gates.
+  if(event.bay&&event.format==='rush'){
+    let at=0,elapsed=0;
+    for(const [i,g] of gates.slice(1).entries()){
+      while(at<g.index){
+        elapsed+=(path[at+1].s-path[at].s)/Math.max(1.2,(own.limit[at+1]+own.limit[at])*.5);at++;
+      }
+      splits[i]=Math.min(limit,elapsed*time+7);
+    }
+    splits[splits.length-1]=limit;
+    limit=splits[0];
+  }
   let done=false,reason='',notice='',until=0,slide=0,jump=0,still=0;
+  const vehicles=traffic.cars.concat(rivals);
   const cap=Math.round(event.baseReward*creditCap),credit=creditRate(event.chapter),passed=new Map();
   function award(label,points,money){
     const pay=Math.min(Math.round(money*credit),cap-state.skills.total);
@@ -132,7 +148,7 @@ function canyonMission(event,car){
   }
   drive.reset=()=>{
     const gate=gates[state.gate-1],{clock,count,nitro}=state;
-    warp(gate);state.reset++;slide=jump=0;
+    warp(gate);state.reset++;slide=jump=0;rules?.reset();
     Object.assign(state,{clock,count,nitro});
   };
   function score(dt){
@@ -141,21 +157,22 @@ function canyonMission(event,car){
     if(sliding){slide+=2*dt*state.v*state.drift;still=0;state.meters+=dt*state.v}
     else if(slide&&(still+=dt)>.35){
       const points=Math.round(slide);slide=0;state.meters=0;
-      if(points>=8){state.points+=event.format==='drift'?points:0;award('DRIFT',points,points*.9)}
+      if(points>=8){rules?.slide(points);state.points+=event.format==='drift'?points:0;award('DRIFT',points,points*.9)}
     }
     // A hard landing still counts. Being knocked into a roll in flight does not.
     if(state.air&&!state.tumbling)jump+=dt*state.v;
     else if(state.tumbling&&state.flight>0)jump=0;
     else if(jump){
       const far=Math.round(jump);jump=0;
-      if(far>=6){if(event.format==='stunt')state.points+=far;award('JUMP '+far+' M',0,far*1.5)}
+      if(far>=6){rules?.land(far);if(!rules&&event.format==='stunt')state.points+=far;award('JUMP '+far+' M',0,far*1.5)}
     }
-    for(const c of [...traffic.cars,...rivals]){
+    for(const c of vehicles){
+      if(c.out)continue;
       const dx=c.x-state.x,dz=c.z-state.z;
       if(dx*dx+dz*dz>200){passed.delete(c);continue}
       const along=dx*Math.sin(state.h)-dz*Math.cos(state.h),side=Math.abs(dx*Math.cos(state.h)+dz*Math.sin(state.h));
       const before=passed.get(c);
-      if(before>0&&along<=0&&side<3.3&&side>1.7&&state.v-c.v*Math.cos(state.h-c.h)>7&&state.smack<.1)award('NEAR MISS',0,120);
+      if(before>0&&along<=0&&side<3.3&&side>1.7&&state.v-c.v*Math.cos(state.h-c.h)>7&&state.smack<.1&&(!rules||Math.abs(state.y-c.y)<2)){rules?.near(c);award('NEAR MISS',0,120)}
       passed.set(c,along);
     }
   }
@@ -171,6 +188,7 @@ function canyonMission(event,car){
     const gate=gates[state.gate],away=Math.hypot(state.x-gate.x,state.z-gate.z);
     const from=gates[state.gate-1].s,progress=pe(gate.s-away,from,gate.s);
     for(const r of rivals){
+      if(r.out)continue;
       if(r.s<length){
         // A little give keeps the field in sight without deciding the race.
         const help=1+pe((progress-r.s)/900,-.05,.06);
@@ -183,37 +201,43 @@ function canyonMission(event,car){
       if(r.s<length&&Math.abs(r.y-state.y)<1.8)drive.strike(r,true);
     }
     score(dt);
-    state.place=1+rivals.filter(r=>r.finish||r.s>progress).length;
-    if(away<(course.free?25:region&&event.road?16:12)){
+    if(rules)reason=rules.tick(dt)||'';
+    state.place=1+rivals.filter(r=>!r.out&&(r.finish||r.s>progress)).length;
+    if(away<(course.free?25:region&&event.road?16:12)&&(!rules||rules.gate())){
       state.gate++;
       if(state.gate===gates.length)done=true;
       else{
         state.lap=1+Math.floor((state.gate-1)*course.laps/(gates.length-1));
-        if(limit){notice=splits[state.gate-2]>state.clock?'Ahead of target':'Behind target';until=state.clock+1.5}
+        if(rules&&event.format==='rush'){
+          const next=splits[state.gate-1];notice='Gate +'+(next-limit).toFixed(1)+' s';limit=next;until=state.clock+1;
+        }else if(!rules&&limit){notice=splits[state.gate-2]>state.clock?'Ahead of target':'Behind target';until=state.clock+1.5}
       }
     }
     if(done){
+      if(slide>=8)rules?.slide(Math.round(slide));
       if(slide>=8&&event.format==='drift')state.points+=Math.round(slide);
-      if(jump>=6&&event.format==='stunt')state.points+=Math.round(jump);
+      if(!rules&&jump>=6&&event.format==='stunt')state.points+=Math.round(jump);
     }
-    if(limit&&state.clock>limit)reason='Out of time';
+    if(done&&rules&&!reason)reason=rules.failure();
+    if(limit&&state.clock+(event.format==='penalty'?(state.count+state.reset)*5:0)>limit)reason='Out of time';
     else if(event.format==='delivery'&&(state.count||state.reset))reason='Delivery damaged';
     else if(done&&event.goalPoints&&state.points<event.goalPoints)reason=event.format==='drift'?'Drift target missed':'Jump target missed';
-    else if(done&&event.rivals&&state.place>1)reason=event.finale?event.boss+' won':'Finished P'+state.place;
+    else if(!reason&&done&&event.rivals&&state.place>1)reason=event.finale?event.boss+' won':'Finished P'+state.place;
     done=done||!!reason;state.done=done;
   };
   return Object.assign(drive,{mission:event,opponents:rivals,night:!!event.night,splits,pace:own,event:null,
     result:()=>({done,reason,won:done&&!reason}),
-    status:s=>({left:limit-Math.max(0,s.clock),notice:s.clock<until?notice:'',field:event.rivals+1})});
+    status:s=>({left:limit-Math.max(0,s.clock)-(event.format==='penalty'?(s.count+s.reset)*5:0),
+      objective:rules?.hud(),notice:s.clock<until?notice:'',field:1+rivals.filter(r=>!r.out).length})});
 }
 function missionHUD(drive,speed){
   const s=drive.state,event=drive.mission,{gates,laps}=event.course,timed=isTimed(event);
-  const {left,notice,field}=drive.status(s),gate=gates[Math.min(s.gate,gates.length-1)];
+  const {left,notice,field,objective}=drive.status(s),gate=gates[Math.min(s.gate,gates.length-1)];
   St('gear',s.reverse?'R':Math.min(6,1+Math.floor(5.65*speed)));
   St('speed',String(Math.round(s.v*3.6)));
   St('rank',timed?s.gate-1+' / '+(gates.length-1):s.place+' / '+field);
-  St('lap',event.goalPoints?(event.format==='drift'?'Drift ':'Air ')+s.points+' / '+event.goalPoints+(event.format==='stunt'?' m':''):
-    timed?yh[event.format]:laps>1?'Lap '+Math.min(laps,s.lap)+' / '+laps:'Gate '+Math.min(s.gate,gates.length-1)+' / '+(gates.length-1));
+  St('lap',objective||(event.goalPoints?(event.format==='drift'?'Drift ':'Air ')+s.points+' / '+event.goalPoints+(event.format==='stunt'?' m':''):
+    timed?yh[event.format]:laps>1?'Lap '+Math.min(laps,s.lap)+' / '+laps:'Gate '+Math.min(s.gate,gates.length-1)+' / '+(gates.length-1)));
   St('clock',Xi(Math.max(0,timed?left:s.clock)));
   wt('clock').style.color=timed&&left<8?'#ff754c':'';
   const rival=event.rivals===1&&drive.opponents[0];
@@ -225,18 +249,21 @@ function missionHUD(drive,speed){
   if(s.gate!==drive.heard){if(drive.heard)Us(980,.09);drive.heard=s.gate}
   const d=Math.hypot(gate.x-s.x,gate.z-s.z),a=Math.atan2(gate.x-s.x,s.z-gate.z)-s.h;
   const arrow=['↑','↗','→','↘','↓','↙','←','↖'][Tt(Math.round(a*4/tt),8)];
-  St('message',s.clock<0?missionGoal(event):notice||arrow+' '+Math.round(d)+' m'+(s.gate===gates.length-1?' · Finish':''));
+  const stop=event.bay&&bayStop(event,s.gate);
+  const action=stop?(event.format==='relay'&&objective!=='Stop at amber'?objective:'STOP')+' · ':notice?notice+' · ':'';
+  St('message',s.clock<0?(objective||missionGoal(event)):action+arrow+' '+Math.round(d)+' m'+(s.gate===gates.length-1?' · Finish':''));
   if(!drive.mapTime||Math.abs(s.clock-drive.mapTime)>.055){
     drive.mapTime=s.clock;canyonChart(wt('map'),drive.world,s,null,false,drive);
   }
 }
 function missionGoal(event){
+  if(event.bay)return yh[event.format];
   return {drift:'Bank '+event.goalPoints+' drift points',stunt:'Fly '+event.goalPoints+' m in total',delivery:'No impacts or resets',
     trial:'Beat the clock',terrain:'Finish first. Pick your own line between the gates',chase:'Catch '+event.boss,duel:'Beat '+event.boss}[event.format]||'Finish first';
 }
 function missionMap(drive){
   Ei=true;tr(null);rr();
-  ci(drive.mission.name,'<canvas id="fullmap" width="848" height="848"></canvas><p>'+missionGoal(drive.mission)+'. The line shows the way to the finish.</p>'+ke('resume','Resume','action'),'map');
+  ci(drive.mission.name,'<canvas id="fullmap" width="848" height="848"></canvas><p>'+(drive.mission.bay?bayBrief(drive.mission):missionGoal(drive.mission)+'.')+' The line shows the way to the finish.</p>'+ke('resume','Resume','action'),'map');
   canyonChart(wt('fullmap'),drive.world,drive.state,null,true,drive);
 }
 // Two arches at a time: the next gate and the one after it.
@@ -247,6 +274,15 @@ function missionArches(gate,drive){
   return ()=>[gate,second].forEach((arch,i)=>{
     const g=gates[drive.state.gate+i];
     arch.visible=!!g;
+    if(g&&drive.mission.bay){
+      const stop=bayStop(drive.mission,drive.state.gate+i);
+      const color=stop?0xff9226:g===gates.at(-1)?0xffffff:0xc6ff27;
+      if(color!==arch.userData.tint){
+        arch.userData.tint=color;
+        for(const part of arch.children)if(part.position.y>4||part.geometry.parameters?.height>4)
+          part.material.color.set(color).multiplyScalar(i?.55:1.6);
+      }
+    }
     if(g){arch.position.set(g.x,sample(g.x,g.z)-.2,g.z);arch.rotation.y=-g.h}
   });
 }

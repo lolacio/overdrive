@@ -49,10 +49,12 @@ function roadSplines(region){
 // coordinates across open ground. '>' goes the long way round the highway.
 // {street:[...]} is a closed lap on sealed town streets. {blocks:[...]} lists
 // only its street corners and rounds them. Start halfway along a straight.
-function canyonCourse(spec,laps=1,spacing=230,region=null){
-  const {splines,paved}=roadSplines(region);
+function canyonCourse(spec,laps=1,spacing=230,region=null,layout=null){
+  const {splines,paved}=layout||roadSplines(region);
   const free=Array.isArray(spec),roads=new Set(),sealed=[];
-  let town=spec.street||spec.blocks?.flatMap((p,i,all)=>{
+  const open=spec.line;
+  let town=spec.street||(open||spec.blocks)?.flatMap((p,i,all)=>{
+    if(open&&(!i||i===all.length-1))return [p];
     const a=all.at(i-1),b=all[(i+1)%all.length];
     if((p[0]-a[0])*(b[1]-p[1])===(p[1]-a[1])*(b[0]-p[0]))return [p];
     // A true arc. A straight cut would meet the lamp post on the corner.
@@ -63,14 +65,15 @@ function canyonCourse(spec,laps=1,spacing=230,region=null){
     });
   });
   // Even steps along the straights keep the curve from swinging wide at a corner.
-  if(spec.blocks)town=town.flatMap((p,i,all)=>{
+  if(open||spec.blocks)town=town.flatMap((p,i,all)=>{
+    if(open&&i===all.length-1)return [p];
     const q=all[(i+1)%all.length],n=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])/22));
     return Array.from({length:n},(_,k)=>[p[0]+(q[0]-p[0])*k/n,p[1]+(q[1]-p[1])*k/n]);
   });
   let path=[],stops;
   // An open-ground loop repeats its points and ends where it began.
   if(free)({points:path,marks:stops}=canyonSpline(laps>1?[...Array.from({length:laps},()=>spec).flat(),spec[0]]:spec,false));
-  else if(town)path=canyonSpline(town,true).points.map(p=>({...p,sealed:true}));
+  else if(town)path=canyonSpline(town,!open).points.map(p=>({...p,sealed:true}));
   else for(const leg of spec.split(' ')){
     const [,id,from,way,to]=leg.match(/^(\d+):(\d+)([->])(\d+)$/).map((v,i)=>i===3?v:+v);
     const {points,marks}=splines[id];
@@ -78,8 +81,9 @@ function canyonCourse(spec,laps=1,spacing=230,region=null){
     if(way==='>')part=from<to?[...points.slice(0,marks[from]+1).reverse(),...points.slice(marks[to],-1).reverse()]:
       [...points.slice(marks[from],-1),...points.slice(0,marks[to]+1)];
     else part=from<to?points.slice(marks[from],marks[to]+1):points.slice(marks[to],marks[from]+1).reverse();
+    if(layout&&path.length&&Math.hypot(path.at(-1).x-part[0].x,path.at(-1).z-part[0].z)>1)throw Error("Broken junction "+leg+" in "+spec);
     roads.add(id);
-    path.push(...(path.length?part.slice(1):part).map(p=>({x:p.x,z:p.z,sealed:paved(id)})));
+    path.push(...(path.length?part.slice(1):part).map(p=>({x:p.x,z:p.z,sealed:paved(id),road:id})));
   }
   if(laps>1&&!free){const lap=path.slice(1);for(let i=1;i<laps;i++)path.push(...lap.map(p=>({...p})))}
   // Round the corner where two roads join, inside the width of the trail.

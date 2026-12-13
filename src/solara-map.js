@@ -47,7 +47,7 @@ function solaraAtlas(w){
   c.stroke();
   canyonRelief={world:w,atlas};return atlas;
 }
-function solaraChart(canvas,w,s,selection,full){
+function solaraChart(canvas,w,s,selection,full,race){
   const ctx=canvas.getContext('2d'),size=canvas.width,span=full?w.span:710+s.v*3.5;
   ctx.save();ctx.fillStyle='#0a2c44';ctx.fillRect(0,0,size,size);
   ctx.translate(size/2,size/2);ctx.scale(size/span,size/span);
@@ -68,7 +68,22 @@ function solaraChart(canvas,w,s,selection,full){
     ctx.beginPath();ctx.moveTo(s.x,s.z);ctx.lineTo(dest.x,dest.z);
     ctx.setLineDash(full?[74,51]:[19,12]);ctx.strokeStyle='#d7ff47';ctx.lineWidth=full?23:6;ctx.stroke();ctx.setLineDash([]);
   }
-  if(full){
+  if(race){
+    const {gates,path}=race.mission.course;
+    const index=Math.min(s.gate,gates.length-1),next=gates[index],last=gates[index-1];
+    const dot=(p,r,color)=>{
+      ctx.beginPath();ctx.arc(p.x,p.z,r,0,zn);ctx.fillStyle=color;ctx.fill();
+      ctx.strokeStyle='#152030';ctx.lineWidth=full?13:3;ctx.stroke();
+    };
+    ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(last.x,last.z);
+    for(let i=last.index;i<path.length&&(full||path[i].s<next.s+870);i++)ctx.lineTo(path[i].x,path[i].z);
+    ctx.lineWidth=full?74:13;ctx.strokeStyle='#12202d';ctx.stroke();
+    ctx.lineWidth=full?40:7;ctx.strokeStyle='#d2ff29';ctx.stroke();
+    dot(gates.at(-1),full?85:18,'white');
+    if(full)for(let j=index;j<gates.length;j++)if(bayStop(race.mission,j))dot(gates[j],75,'#ffa437');
+    for(const r of race.opponents)if(!r.out)dot(r,full?64:10,'#ff5549');
+    dot(next,full?95:15,bayStop(race.mission,index)?'#ffa437':'#d2ff29');
+  }else if(full){
     ctx.font='bold 222px C,sans-serif';ctx.fillStyle='#eff7ed';
     ctx.fillText('▲ N',5180,-5350);
     ctx.fillRect(-5630,5480,1000,28);ctx.fillText('1 km',-5350,5370);

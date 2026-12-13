@@ -13,7 +13,7 @@ function section(start,end,to){
   if(a<0||b<=a)throw Error(start+' .. '+end);
   replace(code.slice(a,b),to+'\n');
 }
-section('var Nr=[["Breakwater"','var Xm=',read('src/frontier.js')+'\n'+read('src/canyon-routes.js')+'\n'+read('src/west-coast.js'));
+section('var Nr=[["Breakwater"','var Xm=',read('src/frontier.js')+'\n'+read('src/canyon-routes.js')+'\n'+read('src/solara.js')+'\n'+read('src/solara-missions.js')+'\n'+read('src/west-coast.js'));
 section('function qm(','function Ry(',read('src/career-ui.js'));
 section('function al(i=Ns)','function Dy(','');
 section('function Uy(){let i=me.state','var qi=','');
@@ -29,13 +29,13 @@ replace('function dn(i){var e;',`function dn(i){var e;
    ll.querySelector('.dialog').scrollTop=scroll;
    return;
  }
- if(ir.hidden&&/^stage[012]$/.test(i)&&$t==="career"){
+ if(ir.hidden&&/^stage[0-9]+$/.test(i)&&$t==="career"){
    const group=Ds[Ns.chapter].slice(+i.slice(5)*5,+i.slice(5)*5+5);
-   al(group.find(item=>qo(Fs,item)&&!Fs[item.id]?.win)||group[0]);
+   if(group.length)al(group.find(item=>qo(Fs,item)&&!Fs[item.id]?.win)||group[0]);
    return;
  }`);
 section('let e={ArrowLeft:-6,','al(os[t]);return}',`let e={ArrowLeft:-chapterSize,ArrowRight:chapterSize,ArrowDown:1,ArrowUp:-1}[i],
- t=Math.abs(e)===chapterSize?pe(Ns.chapter+Math.sign(e),0,Ds.length-1)*chapterSize+Ns.slot:Ns.chapter*chapterSize+Tt(Ns.slot+e,chapterSize);`);
+ row=Ds[pe(Ns.chapter+(Math.abs(e)===chapterSize?Math.sign(e):0),0,Ds.length-1)],t=row[Math.abs(e)===chapterSize?Math.min(Ns.slot,row.length-1):Tt(Ns.slot+e,row.length)].id;`);
 
 // Remove old per-ID pace overrides. Route difficulty is now tied to event type and setting.
 section('u={5:-.014','d=n?Math.min(1,(s.gates', 'f=(n?.headStart?.885:.918)+.062*l,');
@@ -237,8 +237,8 @@ replace('ed=i.count}function Cy(',`else if(i.landing>0&&i.landing!==i.heardLandi
 const terrainFiles=JSON.parse(read('src/materials.json'));
 const tiles=Object.values(terrainFiles).map(n=>'materials/'+n+'.jpg');
 const scans=tiles.map(name=>readFileSync(name));
-replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/impact.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
-replace('At("Version","1.5.1")','At("Version","1.26.0")');
+replace('var wt=i=>document.getElementById','const terrainFiles='+JSON.stringify(terrainFiles)+';\n'+read('src/graphics.js')+'\n'+read('src/surfaces.js')+'\n'+read('src/contact.js')+'\n'+read('src/buildings.js')+'\n'+read('src/forest.js')+'\n'+read('src/junction.js')+'\n'+read('src/solara-coast.js')+'\n'+read('src/solara-suburbs.js')+'\n'+read('src/solara-freight.js')+'\n'+read('src/solara-wild.js')+'\n'+read('src/solara-city.js')+'\n'+read('src/solara-assets.js')+'\n'+read('src/solara-light.js')+'\n'+read('src/solara-scene.js')+'\n'+read('src/solara-map.js')+'\n'+read('src/junction-scene.js')+'\n'+read('src/impact.js')+'\n'+read('src/canyon.js')+'\n'+read('src/frontier-missions.js')+'\n'+read('src/desert.js')+'\n'+read('src/frontier-scene.js')+'\n'+read('src/canyon-scene.js')+'\n'+read('src/canyon-ui.js')+'\nvar wt=i=>document.getElementById');
+replace('At("Version","1.5.1")','At("Version","1.27.0")');
 section('c("city","', '+(kt?ke("events"',`ke("worlds",'<div class="symbol">◇</div><div><div class="title">Open Worlds</div><div class="sub">6 regions · Free drive</div></div>',"mode worldButton")`);
 replace('function dn(i){var e;', `function dn(i){var e;if(ir.hidden&&canyonAction(i))return;
  if(ir.hidden&&!me&&Ti==="garage"&&/^section[012]$/.test(i)){

@@ -2,11 +2,11 @@
 // stable. Future parcels, traffic and event gates all use this coordinate space.
 const solaraRegion={name:'Solara Bay',size:12000,sky:0x218eda,haze:0xb5dcea,
   tires:'Trail',ground:['Asphalt','Gravel','Sand','Rock','Grass']};
-function solaraWorld(){
+function solaraWorld(layoutOnly=false){
   const {sin,cos,abs,min,max,hypot,exp,atan2,floor}=Math;
   const edge=6000,span=2*edge,step=10,size=span/step,stride=size+1;
   const smooth=t=>{t=pe(t);return t*t*(3-2*t)};
-  const height=new Float32Array(stride*stride);
+  const height=layoutOnly?null:new Float32Array(stride*stride);
   const paths=[],roads=[],bins=new Map(),trafficLoops=[];
   const cell=(i,j)=>i+512*j;
   function road(name,kind,nodes,loop=false){
@@ -176,6 +176,7 @@ function solaraWorld(){
   road('Cargo Lane','street',[[4100,172],[4600,172]]);
   const freightEnd=roads.length;
   const wild=wildRoutes(road,roads);
+  if(layoutOnly)return {splines:roads.map(r=>({points:r.path,marks:r.marks})),paved:id=>roads[id].kind!=='trail'};
   const districts=[
     ['Downtown',-640,-500,'Civic Jump 125 m south · Arbor Tunnel'],
     ['Palm Beach',-1680,walkZ(-1680),'Resort promenade · Sunbridge underpass'],

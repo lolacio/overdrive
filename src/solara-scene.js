@@ -197,7 +197,19 @@ function solaraScene(scene,drive){
   drive.parked=[];
   const streets=solaraStreets(scene,drive,plant);
   const forest=expeditionForest(scene,drive,trees);
-  const traffic=expeditionFleet(scene,drive);
+  if(drive.mission?.precision){
+    const {minimum,maximum}=drive.mission,g=w.skypark;
+    const paint=un(0x72ff71,1.65),stripe=new Ct(.68,.055,18),dot=new Ct(3,.055,.48);
+    for(const u of [minimum,maximum]){
+      const x=g.x+220+u;
+      Xt(scene,stripe,paint,x,w.sample(x,g.z)+.08,g.z);
+    }
+    for(let u=minimum+2;u<maximum;u+=5)for(const side of [-9,9]){
+      const x=g.x+220+u;
+      Xt(scene,dot,paint,x,w.sample(x,g.z)+.08,g.z+side);
+    }
+  }
+  const traffic=drive.mission?dustMoving(scene,drive):expeditionFleet(scene,drive);
   const concrete=0xe2dccc,rail=0x526574,trim=0xe6a045,white=0xfff6dd;
   const colors=new Map();
   function color(hex){

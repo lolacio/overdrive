@@ -5,9 +5,9 @@ const game=engine();
 const {os,Ds,je,bh,Wm,Fr,qo,Gm,Qf,migrateCareer,configureMission,chooseDifficulty,isTimed}=game;
 const sw=fs.readFileSync('sw.js','utf8');
 assert(sw.includes(filename)&&sw.includes('version="'+filename.slice(5,-3)+'"'));
-assert.deepEqual(Ds.map(ch=>ch.length),Array(12).fill(15));
-assert.equal(new Set(os.map(e=>e.name)).size,180);
-assert.deepEqual(Ds.map(ch=>ch.reduce((sum,e)=>sum+e.reward,0)),[26000,48500,86500,140000,210000,315000,475000,710000,1065000,1595000,2390000,3590000]);
+assert.deepEqual(Ds.map(ch=>ch.length),[...Array(12).fill(15),70]);
+assert.equal(new Set(os.map(e=>e.name)).size,250);
+assert.deepEqual(Ds.map(ch=>ch.reduce((sum,e)=>sum+e.reward,0)),[26000,48500,86500,140000,210000,315000,475000,710000,1065000,1595000,2390000,3590000,20475000]);
 const saved={money:1200,levels:{0:[1,0,0,0]},id:0,career:{0:{win:true},5:{win:true},11:{win:true},35:{win:true}}};
 migrateCareer(saved);
 assert(saved.career[0].win&&saved.career[14].win&&!saved.career[35]);
@@ -35,7 +35,7 @@ assert.equal(game.purchaseCost(35),0);
 assert.equal(game.purchaseCost(34),je[34].price);
 profile.career={};
 const scores={},levels={0:[]},clean={clock:60,count:0,reset:0};
-for(const [index,ch] of Ds.entries()){
+for(const [index,ch] of Ds.slice(0,12).entries()){
   for(let i=0;i<11;i++){
     assert.equal(qo(scores,ch[5]),i>=3);
     assert.equal(qo(scores,ch[10]),i>=7);
@@ -48,7 +48,22 @@ for(const [index,ch] of Ds.entries()){
   Gm(ch[14],scores,clean,true,levels);
   if(index<Ds.length-1)assert.equal(Fr(scores),Ds[index+1][0]);
 }
-for(const chapter of Ds){
+const bay=Ds[12];
+assert.equal(Fr(scores),bay[0]);
+for(let i=0;i<55;i++){
+  assert.equal(Fr(scores),bay[i]);
+  assert(!qo(scores,bay.at(-1)));
+  if(i>0&&i%4===0)assert(qo(scores,bay[i/4*5]));
+  Gm(bay[i],scores,clean,true,levels);
+}
+assert.equal(Fr(scores),bay.at(-1));
+Gm(bay.at(-1),scores,clean,true,levels);
+for(const event of bay.slice(55,-1)){
+  const result=Gm(event,scores,clean,true,levels);
+  assert.equal(!!result.gift,event.slot===68);
+  assert.equal(Gm(event,scores,clean,true,levels).total,Math.round(.75*event.reward));
+}
+for(const chapter of Ds.slice(0,12)){
   for(const event of chapter.slice(11,14)){
     const result=Gm(event,scores,clean,true,levels);
     assert.equal(!!result.gift,event.slot===13);
@@ -94,8 +109,8 @@ for(const event of game.desertRaces){
   assert(race.result().won,event.name);
 }
 assert.deepEqual(os.filter(e=>e.canyon&&e.format==='terrain').map(e=>e.rivals),Array(12).fill(3));
-assert.deepEqual(os.filter(e=>e.canyon&&e.format==='drift').map(e=>e.goal),[600,1000,1200,1400,1200,1600,2000,1500,2000,1500,1800,2000]);
-const streets=os.filter(e=>!e.canyon),frontier=os.filter(e=>e.canyon);
+assert.deepEqual(os.filter(e=>e.canyon&&!e.bay&&e.format==='drift').map(e=>e.goal),[600,1000,1200,1400,1200,1600,2000,1500,2000,1500,1800,2000]);
+const streets=os.filter(e=>!e.canyon),frontier=os.filter(e=>e.canyon&&!e.bay);
 for(let level=0;level<4;level++){
   os.forEach(e=>configureMission(e,level));
   for(const event of frontier){
@@ -176,4 +191,43 @@ assert.equal(finish(os[4]).reason,'Drift target missed');
 assert(finish(os[4],45).won);
 assert.equal(finish(os[6],0,1).reason,'Delivery damaged');
 assert(finish(os[6]).won);
-console.log('Passed 180 events × 4 difficulty levels, unlocks, awards, purchases, migration and offline manifest');
+const past={westCoastVersion:1,levels:{},career:Object.fromEntries(os.slice(0,180).map(e=>[e.id,{win:true}]))};
+migrateCareer(past);game.setSave(past);
+assert.equal(game.purchaseCost(35),0);
+assert.equal(Fr(past.career),bay[0]);
+assert.equal(new Set(bay.map(e=>e.format)).size,18);
+assert.equal(new Set(bay.map(e=>JSON.stringify(e.course.gates))).size,70);
+for(const e of bay){
+  assert.equal(e.id,180+e.slot);
+  assert(e.length>500&&e.course.path.every(p=>Number.isFinite(p.s+p.h+p.bend)),e.name);
+  for(let level=0;level<4;level++){
+    configureMission(e,level);
+    assert.equal(e.reward,Math.round(e.baseReward*[.75,1,1.25,1.5][level]));
+    assert(!/undefined|NaN/.test(game.el(e))&&game.el(e),e.name);
+  }
+  configureMission(e,1);
+  const run=Wm(e,game.Go(e.loan??e.rec[0])),s=run.state;
+  assert(run.world.solara&&run.pace.time>0&&Number.isFinite(run.pace.time),e.name);
+  assert.equal(run.traffic.cars.length>0,e.rivals<=1,e.name);
+  assert.equal(run.opponents.length,e.rivals);
+  assert.equal(run.night,e.night);
+  for(let i=0;i<210;i++)run.step(1/60,{...idle,gas:1});
+  assert(Number.isFinite(s.v+s.y)&&s.v>0&&run.opponents.every(r=>Number.isFinite(r.y)),e.name);
+  if(e.roof&&e.roof<184){
+    for(let i=0;i<1500&&!s.done;i++){
+      const x=s.x-e.course.path[0].x;
+      run.step(1/60,{...idle,gas:e.precision&&x>=120&&x<222?0:1});
+    }
+    assert(run.result().won&&s.points>=e.goalPoints,e.name);
+  }else if(e.format==='relay'){
+    for(const gate of e.course.gates.slice(1)){run.warp(gate);run.step(.001,idle)}
+    assert(!s.done&&s.gate<e.course.gates.length-1,e.name);
+  }else{
+    for(const gate of e.course.gates.slice(1)){run.warp(gate);run.step(.001,idle)}
+    assert(s.done,e.name);
+    const needScore=['radar','redline','draft','close','chain','drift','stunt'].includes(e.format);
+    assert.equal(run.result().won,!needScore,e.name);
+    if(e.knock)assert.equal(run.opponents.filter(r=>r.out).length,2);
+  }
+}
+console.log('Passed 250 events, difficulty, awards, loans, migration, objectives and rooftop jumps');

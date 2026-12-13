@@ -568,7 +568,7 @@ function canyonScene(drive,model){
     sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(sunDir,w.solara?360:270);
     drive.opponents.forEach((r,i)=>{
       const car=pack[i];
-      car.root.visible=(r.x-s.x)**2+(r.z-s.z)**2<520**2;
+      car.root.visible=!r.out&&(r.x-s.x)**2+(r.z-s.z)**2<520**2;
       if(!car.root.visible)return;
       Ja(car.root,{x:r.x,y:r.air?r.y:r.rideY,z:r.z,g:r.pitch,h:r.h},w.solara?.018:.004);
       car.root.rotation.z=r.roll;

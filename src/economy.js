@@ -13,7 +13,7 @@ je.forEach((car,index)=>{
 // Winning every career mission earns the Helix P1. Everything else is bought.
 function legendEarned(id) {
   if(je[id].preview)return false;
-  return id===35&&os.every(event=>he.career?.[event.id]?.win);
+  return id===35&&(he.legacyHelix||os.every(event=>he.career?.[event.id]?.win));
 }
 function purchaseCost(id){
   if(je[id].preview)return null;

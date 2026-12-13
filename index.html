@@ -176,6 +176,9 @@ h2{font-size:2.2rem}
 .stages{grid-template-rows:auto 1fr}
 .stage-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:.35em}
 .stage-tabs button{padding:.8em .2em;font-size:.84em;border-bottom:2px solid var(--rule)}
+.stage-tabs.bayTabs{display:flex;min-width:0;overflow-x:auto;scroll-snap-type:x proximity;overscroll-behavior-x:contain;position:relative;scrollbar-width:thin;scrollbar-color:var(--tint) transparent}
+.dialog .bayTabs,.dialog .bayTabs button,.dialog .bayTabs span{touch-action:pan-x pan-y}
+.bayTabs button{flex:0 0 auto;padding-inline:1em;scroll-snap-align:center;white-space:nowrap}
 .stage-tabs span{opacity:.72;font-variant-numeric:tabular-nums}
 .stage-tabs button.current{color:var(--tint);border-color:currentColor;background:#ffffff12}
 .rounds{grid-template-rows:repeat(5,1fr)}
@@ -386,4 +389,4 @@ if('serviceWorker' in navigator){
  window.addEventListener('online',setup)
  setup()
 }else indicator.textContent='Internet required'
-</script><script src="game-cc9389ad52ee5f.js"></script></body></html>
+</script><script src="game-98bf2e036aed39.js"></script></body></html>

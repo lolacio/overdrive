@@ -15,14 +15,16 @@ const Nr = [
   ['Black Ice',     'Astrid', 23, 46000, 66000, 281000, '#8fe3ff', 22],
   ['Whiteout',      'Viktor', 25, 70000, 98000, 419000, '#c3ccff', 4],
   ['Paradise Island','Marisol',28, 105000, 146500, 629500, '#ffc24d', 26],
-  ['Last Horizon',  'Kane',  33, 158000, 220000, 944000, '#ff6f91', 5]
+  ['Last Horizon',  'Kane',  33, 158000, 220000, 944000, '#ff6f91', 5],
+  ['Solara Bay',    'Vega',  35, 225000, 325000, 1500000, '#4fffe0', 32]
 ];
 const yh = {
   sprint:'Street sprint', rush:'Checkpoint rush', chase:'Pursuit',
   circuit:'Circuit', knockout:'Eliminator', traffic:'Close passes',
   distance:'Survival', duel:'Boss duel', drift:'Drift trial',
   delivery:'Clean delivery', trial:'Time trial', loop:'Street circuit',
-  terrain:'Cross-country race', stunt:'Big air'
+  terrain:'Cross-country race', stunt:'Big air', radar:'Speed traps', redline:'Flat out', valet:'Precision stops',
+  chain:'Drift chain', draft:'Slipstream duel', relay:'Triathlon', close:'Near misses', penalty:'Penalty run'
 };
 function street(name,format,path,loan,goal) {
   const stops=path.split(' ');
@@ -239,7 +241,7 @@ const Ds = [
     island('Terminal Velocity','trial','0:22-17',[33,'The fastest car ever sold here'],{loan:33}),
     island('All Islands','sprint','0:4>3',[35,'Fifteen kilometres of everything']),
     island('The Last Lap','duel','0:0>1',[33,'Bring the fastest car you own'])
-  ]
+  ],bayCalendar()
 ];
 // Credits for near misses and slides in Frontier missions rise every chapter.
 const creditRate=chapter=>1.5+.35*Math.max(0,chapter-4);
@@ -253,12 +255,14 @@ function advice(event){
 }
 const os=Ds.flat();
 function isTimed(event) {
+  if(event.bay)return !['sprint','knockout','chase','draft','circuit','duel'].includes(event.format);
   return ['rush','drift','delivery','trial','stunt'].includes(event.format);
 }
 // Density is a property of the route. Highway events already have their own
 // rolling traffic and spacing tuned to the required number of close passes.
 function trafficLevel(event,rivals) {
   if(rivals>1)return 0;
+  if(event.bay)return event.flow;
   if(event.canyon)return ['drift','delivery','stunt'].includes(event.format)?1:2;
   if(event.meters)return event.passes?3:2;
   if(['delivery','drift'].includes(event.format))return 1;
@@ -309,6 +313,7 @@ const rewardPercent = [75,100,125,150];
 function configureMission(event,level) {
   const {chapter,finale,baseReward}=event;
   const scale=[.65,1,1.25,1.5][level];
+  if(event.bay)bayDifficulty(event,level);
   Object.assign(event,{
     level,reward:Math.round(baseReward*rewardPercent[level]/100),
     difficulty:chapter*.2+(finale?.085:0)+[-.55,0,.32,.55][level],
@@ -321,12 +326,13 @@ Ds.forEach((events,chapter)=>{
   const [title,boss,driver,low,high,prize,tint,sweep=driver]=Nr[chapter];
   events.forEach((event,slot)=>{
     const finale=event.format==='duel', knock=event.format==='knockout';
-    const rivals=event.meters||isTimed(event)?0:finale||event.format==='chase'?1:event.street||event.canyon||knock?3:5;
-    const length=event.meters||event.course?.length||event.street?.length||Ls(event.zone,false,event.reverse).len*event.laps;
+    const rivals=event.meters||isTimed(event)?0:finale||event.format==='chase'||event.format==='draft'?1:event.street||event.canyon||knock?3:5;
+    const length=event.bay?0:event.meters||event.course?.length||event.street?.length||Ls(event.zone,false,event.reverse).len*event.laps;
     Object.assign(event,{
-      id:chapter*chapterSize+slot,chapter,slot,title,boss,driver,sweep,tint,finale,knock,rivals,length,traffic:trafficLevel(event,rivals),
-      baseReward:finale?prize:Math.round((low+(high-low)*slot/13)/50)*50
+      id:chapter*chapterSize+slot,chapter,slot,title,boss:event.rival||boss,driver:event.against??driver,sweep,tint,finale,knock,rivals,length,traffic:trafficLevel(event,rivals),
+      baseReward:finale?prize:Math.round((low+(high-low)*slot/(events.length-2))/50)*50
     });
+    if(event.bay)Object.defineProperty(event,'length',{get:()=>event.course.length});
     configureMission(event,1);
   });
 });
@@ -360,11 +366,16 @@ function migrateCareer(save) {
     configureMission(event,level);
     return level;
   });
+  // Protect the original 180-win free claim after expanding the career.
+  if(save.solaraCareer!==1){
+    if(os.slice(0,180).every(e=>save.career[e.id]?.win))save.legacyHelix=true;
+    save.solaraCareer=1;
+  }
   delete save.difficulty;
 }
 const Xo=(scores,c)=>Ds[c].slice(0,-1).filter(event=>scores[event.id]?.win).length;
 const Mh=(scores,c)=>c<=(scores.openThrough||0)||!!scores[c*chapterSize-1]?.win;
-const requirement=event=>event.finale?11:event.slot>=10?7:event.slot>=5?3:0;
+const requirement=event=>event.bay?(event.finale?55:4*Math.floor(event.slot/5)):event.finale?11:event.slot>=10?7:event.slot>=5?3:0;
 function qo(scores,event) {
   return !!scores[event.id]?.win || (Mh(scores,event.chapter)&&Xo(scores,event.chapter)>=requirement(event));
 }
@@ -463,6 +474,7 @@ function Wm(event,car) {
   return race;
 }
 function el(event,car){
+  if(event.bay)return bayBrief(event);
   if(event.canyon)switch(event.format){
     case 'drift':return 'Bank '+event.goalPoints+' drift points before time runs out. Hold DRIFT into a bend, then straighten to score.';
     case 'trial':return event.road?'Beat the clock through every gate. Watch for traffic.':event.course.free?'Climb from gate to gate before time runs out. Pick your own line.':'Beat the clock through every gate. Cutting across open ground is allowed.';

@@ -76,7 +76,7 @@ function canyonAtlas(w){
   return atlas;
 }
 function canyonChart(canvas,w,s,selection,full,race=null){
-  if(w.solara)return solaraChart(canvas,w,s,selection,full);
+  if(w.solara)return solaraChart(canvas,w,s,selection,full,race);
   const ctx=canvas.getContext('2d'),size=canvas.width;
   ctx.save();ctx.fillStyle='#331f1c';ctx.fillRect(0,0,size,size);
   const scale=size/(full?w.span:540);
@@ -184,7 +184,7 @@ function canyonMenu(){
     <section><div class="caption">${w.solara?'Solara Bay':'The Frontier'} &nbsp; / &nbsp; ${drive?'Waypoints':'Start location'}</div>
     <div class="outposts">${places}</div><div class="heading">${stop.name}</div>
     <div class="sub">${stop.desc} · ${Math.round(stop.y)} m</div>${kit}${lighting}${actions}${region?'':ke('desert','Races · 8 events →','secondary')}${activity}
-    ${w.solara?'<div class="sub">15 test drives in Garage → Solara</div>':`<div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div>`}</section></div>`,drive?'map':'canyon');
+    ${w.solara?'<div class="sub">9 test drives in Garage → Solara</div>':`<div class="sub"><span style="color:#ffca37">◆</span> ${progress}/${w.cards?.length||8} postcards · ${book.dustBest?'Best '+book.dustBest.toFixed(2)+' s':drive?'Find gold diamonds':region?'Night sprint via the in-game map':'Time trial via the in-game map'}</div>`}</section></div>`,drive?'map':'canyon');
   const canvas=wt('canyonChart');
   canyonChart(canvas,w,drive?.state,canyonStart,true);
   canvas.onclick=e=>{

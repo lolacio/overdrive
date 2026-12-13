@@ -1,4 +1,4 @@
-# Solara Bay | Chapter 12 master plan
+# Solara Bay | Chapter 13 master plan
 
 ## Phase 1 · World foundation · 1.15.0
 
@@ -143,13 +143,16 @@ The main campaign now has 12 chapters and 180 missions. Last Horizon on Paradise
 - src/solara-scene.js streams high-detail terrain and infrastructure in 600 m sectors over resident lower-resolution geometry. Reuse shared materials, instance repeated assets, provide distant silhouettes and dispose sector geometry on eviction. src/solara-map.js draws the atlas and minimap from the same world. Traffic uses the generated vehicle fleet in src/graphics.js.
 - Build with node build.mjs and run node tests/solara.cjs for connectivity, spawn, tunnel and deck checks. Ship the content-hashed script, index.html and sw.js together. Keep checks focused between phases. The owner tests on an M4 iPad. Sustained 60 FPS is a target and has not been measured here.
 
-## Remaining work · one phase per prompt
+## Solara Bay career · 1.27.0
 
-10. Balance handling, upgrades, prices and progress against the current campaign.
-11. Design and implement missions 1–15.
-12. Missions 16–30.
-13. Missions 31–45.
-14. Missions 46–50 and the multi-district finale.
-15. Balance and polish the campaign, including earlier chapters.
+Beat Kane in Last Horizon to enter Chapter 13. The 70 events use save IDs 180–249. The first 180 results, upgrades and selected difficulties stay intact. A save that earned the original 180-win Helix P1 claim keeps that claim. New players can buy it or claim it after all 250 wins.
 
-Keep the luxury character throughout. Include vehicle-accessible interiors, exploration, stunt routes and selected night events. No pedestrians, story or free-roam police. Dynamic weather, dynamic time and destructible objects are deferred. Keep per-mission difficulty and 75% replay rewards. Update this document and publish to GitHub after each completed phase.
+- Swipe the stage strip to browse 14 sets of five. Every four wins open another set. At 55 wins the 26.3 km night duel against Vega opens. All 70 wins award an Aster V16 or half its price if already owned. The nine unpriced cars are stock mission loans and garage test drives only.
+- The chapter has 18 formats, 27 night events and about 560 km including laps. Per-event difficulty and 75% replay credit still apply. Normal base payouts run from 225,000 to 325,000 CR with 1,500,000 CR for the finale.
+- The three garage jumps and both hidden ramps have their own events. In Skypark Launch, ease off on the upper floor and land between the green lines. In triathlons, build speed, straighten after a scoring drift and stop at the amber arch. Slipstream duels require time behind the leader before the win counts.
+- The route list, objectives and thresholds are in `src/solara-missions.js`. Road legs reference control marks from `solaraWorld(true)`. Only the route layout is needed to show a course in the menu. Play uses the free-drive geometry, a route line on both maps and two checkpoint arches. Stunt events retain city traffic away from the ramps.
+- Run `node build.mjs`, `node tests/career.cjs` and `node tests/roster.cjs`. The automated checks cover route construction, starts, progress, scoring conditions, simulated garage jumps and vehicle availability. Touch controls, timing and sustained performance still need playtesting on the M4 iPad.
+
+## Remaining work
+
+Tune the economy and event balance after playtesting. Keep the luxury character throughout. No pedestrians, story or free-roam police. Dynamic weather, dynamic time and destructible objects are deferred. Update this document and publish to GitHub after each completed phase.

@@ -57,7 +57,22 @@ function dustTraffic(w,trails=[]){
   }
   // Clockwise around adjacent blocks so the shared avenue has one flow
   // per direction. Faster through traffic stays on the rim highway.
-  if(w.solara){
+  if(w.solara&&trails.bay&&!trails.roof){
+    // Use the actual event line, with one stream each way. This also puts
+    // traffic on trails with no free-drive loop, without simulating the city.
+    if(trails.traffic){
+      const path=trails.course.path,spacing=[0,560,365,223][trails.traffic];
+      if(path[0].y==null)for(const [j,p] of path.entries()){
+        p.y=w.sample(p.x,p.z);p.len=path[j+1]?.s-p.s;
+      }
+      const count=Math.max(1,Math.floor(trails.length/spacing));
+      for(const dir of [-1,1])add(path,dir,count,trails.road?15:9,dir>0?.38:.82,trails.road?3.05:2.25);
+      // Make near misses intentional. The centre is clear, with catches at
+      // different offsets on each side of the wider, multi-lane roads.
+      if(trails.format==='close')for(const [i,c] of cars.entries())c.lane=4.25+(i%3)*.92;
+      if(trails.format==='valet'||trails.format==='relay')for(const c of cars)c.lane=3.9;
+    }
+  }else if(w.solara){
     for(const {id,n,v} of w.trafficLoops)for(const dir of [-1,1])
       add(w.paths[id],dir,n,v,dir>0?.29:.69,id===w.ring?6.8:3.05);
     // Trace actual centre lines, rounding turns by skipping the last
@@ -113,7 +128,7 @@ function dustTraffic(w,trails=[]){
   for(const dir of [-1,1])add(w.paths[0],dir,18,19,dir>0?.28:.71);
   }
   // Trail traffic drives out on one side and comes back on the other.
-  for(const id of trails){
+  if(!w.solara)for(const id of trails){
     const out=w.paths[id].slice(1,-1).map(({x,z,h})=>({x,z,h}));
     const path=[...out,...out.map(p=>({...p,h:p.h+Math.PI})).reverse()];
     path.push({...path[0],h:path[0].h+2*Math.PI});

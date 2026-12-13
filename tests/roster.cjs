@@ -45,6 +45,12 @@ for(const id of Ps){
   assert(Number.isFinite(race.state.v)&&race.state.v>0);
 }
 for(const event of os){
+  if(event.bay&&je[event.loan]?.preview){
+    assert.equal(event.rec[0],event.loan);
+    assert.equal(je[event.loan].price,null);
+    assert(Ps.includes(event.driver)&&Ps.includes(event.sweep));
+    continue;
+  }
   assert(Ps.includes(event.driver)&&Ps.includes(event.sweep)&&(!event.rec||Ps.includes(event.rec[0])));
   assert(event.loan==null||Ps.includes(event.loan));
 }
